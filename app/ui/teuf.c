@@ -296,6 +296,8 @@ static void tf_poll(void)
     tg.bar = bar;
     if (tg.drums_due)                    /* (just past a bar line) */
         tf_drums_due();
+    if (tg.nx.on == 2u && build_p < 0.0f && !build_wait)   /* (NEW TRACK: its key with its patterns, on the bar line) */
+        tf_land();
     if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && set2.tf[TS_MUT] && build_p < 0.0f) {
         float m = tf_pct(TS_MUT);
         if ((bar & 7u) == 7u) {          /* the variations, in at the next bar line: the seed's patterns, a few steps
@@ -347,18 +349,14 @@ static void tf_key(uint32_t i, int down)
         return;
     }
     switch (i) {
-    case TW_NEW:                         /* a new track: playing, a build into it (in on the drop); stopped, at once */
+    case TW_NEW:                         /* a new track: in from the next bar line (no drop: DROP is yours); stopped, at
+                                          * once */
         tf_pick();
-        if (!playing_now()) {
-            tf_take();
+        tf_take();
+        if (!playing_now())
             tf_land();
-        } else {
-            if (tg.sect_sent)            /* (the build's last bar already) */
-                tf_take();
-            else if (build_p < 0.0f && !build_wait)
-                build_click();
-            app_say("NEW TRACK", "AT THE DROP");
-        }
+        else
+            app_say("NEW TRACK", build_p >= 0.0f ? "AT THE DROP" : "NEXT BAR");
         break;
     case TW_NACID:
         set2.tf[TS_TA]++;

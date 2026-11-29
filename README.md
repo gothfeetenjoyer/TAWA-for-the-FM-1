@@ -23,7 +23,7 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 | **K3 FILTER** | A DJ filter on the bass and the acid (left low-pass, right high-pass) |
 | **K4 DRUM FLT** | The same on the drums |
 | **White key 16** | **DROP**: a build from the next bar (snare roll, the filter rising), then the drop |
-| **White key 1** | **NEW TRACK**: a build, then a new teuf track on the drop (stopped: at once) |
+| **White key 1** | **NEW TRACK**: a new teuf track from the next bar line (no drop: that's DROP's) |
 
 ## The sixteen white keys (on HOME)
 
@@ -48,8 +48,8 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 
 **NEW TRACK** draws a whole new teuf track around a new seed: the acid in or out, the bass's groove (rolling,
 offbeat, gallop, bounce), the hats (by the energy, the open one alone, tss-ts, rolling), the snare (fills, tribal 3-3-2,
-the pickups), the clap (none, on 2 and 4, on 4), ENERGY, ACID, BASS, MUTATION and the key. Playing, it starts a build and
-the new track comes in on the drop. The autopilot makes every fourth drop a new track (LOCK: never).
+the pickups), the clap (none, on 2 and 4, on 4), ENERGY, ACID, BASS, MUTATION and the key. Playing, it comes in on the next bar
+line, with no drop of its own (in a build: on its drop). The autopilot makes every fourth drop a new track (LOCK: never).
 
 **CHAIR** (the default skin): raw meat behind the screen, zooming and blurring on every kick.
 

@@ -1,5 +1,5 @@
 # TEUF: NEW TRACK. Stopped: a new teuf track at once (a new seed, the acid in or out, the groove, the drums' kind).
-# Playing: a build, the new track in on the drop; pressed again in the build, still one track on the drop.
+# Playing: in on the next bar line, no drop of its own; pressed in a build, in on its drop.
 #   app/build/host/tawa_host tests/scenarios/teuf_newtrack.txt app/build/scenarios
 wait 4200
 expect tf_kind 0
@@ -17,8 +17,15 @@ wait 2000
 expect playing 1
 key w0 down
 key w0 up
+wait 100
+expect tf_next 2
+expect building 0
+wait 1600
+expect tf_next 0
+expect building 0
+key w15 down
+key w15 up
 wait 300
-expect tf_next 1
 expect building 1
 key w0 down
 key w0 up
