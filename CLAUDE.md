@@ -24,7 +24,9 @@ below.
   8th bar (in on the next bar line), a new section in a build's last bar (in on the drop), the autopilot's drop every
   AUTO bars (`build_click`). Patterns reach the render double-buffered (`tf_pattern`: a `busy` flag, swapped at a bar
   line). The drums are written into the pattern playing (`tf_drums_out`: hat, clap, snare over four bars; the kick
-  four to the floor only where the pattern has none).
+  four to the floor only where the pattern has none). The generator's own changes (variations, a drop's section, a
+  knob's) go only into its own drums (`tf_drums_auto`: the pattern and the fingerprint `tf_dhash` of what it last
+  wrote); drums edited in SEQ are the player's until NEW DRUMS or NEW TRACK (forced, `tf_gen(1)`).
 - **Controls**: HOME › PERFORM K1 ENERGY, K2 ACID, K3 FILTER (bass and acid), K4 DRUM FLT; HOME › GENERATOR K1
   MUTATION, K2 BASS, K3 KEY, K4 AUTO DROP; ALGORITHM on HOME the bass's groove. The white keys on the play pages are
   sixteen tweaks (`tf_key`, `TW_*`): NEW TRACK, NEW ACID, NEW BASS, NEW DRUMS, ACID, BASS, HATS, CLAP (switches),

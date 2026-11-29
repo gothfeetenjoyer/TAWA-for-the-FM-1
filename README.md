@@ -55,8 +55,13 @@ everything, the ARP page), TRI X4 X2 (the kick in triplets, on every 16th, doubl
 and the acid), KIL (the kicks quiet while held).
 
 Everything else is LOAF BREAKER's and still there: the KICK menu (EDIT: twenty kicks, DISTO, TERROR, the KICK LAB),
-the drums, the 64-step sequencer (SEQ: the generator writes into the pattern playing, and you can edit it), the FX
-chain, the MIXER (LFO: BREAK is the bass and acid's fader), SONG's builds and drops (ENV), SAVE.
+the drums, the 64-step sequencer, the FX chain, the MIXER (LFO: BREAK is the bass and acid's fader), SONG's builds and
+drops (ENV), SAVE.
+
+**The drums and SEQ.** The generator writes its hats, claps and snares into the pattern playing (an empty pattern gets
+them as soon as it plays). Change a drum in SEQ and those drums are yours: the variations, the drops and the knobs
+leave them alone, until you press NEW DRUMS or NEW TRACK. The kick is never touched: four to the floor only in a
+pattern that has none.
 
 ## Install
 

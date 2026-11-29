@@ -66,7 +66,9 @@ jobs:
       - name: Scenarios (host simulator)
         env:
           PYTHON: /usr/bin/python3
-        run: sh tests/scenarios.sh app/build/host/teuf_host screens
+        run: |
+          ./build.sh --host
+          sh tests/scenarios.sh app/build/host/teuf_host screens
 
       - name: Scenarios and soak under AddressSanitizer and UBSan
         env:
@@ -87,8 +89,7 @@ jobs:
           path: |
             app/build/*.fwsc
             app/build/size.txt
-            screens/*.png
-            screens/*.wav
+            screens/teuf*
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')

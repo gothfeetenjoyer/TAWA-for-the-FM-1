@@ -38,4 +38,4 @@ author = "TEUF, from LOAF BREAKER by FLEXOR and CHOPPAH by Laurens Profittlich"
 description = "TEUF turns the FM-1 into a generative free party techno machine: a hard kick, a rolling bass and a 303 acid line written by a seeded generator against the kick, hats and claps, all of it varying on its own every few bars, builds and drops by the autopilot or one key, and sixteen one-button tweaks on the white keys. Built on LOAF BREAKER (its kick synth, drums, effects and drops)."
 tags = ["drum-machine", "synth", "generative"]
 install = "https://charlesvestal.github.io/fm1-base/install/"
-screenshot = "docs/img/loaf_breaker_card.png"
+screenshot = "docs/img/teuf_card.png"

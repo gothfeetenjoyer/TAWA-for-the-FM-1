@@ -62,6 +62,7 @@ BRK_COLD void tf_pattern(uint32_t v, const tf_pat_t *p)
     v %= TF_VOICES;
     busy[v] = 1u;                        /* (the render, an interrupt, won't swap while this is half written) */
     pats[v][(front[v] & 1u) ^ 1u] = *p;  /* (the back one: the render reads the front) */
+    __asm__ volatile("" ::: "memory");   /* (the copy done before it is said ready: no reordering past the flags) */
     pend[v] = 1u;
     busy[v] = 0u;
 }
