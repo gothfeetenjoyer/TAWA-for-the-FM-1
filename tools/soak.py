@@ -3,7 +3,7 @@
 saves, SEL's combinations), the same for a SEED. The run fails if the simulator crashes or stops before the end, or if
 the FM-1 is silent once it has been put back to play at the end. CI runs it (.github/workflows/teuf.yml):
     python3 tools/soak.py --minutes 30 --seed 7 > app/build/soak.txt
-    app/build/host/teuf_host app/build/soak.txt app/build/soak"""
+    app/build/host/tawa_host app/build/soak.txt app/build/soak"""
 import argparse
 import random
 

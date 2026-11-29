@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""TEUF's pictures, drawn from nothing (no photo, no one's artwork): the lettering TEUF in blocky pixels filled with raw
+"""TEUF's pictures, drawn from nothing (no photo, no one's artwork): the lettering TAWA in blocky pixels filled with raw
 meat (deep reds, the fat's pink-white marbling), on organic cells (an acrylic pour's: flesh pinks, plum, rims of acid
 green) and a crumpled foil's edge. Written in make_egg.py's format, a 16-colour palette of their own:
 
@@ -25,6 +25,8 @@ GLYPHS = {
     "T": ["######", "######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##..", "..##..", "..##.."],
     "E": ["######", "######", "##....", "##....", "#####.", "#####.", "##....", "##....", "######", "######"],
     "U": ["##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "######", ".####."],
+    "A": [".####.", "######", "##..##", "##..##", "######", "######", "##..##", "##..##", "##..##", "##..##"],
+    "W": ["##..##", "##..##", "##..##", "##..##", "##..##", "######", "######", "######", "######", "##..##"],
     "F": ["######", "######", "##....", "##....", "#####.", "#####.", "##....", "##....", "##....", "##...."],
 }
 
@@ -188,7 +190,7 @@ def main():
     a = ap.parse_args()
 
     # the title: the lettering alone, 7 x 6 cells -> 189 x 60
-    m = lettering("TEUF", 7, 6, 1, 7)
+    m = lettering("TAWA", 7, 6, 1, 7)
     t = meat(*m.shape, 11)
     t[~m] = 0
     tpx, tpal = quantize16(t)
@@ -197,7 +199,7 @@ def main():
     # the splash: the cells, darker, the lettering big with a foil edge, a band of foil under it
     H, W = 228, 240
     img = cells(H, W, 5) * 0.7
-    m = lettering("TEUF", 8, 8, 1, 3)               # 216 x 80
+    m = lettering("TAWA", 8, 8, 1, 3)               # 216 x 80
     y0, x0 = 54, (W - m.shape[1]) // 2
     big = np.zeros((H, W), bool)
     big[y0:y0 + m.shape[0], x0:x0 + m.shape[1]] = m

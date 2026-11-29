@@ -1,4 +1,8 @@
-# TEUF: notes for Claude sessions
+# TAWA (code name TEUF): notes for Claude sessions
+
+The firmware is called TAWA (its files tawa*, identity FM-1_8292); inside the code it stays TEUF: `teuf.c`, `tf_*`,
+"TEUF" in comments.
+
 
 Firmware for the M-VAVE FM-1 (JieLi AC791N): a generative free party techno machine (hardtek, tribe, tekno). Built on
 LOAF BREAKER (FLEXOR, MPL-2.0, commit 261843b of FLEXOR-R/loaf-breaker), itself on CHOPPAH and fm1-base. LOAF
@@ -32,7 +36,7 @@ below.
   sixteen tweaks (`tf_key`, `TW_*`): NEW TRACK, NEW ACID, NEW BASS, NEW DRUMS, ACID, BASS, HATS, CLAP (switches),
   ACID +12, SQUELCH, SLIDE (held), KEY UP, ECHO (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
-- **Identity**: `FM-1_8338` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
+- **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909
   DRIVE, `tf_kick_start`), 175 BPM, skin CHAIR (index 10). The art: `tools/make_teuf_art.py` (procedural, no photo).
 
@@ -79,8 +83,8 @@ teuf ...).
 ```
 scripts/bootstrap.sh    # once: fm1-base (submodule), JieLi toolchain, AC79 SDK files, Python packages
 ./build.sh test         # engine tests (fast, run after every dsp change)
-./build.sh              # firmware: app/build/teuf.fwsc (needs bootstrap; Docker/OrbStack on macOS)
-./build.sh --host       # host simulator: app/build/host/teuf_host SCENARIO OUTDIR
+./build.sh              # firmware: app/build/tawa.fwsc (needs bootstrap; Docker/OrbStack on macOS)
+./build.sh --host       # host simulator: app/build/host/tawa_host SCENARIO OUTDIR
 sh tests/scenarios.sh   # every scenario
 ./build.sh flash        # install over USB-MIDI (docs/FLASHING.md)
 python3 tools/make_teuf_art.py --preview /tmp/art   # the splash, the title, the record's label

@@ -1,13 +1,13 @@
 #!/bin/sh
 # SPDX-License-Identifier: MPL-2.0
 # Build TEUF with fm1-base (base/: run scripts/bootstrap.sh once first).
-#   ./build.sh                    app/build/teuf.fwsc (the firmware package)
-#   ./build.sh --release X.Y.Z    app/build/teuf-X.Y.Z.fwsc
-#   ./build.sh --host             the host simulator: app/build/host/teuf_host
+#   ./build.sh                    app/build/tawa.fwsc (the firmware package)
+#   ./build.sh --release X.Y.Z    app/build/tawa-X.Y.Z.fwsc
+#   ./build.sh --host             the host simulator: app/build/host/tawa_host
 #   ./build.sh --web              the browser emulator: app/build/emu/
 #   ./build.sh test               the engine's tests (plain cc, no toolchain needed)
 #   ./build.sh info               what the connected FM-1 is running
-#   ./build.sh flash [FILE]       install over USB-MIDI (default app/build/teuf.fwsc)
+#   ./build.sh flash [FILE]       install over USB-MIDI (default app/build/tawa.fwsc)
 # JIELI_TOOLCHAIN, AC79_SDK and PYTHON override the defaults (~/.jieli/toolchain, ~/fw-AC79_AIoT_SDK, python3).
 set -e
 cd "$(dirname "$0")"
@@ -21,7 +21,7 @@ case "$1" in
     info)
         exec "$PY" base/tools/fm1_install.py --info ;;
     flash)
-        PKG="${2:-app/build/teuf.fwsc}"
+        PKG="${2:-app/build/tawa.fwsc}"
         [ -f "$PKG" ] || { echo "build.sh: no $PKG (./build.sh first)"; exit 1; }
         echo "Installing $PKG. Keep the FM-1 plugged in and charged until it restarts."
         exec "$PY" base/tools/fm1_install.py "$PKG" ;;
