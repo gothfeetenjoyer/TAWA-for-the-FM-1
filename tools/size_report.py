@@ -3,7 +3,7 @@
 """LOAF BREAKER: what takes the room in the firmware, from the linked ELF's section headers and symbol table.
 
   tools/size_report.py SECTIONS.txt SYMBOLS.txt [IMAGE_BYTES]
-    SECTIONS.txt: objdump -h teuf.elf    SYMBOLS.txt: objdump -t teuf.elf
+    SECTIONS.txt: objdump -h tawa.elf    SYMBOLS.txt: objdump -t tawa.elf
 
 Prints the sections, the symbols by family (the break bank, pictures, fonts, the engine, the screens, the platform,
 Bluetooth...) and the biggest symbols. Symbol sizes are what the linker placed: code and constant data in flash; the

@@ -2,7 +2,7 @@
 # simulator's scenarios (TEUF's and the inherited ones that still hold must pass; every scenario, the LOAF_ONLY ones
 # too, must not crash), the same under AddressSanitizer and UndefinedBehaviorSanitizer, and a soak of random play.
 # The package is the run's artifact; a tag vX.Y.Z makes a GitHub release with it.
-name: TEUF
+name: TAWA
 
 on:
   push:
@@ -68,7 +68,7 @@ jobs:
           PYTHON: /usr/bin/python3
         run: |
           ./build.sh --host
-          sh tests/scenarios.sh app/build/host/teuf_host screens
+          sh tests/scenarios.sh app/build/host/tawa_host screens
 
       - name: Scenarios and soak under AddressSanitizer and UBSan
         env:
@@ -79,13 +79,13 @@ jobs:
           printf '#!/bin/sh\nexec cc -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g "$@"\n' > /tmp/asan-cc
           chmod +x /tmp/asan-cc
           CC=/tmp/asan-cc ./build.sh --host
-          sh tests/scenarios.sh app/build/host/teuf_host screens-asan
+          sh tests/scenarios.sh app/build/host/tawa_host screens-asan
           python3 tools/soak.py --minutes 10 --seed 7 > /tmp/soak.txt
-          app/build/host/teuf_host /tmp/soak.txt /tmp/soak
+          app/build/host/tawa_host /tmp/soak.txt /tmp/soak
 
       - uses: actions/upload-artifact@v4
         with:
-          name: teuf-${{ github.sha }}
+          name: tawa-${{ github.sha }}
           path: |
             app/build/*.fwsc
             app/build/size.txt
@@ -95,4 +95,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" app/build/teuf-*.fwsc --title "TEUF $GITHUB_REF_NAME" --notes "TEUF $GITHUB_REF_NAME for the M-VAVE FM-1. Install with fm1-base's web installer (Chrome or Edge, the FM-1 plugged in)."
+        run: gh release create "$GITHUB_REF_NAME" app/build/tawa-*.fwsc --title "TAWA $GITHUB_REF_NAME" --notes "TAWA $GITHUB_REF_NAME for the M-VAVE FM-1. Install with fm1-base's web installer (Chrome or Edge, the FM-1 plugged in)."

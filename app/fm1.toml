@@ -1,11 +1,11 @@
 # LOAF BREAKER's build settings (fm1-base's tools/build.py: ./build.sh). LOAF BREAKER is FLEXOR's fork of CHOPPAH
 # (Laurens Profittlich, https://github.com/profikid/fm1-break-choppah): its own name, files and identity, CHOPPAH credited
-name = "TEUF"                  # the build's files: teuf.fwsc, teuf-X.Y.fwsc, teuf_host (LOAF BREAKER's: loaf-breaker)
-id_prefix = "FM-1_8338"        # package identity, TEUF's own (8338: T E U F on a phone's keys; LOAF BREAKER's FM-1_2623):
-                               # dev FM-1_833800, releases FM-1_8338XXYYZZ;
+name = "TAWA"                  # the build's files: tawa.fwsc, tawa-X.Y.fwsc, tawa_host (LOAF BREAKER's: loaf-breaker)
+id_prefix = "FM-1_8292"        # package identity, TAWA's own (8292: T A W A on a phone's keys; LOAF BREAKER's FM-1_2623):
+                               # dev FM-1_829200, releases FM-1_8292XXYYZZ;
                                # free on the Firmware Hub's catalogue, 9 Nov 2026 (no identity there starts 2623)
-usb_manufacturer = "TEUF"
-usb_product = "TEUF FM-1"      # "FM-1" kept in the name, so the installer and the tools find the port by themselves
+usb_manufacturer = "TAWA"
+usb_product = "TAWA FM-1"      # "FM-1" kept in the name, so the installer and the tools find the port by themselves
 ble = false                    # GLOUPI BREAKS: no Bluetooth (CHOPPAH: true, Bluetooth MIDI, PRD A-71)
 ble_stack = "own"              # fm1-base's own stack: nothing of JieLi's, ~40 KB
 bt_audio = false               # GLOUPI BREAKS: no Bluetooth audio out (CHOPPAH: true, PRD A-72)
@@ -27,15 +27,15 @@ o2 = ["dsp/*.c"]               # the engine, at -O2
 unity_opt = "z"                # the platform and the UI at -Oz (the engine stays -O2): smaller
 boot_pack = true               # the start-up's RAM images stored LZMA-packed: smaller
 # the site (tools/make_site.py)
-title = "TEUF"                 # the name people see (firmware.json; the site: tools/site_style.py)
+title = "TAWA"                 # the name people see (firmware.json; the site: tools/site_style.py)
 install_app = "site/install_app.js"   # confetti when the install is done
 tagline = "A generative free party techno machine for the FM-1"
 repo = ""                      # (TEUF: its own repository, set when published)
 licence = "MPL-2.0"
 credits = "Built on LOAF BREAKER by FLEXOR, itself on CHOPPAH by Laurens Profittlich, on fm1-base by Charles Vestal and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 # firmware.json (required by fm1-base for a --release build: the releases of loaf.yml)
-author = "TEUF, from LOAF BREAKER by FLEXOR and CHOPPAH by Laurens Profittlich"
-description = "TEUF turns the FM-1 into a generative free party techno machine: a hard kick, a rolling bass and a 303 acid line written by a seeded generator against the kick, hats and claps, all of it varying on its own every few bars, builds and drops by the autopilot or one key, and sixteen one-button tweaks on the white keys. Built on LOAF BREAKER (its kick synth, drums, effects and drops)."
+author = "TAWA, from LOAF BREAKER by FLEXOR and CHOPPAH by Laurens Profittlich"
+description = "TAWA turns the FM-1 into a generative free party techno machine: a hard kick, a rolling bass and a 303 acid line written by a seeded generator against the kick, hats and claps, all of it varying on its own every few bars, builds and drops by the autopilot or one key, and sixteen one-button tweaks on the white keys. Built on LOAF BREAKER (its kick synth, drums, effects and drops)."
 tags = ["drum-machine", "synth", "generative"]
 install = "https://charlesvestal.github.io/fm1-base/install/"
 screenshot = "docs/img/teuf_card.png"

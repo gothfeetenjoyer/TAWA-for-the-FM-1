@@ -1,6 +1,6 @@
 # TEUF: the demo (teuf_demo.wav, 75 s): AUTO DROP every 32 bars, the acid opened bit by bit, SQUELCH, a BREAKDOWN, the
 # autopilot's drop into a new section, the energy up, SLIDE and the ECHO
-#   app/build/host/teuf_host tests/scenarios/teuf_demo.txt app/build/scenarios
+#   app/build/host/tawa_host tests/scenarios/teuf_demo.txt app/build/scenarios
 wait 4200
 tap HOME
 wait 200

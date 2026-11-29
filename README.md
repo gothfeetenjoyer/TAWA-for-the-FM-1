@@ -1,4 +1,4 @@
-<h1 align="center">TEUF</h1>
+<h1 align="center">TAWA</h1>
 <p align="center"><b>A generative free party techno machine for the M-VAVE FM-1.</b><br>HARDTEK · TRIBE · TEKNO · ACID</p>
 
 Press PLAY and it plays: a hard kick four to the floor, a **rolling bass** written against it, a **303 acid line**,
@@ -6,7 +6,7 @@ hats and claps, all of it from a seed, and all of it moving on its own: every 8 
 filter drifts over 32 bars, and every 64 bars the **autopilot** builds and drops into a new section. You steer with
 four knobs and sixteen one-button tweaks; your friends can pick it up in a minute.
 
-TEUF is built on [LOAF BREAKER](https://github.com/FLEXOR-R/loaf-breaker) by FLEXOR (its kick synth, drums, effects,
+TAWA is built on [LOAF BREAKER](https://github.com/FLEXOR-R/loaf-breaker) by FLEXOR (its kick synth, drums, effects,
 builds and drops), itself built on [CHOPPAH](https://github.com/profikid/fm1-break-choppah) by Laurens Profittlich
 and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: the sound is generated.
 
@@ -17,7 +17,7 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 
 | | |
 | --- | --- |
-| **PLAY** | It starts: kick, hats, clap, bass, acid. The header says `TEUF D 2026`: the key and the seed |
+| **PLAY** | It starts: kick, hats, clap, bass, acid. The header says `TAWA D 2026`: the key and the seed |
 | **K1 ENERGY** | Thin to full: the bass from offbeat to gallop to rolling 16ths, the hats, the claps, the drive |
 | **K2 ACID** | The 303 from muffled to screaming (cutoff, resonance, envelope together) |
 | **K3 FILTER** | A DJ filter on the bass and the acid (left low-pass, right high-pass) |
@@ -65,11 +65,11 @@ pattern that has none.
 
 ## Install
 
-Take `teuf-X.Y.Z.fwsc` from the latest release (or the artifact of the last CI run) and install it with fm1-base's
+Take `tawa-X.Y.Z.fwsc` from the latest release (or the artifact of the last CI run) and install it with fm1-base's
 web installer (Chrome or Edge, the FM-1 plugged in), or:
 
 ```
-python3 base/tools/fm1_install.py teuf-X.Y.Z.fwsc
+python3 base/tools/fm1_install.py tawa-X.Y.Z.fwsc
 ```
 
 Installing is at your own risk; M-VAVE's firmware goes back the same way, and an FM-1 that fails to start twice comes
@@ -80,8 +80,8 @@ up in a safe mode the installer can still reach ([docs/FLASHING.md](docs/FLASHIN
 ```
 scripts/bootstrap.sh    # once: fm1-base (submodule), JieLi toolchain, AC79 SDK files, Python packages
 ./build.sh test         # the engine's tests, plain cc, no toolchain needed
-./build.sh              # app/build/teuf.fwsc
-./build.sh --host       # the host simulator: app/build/host/teuf_host tests/scenarios/teuf.txt OUTDIR
+./build.sh              # app/build/tawa.fwsc
+./build.sh --host       # the host simulator: app/build/host/tawa_host tests/scenarios/teuf.txt OUTDIR
 sh tests/scenarios.sh   # every scenario on the simulator
 ```
 
@@ -89,13 +89,13 @@ sh tests/scenarios.sh   # every scenario on the simulator
 | --- | --- |
 | `app/dsp/teuf.c` | The rolling bass, the 303 acid and the generator (platform-free, tested in `tests/engine`) |
 | `app/ui/teuf.c` | Its glue: settings, the variations on the bars, the autopilot, the white keys, HOME's knobs |
-| `app/app.c`, `app/ui/*.c` | The firmware (LOAF BREAKER's, TEUF's changes marked "TEUF") |
+| `app/app.c`, `app/ui/*.c` | The firmware (LOAF BREAKER's, TAWA's changes marked "TAWA") |
 | `tools/make_teuf_art.py` | The splash, the title and the record's label, drawn from code |
 | `.github/workflows/teuf.yml` | CI: engine tests, the FM-1 build and its size, every scenario, sanitizers, a soak |
 
 ## Licence and credits
 
-MPL-2.0 ([LICENSE](LICENSE)), as LOAF BREAKER, CHOPPAH and fm1-base. TEUF is built on LOAF BREAKER by FLEXOR, on CHOPPAH
+MPL-2.0 ([LICENSE](LICENSE)), as LOAF BREAKER, CHOPPAH and fm1-base. TAWA is built on LOAF BREAKER by FLEXOR, on CHOPPAH
 by Laurens Profittlich, on fm1-base by Charles Vestal and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton
-Instruments). Its bass and acid are written from scratch for it. M-VAVE and FM-1 are trademarks of their owners; TEUF
+Instruments). Its bass and acid are written from scratch for it. M-VAVE and FM-1 are trademarks of their owners; TAWA
 is not affiliated with M-VAVE, FLEXOR or Laurens Profittlich.
