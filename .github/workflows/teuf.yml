@@ -126,6 +126,8 @@ jobs:
         with:
           path: site
           name: github-pages-${{ github.run_attempt }}
+      - name: Allow Pages artifact metadata to propagate
+        run: sleep 5
       - id: deploy
         uses: actions/deploy-pages@v4
         with:
