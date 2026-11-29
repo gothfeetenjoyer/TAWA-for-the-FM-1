@@ -490,12 +490,12 @@ typedef struct {
                                           * starting 68, 92) */
     uint8_t spk;                         /* MIX › LEVELS K4 SPEAKER (0.9.98): 0 ON, 1 USB OFF (off while a computer is
                                           * connected), 2 OFF; the headphones always play (spk_poll) */
-    uint8_t tf[14];                      /* TEUF: the generator's settings, TS_* (ui/teuf.c); untagged: its defaults */
-    uint8_t rsv[12];
+    uint8_t tf[16];                      /* TEUF: the generator's settings, TS_* (ui/teuf.c); untagged: its defaults */
+    uint8_t rsv[10];
 } set2_t;
 enum { TS_TAG, TS_ENERGY, TS_ACID, TS_BASS, TS_MUT, TS_ROOT, TS_STYLE, TS_FLAGS, TS_SEED0, TS_SEED1, TS_AUTO, TS_TA,
-       TS_TB, TS_TD, TS_N };            /* (TS_TA, TB, TD: the acid's, the bass's, the drums' takes, NEW ACID ...) */
-_Static_assert(TS_N <= 14, "set2.tf");
+       TS_TB, TS_TD, TS_MODE, TS_CUR, TS_N };            /* (TS_TA, TB, TD: the acid's, the bass's, the drums' takes, NEW ACID ...) */
+_Static_assert(TS_N <= 16, "set2.tf");
 static set2_t set2;
 static void set2_defaults(void)
 {

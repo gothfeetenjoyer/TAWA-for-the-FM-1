@@ -18,6 +18,29 @@ static const char *const TW_NAME[TW_N] = {"NEW TRACK", "NEW ACID", "NEW BASS", "
                                           "CLAP", "ACID +12", "SQUELCH", "SLIDE", "KEY UP", "ECHO", "LOCK",
                                           "BREAKDOWN", "DROP"};
 
+/* the styles (HOME's ALGORITHM): every new track in one is drawn within its ranges (tempo, kick memory, the knobs, the
+ * bass's groove, the key); TAWA, the free party: the style too, another at every new track; LIBRE: the knobs as they
+ * are, only a new seed */
+enum { TFM_LIBRE, TFM_TAWA = 6, TFM_N };
+#define TFS_N 5u                         /* (TFM 1..5: TF_STY 0..4) */
+typedef struct {
+    const char *name;
+    uint8_t bpm[2], kick[2];             /* BPM low, high; two kick memories (settings_defaults: 0 909, 1 909 DRIVE,
+                                          * 2 TECHNO, 3 ROTTERDAM, 5 INDUSTRIAL, 8 GABBER) */
+    uint8_t e[2], a[2], b[2], mut;       /* ENERGY, ACID, BASS low, high; MUTATION */
+    uint8_t grooves, bass_off;           /* bit g: TFB_* drawn; the bass switched off (the kick is the bass) */
+} tf_style_t;
+#define TFG(g) (1u << (g))
+static const tf_style_t TF_STY[TFS_N] = {
+    {"HARDTEK", {175, 185}, {1, 5}, {60, 85}, {30, 55}, {50, 70}, 40, TFG(TFB_ROLL) | TFG(TFB_GALLOP) | TFG(TFB_OFF), 0},
+    {"TRIBE", {160, 170}, {2, 0}, {45, 65}, {15, 40}, {45, 65}, 50, TFG(TFB_BOUNCE) | TFG(TFB_OFF) | TFG(TFB_ROLL), 0},
+    {"ACID TECHNO", {135, 145}, {0, 2}, {50, 70}, {60, 90}, {35, 55}, 55, TFG(TFB_OFF) | TFG(TFB_BOUNCE), 0},
+    {"ACID HARD", {148, 155}, {5, 1}, {70, 90}, {65, 95}, {45, 65}, 45, TFG(TFB_OFF) | TFG(TFB_ROLL) | TFG(TFB_GALLOP), 0},
+    {"GABBER", {180, 200}, {8, 3}, {80, 100}, {20, 45}, {0, 0}, 30, TFG(TFB_OFF), 1},
+};
+static const char *const TFM_NAME[TFM_N] = {"LIBRE", "HARDTEK", "TRIBE", "ACID TECHNO", "ACID HARD", "GABBER", "TAWA"};
+static const uint8_t TF_ROOTS[6] = {0u, 3u, 5u, 7u, 8u, 10u};   /* (A C D E F G) */
+
 static struct {
     tf_pat_t base[TF_VOICES];            /* the patterns of the seed and the takes (the variations start from these) */
     tf_drums_t dbase;                    /* the drums' */
@@ -31,6 +54,12 @@ static struct {
     uint8_t kh_was, dub_was;             /* (BREAKDOWN, ECHO pressed: the kicks already quiet (KIL), the DUB already on:
                                           * left so at their release) */
     uint8_t drop_seen, pat_seen, gen_due, drums_due, sect_sent, ok;
+    uint8_t mode_due, autos;             /* (ALGORITHM turned: a new track once it rests; the autopilot's drops) */
+    struct {                             /* the next track (tf_pick), 0 none, 1 drawn, 2 its patterns sent (tf_take):
+                                          * in on the drop (tf_land), the tempo gliding to it over the build */
+        uint8_t on, styled, style, e, a, b, m, groove, root, flags, kick;
+        uint16_t seed, bpm;
+    } nx;
 } tg PLAT_POOL;                          /* (the FM-1's pool: zeroed at the start, its RAM nearly full) */
 
 static void tf_defaults(void)
@@ -48,6 +77,9 @@ static void tf_defaults(void)
     t[TS_SEED1] = 0x07u;
     t[TS_AUTO] = 2u;
     t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
+    t[TS_MODE] = TFM_LIBRE;
+    t[TS_CUR] = 0u;                      /* (the style the track was drawn in, + 1; 0 none) */
+    tg.nx.on = 0u;
 }
 static uint32_t tf_seed(void) { return (uint32_t)set2.tf[TS_SEED0] | (uint32_t)set2.tf[TS_SEED1] << 8; }
 static float tf_pct(uint32_t i) { return (float)(set2.tf[i] > 100u ? 100u : set2.tf[i]) * 0.01f; }
@@ -122,6 +154,71 @@ static void tf_drums_due(void)
     tg.drums_due = 0u;
 }
 
+/* the next track: a new seed; in a style its tempo, kick, knobs, groove and key drawn (TAWA: another style) */
+static uint32_t tf_in(const uint8_t r[2]) { return r[0] + brk_rand(&tg.rnd) % (uint32_t)(r[1] - r[0] + 1); }
+static void tf_pick(void)
+{
+    uint32_t m = set2.tf[TS_MODE] % TFM_N, c = set2.tf[TS_CUR], s = (tf_seed() * 1103515245u + 12345u + plat_ms()) & 0xFFFFu;
+    tg.nx.seed = (uint16_t)(s ? s : 1u);
+    tg.nx.styled = m != TFM_LIBRE;
+    if (tg.nx.styled) {
+        uint32_t i = m != TFM_TAWA ? m - 1u : c ? (c - 1u + 1u + brk_rand(&tg.rnd) % (TFS_N - 1u)) % TFS_N
+                                                : brk_rand(&tg.rnd) % TFS_N;
+        const tf_style_t *y = &TF_STY[i % TFS_N];
+        uint32_t g, n = 0u, k;
+        for (g = 0; g < TFB_N; g++)
+            n += y->grooves >> g & 1u;
+        k = brk_rand(&tg.rnd) % (n ? n : 1u);
+        for (g = 0; g < TFB_N - 1u; g++)
+            if (y->grooves >> g & 1u && !k--)
+                break;
+        tg.nx.style = (uint8_t)i;
+        tg.nx.groove = (uint8_t)g;
+        tg.nx.e = (uint8_t)tf_in(y->e);
+        tg.nx.a = (uint8_t)tf_in(y->a);
+        tg.nx.b = (uint8_t)tf_in(y->b);
+        tg.nx.m = y->mut;
+        tg.nx.root = TF_ROOTS[brk_rand(&tg.rnd) % 6u];
+        tg.nx.flags = (uint8_t)(y->bass_off ? TFF_BASS_OFF : 0u);
+        tg.nx.bpm = (uint16_t)tf_in(y->bpm);
+        tg.nx.kick = (uint8_t)(y->kick[brk_rand(&tg.rnd) & 1u] + 1u);
+    }
+    tg.nx.on = 1u;
+}
+static void tf_take(void)                /* its patterns, in from the next bar line (the drums forced) */
+{
+    uint8_t *t = set2.tf;
+    t[TS_SEED0] = (uint8_t)tg.nx.seed;
+    t[TS_SEED1] = (uint8_t)(tg.nx.seed >> 8);
+    t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
+    if (tg.nx.styled) {
+        t[TS_ENERGY] = tg.nx.e;
+        t[TS_ACID] = tg.nx.a;
+        t[TS_BASS] = tg.nx.b;
+        t[TS_MUT] = tg.nx.m;
+        t[TS_STYLE] = tg.nx.groove;
+        t[TS_FLAGS] = (uint8_t)((t[TS_FLAGS] & TFF_LOCK) | tg.nx.flags);
+        t[TS_CUR] = (uint8_t)(tg.nx.style + 1u);
+    } else
+        t[TS_CUR] = 0u;
+    tf_gen(1);
+    tg.nx.on = 2u;
+    set_dirty = 1u;
+}
+static void tf_land(void)                /* on the drop (or stopped): its key, its kick, its tempo */
+{
+    if (tg.nx.styled) {
+        set2.tf[TS_ROOT] = tg.nx.root;
+        kick_mem_go(tg.nx.kick - 1u);
+        if (!ext_active()) {
+            set.tempo_x10 = (uint16_t)(tg.nx.bpm * 10u);
+            changed();
+        }
+        app_say(TF_STY[tg.nx.style % TFS_N].name, TF_KEY_NAME[tg.nx.root % 12u]);
+    }
+    tg.nx.on = 0u;
+}
+
 /* the sound to the engine, every pass: the knobs, the switches, the tweaks held; the acid's filter drifting slowly
  * over 32 bars by the mutation (the small things that move), the bass out while a build rises */
 static void tf_push(const brk_status_t *st)
@@ -186,6 +283,13 @@ static void tf_poll(void)
         tg.gen_due = 0u;
         tf_gen(0);
     }
+    if (tg.mode_due && now - tg.gen_t > 350u) {   /* (the style turned: the next track in it, on the next drop) */
+        tg.mode_due = 0u;
+        if (set2.tf[TS_MODE] % TFM_N != TFM_LIBRE)
+            tf_pick();
+        else if (tg.nx.on == 1u && tg.nx.styled)
+            tg.nx.on = 0u;
+    }
     if (set.pattern != tg.pat_seen) {    /* another pattern: drums of its own, or the seed's when it has none */
         const pat_t *p = &pats.p[set.pattern % NPAT];
         uint32_t d, b, any = 0u;
@@ -197,6 +301,11 @@ static void tf_poll(void)
             tf_drums_out(&tg.dbase);
     }
     if (!st.playing) {
+        if (tg.nx.on) {                  /* (stopped: the next track at once) */
+            if (tg.nx.on == 1u)
+                tf_take();
+            tf_land();
+        }
         if (tg.drums_due)
             tf_drums_due();
         tg.bar = ~0u;
@@ -206,9 +315,19 @@ static void tf_poll(void)
     }
     if (drop_n != tg.drop_seen) {        /* the drop: the new section's drums in */
         tg.drop_seen = drop_n;
-        if (tg.sect_sent)
+        if (tg.nx.on == 1u)              /* (a drop with no build's last bar seen: from the next bar line) */
+            tf_take();
+        if (tg.nx.on)
+            tf_land();
+        else if (tg.sect_sent)
             tf_drums_auto(&tg.dbase);
         tg.sect_sent = 0u;
+    }
+    if (build_p >= 0.0f && !tg.sect_sent && tg.nx.on == 1u &&
+        build_p * (float)build_len + 16.5f >= (float)build_len) {   /* the build's last bar: the next track's patterns,
+                                          * in on the drop's bar line */
+        tg.sect_sent = 1u;
+        tf_take();
     }
     if (build_p >= 0.0f && !tg.sect_sent && !(set2.tf[TS_FLAGS] & TFF_LOCK) &&
         build_p * (float)build_len + 16.5f >= (float)build_len) {   /* the build's last bar: a new acid (and bass every
@@ -228,6 +347,15 @@ static void tf_poll(void)
     tg.bar = bar;
     if (tg.drums_due)                    /* (just past a bar line) */
         tf_drums_due();
+    if (tg.nx.on && tg.nx.styled && build_p >= 0.0f && !ext_active()) {   /* the tempo gliding to the next track's,
+                                          * a step a bar over the build */
+        int32_t to = (int32_t)tg.nx.bpm * 10, cur = set.tempo_x10;
+        uint32_t left = (uint32_t)(brk_clampf(1.0f - build_p, 0.0f, 1.0f) * (float)build_len) / 16u + 1u;
+        if (to != cur) {
+            set.tempo_x10 = (uint16_t)(cur + (to - cur) / (int32_t)left);
+            changed();
+        }
+    }
     if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && set2.tf[TS_MUT] && build_p < 0.0f) {
         float m = tf_pct(TS_MUT);
         if ((bar & 7u) == 7u) {          /* the variations, in at the next bar line: the seed's patterns, a few steps
@@ -249,8 +377,12 @@ static void tf_poll(void)
     }
     {                                    /* the autopilot: a build in the bars before every AUTO bars, the drop on it */
         uint32_t n = TF_AUTO_BARS[set2.tf[TS_AUTO] & 3u], bb = DROP_BARS[set.drop_bars % 5u];
-        if (n && bb < n && bar % n == n - bb - 1u && build_p < 0.0f && !build_wait)
+        if (n && bb < n && bar % n == n - bb - 1u && build_p < 0.0f && !build_wait) {
+            if (set2.tf[TS_MODE] % TFM_N != TFM_LIBRE && !(set2.tf[TS_FLAGS] & TFF_LOCK) && !tg.nx.on &&
+                !(++tg.autos & 1u))      /* (in a style: every other drop a new track) */
+                tf_pick();
             build_click();
+        }
     }
 }
 
@@ -276,14 +408,20 @@ static void tf_key(uint32_t i, int down)
         return;
     }
     switch (i) {
-    case TW_NEW: {                       /* a new seed: everything new */
-        uint32_t s = (tf_seed() * 1103515245u + 12345u + plat_ms()) & 0xFFFFu;
-        set2.tf[TS_SEED0] = (uint8_t)(s ? s : 1u);
-        set2.tf[TS_SEED1] = (uint8_t)(s >> 8);
-        set2.tf[TS_TA] = set2.tf[TS_TB] = set2.tf[TS_TD] = 0u;
-        tf_regen("NEW TRACK", 1);
+    case TW_NEW:                         /* a new track: playing, a build into it (in on the drop); stopped, at once */
+        tf_pick();
+        if (!playing_now()) {
+            tf_take();
+            app_say("NEW TRACK", "READY");
+            tf_land();
+        } else {
+            if (tg.sect_sent)            /* (the build's last bar already) */
+                tf_take();
+            else if (build_p < 0.0f && !build_wait)
+                build_click();
+            app_say("NEW TRACK", "AT THE DROP");
+        }
         break;
-    }
     case TW_NACID:
         set2.tf[TS_TA]++;
         tf_regen("NEW ACID", 0);
@@ -403,6 +541,14 @@ static void tf_style_turn(int32_t d)     /* HOME's ALGORITHM: the bass's groove,
     set2.tf[TS_STYLE] = (uint8_t)((set2.tf[TS_STYLE] % TFB_N + TFB_N + (uint32_t)(d > 0 ? 1 : TFB_N - 1)) % TFB_N);
     app_say("BASS GROOVE", TFB_NAME[set2.tf[TS_STYLE] % TFB_N]);
     tg.gen_due = 1u;
+    tg.gen_t = plat_ms();
+    set_dirty = 1u;
+}
+static void tf_mode_turn(int32_t d)      /* HOME's ALGORITHM: the style (the next track in it, on the next drop) */
+{
+    set2.tf[TS_MODE] = (uint8_t)((set2.tf[TS_MODE] % TFM_N + (d > 0 ? 1u : TFM_N - 1u)) % TFM_N);
+    app_say("STYLE", TFM_NAME[set2.tf[TS_MODE] % TFM_N]);
+    tg.mode_due = 1u;
     tg.gen_t = plat_ms();
     set_dirty = 1u;
 }
