@@ -54,5 +54,8 @@ typedef struct {
     uint16_t hat[4], clap[4], snare[4];
     uint16_t oh;
 } tf_drums_t;
-void tf_gen_drums(tf_drums_t *d, uint32_t seed, float energy);
+/* kind: the hats (bits 0-1: 0 by the energy, 1 the open one alone, 2 tss-ts, 3 rolling), the snare (2-3: 0 a fill at
+ * high energy, 1 tribal 3-3-2, 2 the pickups, 3 tribal and a fill), the clap (4-5: 0 by the energy, 1 none, 2 on 2 and
+ * 4, 3 on 4); 0 as TEUF 0.1 */
+void tf_gen_drums(tf_drums_t *d, uint32_t seed, float energy, uint32_t kind);
 void tf_mutate_drums(tf_drums_t *d, uint32_t *rnd, float amount);

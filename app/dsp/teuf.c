@@ -393,14 +393,20 @@ BRK_COLD void tf_mutate(tf_pat_t *p, uint32_t v, uint32_t *rnd, float amount)
     }
 }
 
-BRK_COLD void tf_gen_drums(tf_drums_t *d, uint32_t seed, float e)
+BRK_COLD void tf_gen_drums(tf_drums_t *d, uint32_t seed, float e, uint32_t kind)
 {
-    uint32_t r = mix(seed, 0xD7u), b;
+    static const uint16_t SN[4] = {0u, 0x4848u, 0x8080u, 0x4848u};   /* (TFD_SN: none, tribal 3-3-2, the pickups) */
+    static const uint16_t CL[4] = {0u, 0u, 0x1010u, 0x1000u};          /* (TFD_CL: 1 none, 2 on 2 and 4, 3 on 4) */
+    uint32_t r = mix(seed, 0xD7u), b, hk = kind & 3u, sk = kind >> 2 & 3u, ck = kind >> 4 & 3u;
     e = brk_clampf(e, 0.0f, 1.0f);
-    d->oh = e < 0.12f ? 0u : 0x4444u;    /* the open hat on every offbeat */
+    d->oh = hk == 2u || (e < 0.12f && hk != 1u && hk != 3u) ? 0u : 0x4444u;   /* the open hat on every offbeat */
     for (b = 0; b < 4u; b++) {
         uint16_t h = 0u;
-        if (e >= 0.4f) {                 /* the closed hat around it, a few left out */
+        if (hk == 2u)                    /* (the closed hat on the offbeat and after it: tss-ts) */
+            h = 0xCCCCu;
+        else if (hk == 3u)               /* (rolling: every 16th but the kick's and the open hat's) */
+            h = 0xBBBBu;
+        else if (!hk && e >= 0.4f) {     /* the closed hat around it, a few left out */
             uint32_t s;
             h = 0xBBBBu;
             for (s = 0; s < 16u; s++)
@@ -408,12 +414,12 @@ BRK_COLD void tf_gen_drums(tf_drums_t *d, uint32_t seed, float e)
                     h &= (uint16_t)~(1u << s);
         }
         d->hat[b] = h;
-        d->clap[b] = (uint16_t)(e >= 0.5f ? 0x1010u : e >= 0.3f ? 0x1000u : 0u);
-        d->snare[b] = 0u;
+        d->clap[b] = ck ? CL[ck] : (uint16_t)(e >= 0.5f ? 0x1010u : e >= 0.3f ? 0x1000u : 0u);
+        d->snare[b] = SN[sk];
     }
-    if (e >= 0.7f) {                     /* the fourth bar's last beat: a snare fill */
+    if (e >= 0.7f || sk == 3u) {         /* the fourth bar's last beat: a snare fill */
         static const uint16_t FILL[4] = {0xE000u, 0xA000u, 0xF000u, 0xD000u};
-        d->snare[3] = FILL[brk_rand(&r) & 3u];
+        d->snare[3] = (uint16_t)((d->snare[3] & 0x0FFFu) | FILL[brk_rand(&r) & 3u]);
     }
 }
 
