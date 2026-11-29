@@ -25,6 +25,11 @@ static struct {
     uint32_t bar;                        /* the bar last seen (pat_pos / 16), ~0 none */
     uint32_t gen_t;                      /* a knob that changes the music turned: when (regenerated once it rests) */
     uint16_t held;                       /* the white keys held (bit TW_*) */
+    uint32_t dhash;                      /* the drums the generator last wrote (tf_dhash), and where (pattern + 1, 0
+                                          * none): it changes only those, never drums you programmed */
+    uint8_t dpat;
+    uint8_t kh_was, dub_was;             /* (BREAKDOWN, ECHO pressed: the kicks already quiet (KIL), the DUB already on:
+                                          * left so at their release) */
     uint8_t drop_seen, pat_seen, gen_due, drums_due, sect_sent, ok;
 } tg PLAT_POOL;                          /* (the FM-1's pool: zeroed at the start, its RAM nearly full) */
 
@@ -46,6 +51,21 @@ static void tf_defaults(void)
 }
 static uint32_t tf_seed(void) { return (uint32_t)set2.tf[TS_SEED0] | (uint32_t)set2.tf[TS_SEED1] << 8; }
 static float tf_pct(uint32_t i) { return (float)(set2.tf[i] > 100u ? 100u : set2.tf[i]) * 0.01f; }
+
+/* the pattern playing's hat, clap and snare, its open hats: a fingerprint */
+static uint32_t tf_dhash(void)
+{
+    const pat_t *p = &pats.p[set.pattern % NPAT];
+    uint32_t h = 2166136261u, b, s;
+    for (b = 0; b < 4u; b++)
+        h = ((h ^ drum_bar(p, DR_HAT, b)) * 16777619u ^ drum_bar(p, DR_CLAP, b) << 16 ^ drum_bar(p, DR_SNARE, b)) *
+            16777619u;
+    for (s = 0; s < 32u; s++)
+        h = (h ^ (uint32_t)hat_open(set.pattern % NPAT, s)) * 16777619u;
+    return h;
+}
+/* the drums playing are the generator's, as it left them (not programmed, not changed in SEQ since) */
+static int tf_drums_mine(void) { return tg.dpat == set.pattern % NPAT + 1u && tg.dhash == tf_dhash(); }
 
 /* the drums d into the pattern playing: the hat (open on its offbeats), the clap and the snare over four bars; the kick
  * four to the floor only where it has none (yours kept) */
@@ -70,11 +90,19 @@ static void tf_drums_out(const tf_drums_t *d)
         hat_open_set(set.pattern % NPAT, s, d->oh >> (s & 15u) & 1u);
     pat_lanes_out();
     tg.pat_seen = set.pattern;
+    tg.dpat = (uint8_t)(set.pattern % NPAT + 1u);
+    tg.dhash = tf_dhash();
+}
+static void tf_drums_auto(const tf_drums_t *d)   /* (the generator's own changes: only into its own drums) */
+{
+    if (tf_drums_mine())
+        tf_drums_out(d);
 }
 
-/* the patterns of the seed and the takes, the engine's from the next bar line; the drums into the pattern playing
- * (now when stopped or asked, else at the next bar line: tg.drums_due) */
-static void tf_gen(int drums_now)
+/* the patterns of the seed and the takes, the engine's from the next bar line; the drums into the pattern playing by
+ * tf_poll (at once stopped, else at the next bar line): forced (NEW TRACK, NEW DRUMS, RESET ALL), or only into the
+ * generator's own drums */
+static void tf_gen(int force)
 {
     uint32_t s = tf_seed();
     float e = tf_pct(TS_ENERGY);
@@ -83,11 +111,15 @@ static void tf_gen(int drums_now)
     tf_gen_drums(&tg.dbase, s ^ (uint32_t)set2.tf[TS_TD] * 0x3C6Fu, e);
     tf_pattern(TF_BASS, &tg.base[TF_BASS]);
     tf_pattern(TF_ACID, &tg.base[TF_ACID]);
-    tg.drums_due = 1u;
-    if (drums_now) {
-        tg.drums_due = 0u;
+    tg.drums_due = force ? 2u : 1u;
+}
+static void tf_drums_due(void)
+{
+    if (tg.drums_due == 2u)
         tf_drums_out(&tg.dbase);
-    }
+    else
+        tf_drums_auto(&tg.dbase);
+    tg.drums_due = 0u;
 }
 
 /* the sound to the engine, every pass: the knobs, the switches, the tweaks held; the acid's filter drifting slowly
@@ -130,6 +162,11 @@ static void tf_boot(void)
                 any |= drum_bar(p, d, b);
         if (!any)
             tf_drums_out(&tg.dbase);
+        else {                           /* (the drums saved: the generator's to go on with, as a TEUF left them;
+                                          * LOCK keeps them as they are) */
+            tg.dpat = (uint8_t)(set.pattern % NPAT + 1u);
+            tg.dhash = tf_dhash();
+        }
     }
     tg.ok = 1u;
 }
@@ -147,7 +184,7 @@ static void tf_poll(void)
     tf_push(&st);
     if (tg.gen_due && now - tg.gen_t > 350u) {   /* (a knob turned: the music again once it rests) */
         tg.gen_due = 0u;
-        tf_gen(!st.playing);
+        tf_gen(0);
     }
     if (set.pattern != tg.pat_seen) {    /* another pattern: drums of its own, or the seed's when it has none */
         const pat_t *p = &pats.p[set.pattern % NPAT];
@@ -160,10 +197,8 @@ static void tf_poll(void)
             tf_drums_out(&tg.dbase);
     }
     if (!st.playing) {
-        if (tg.drums_due) {
-            tg.drums_due = 0u;
-            tf_drums_out(&tg.dbase);
-        }
+        if (tg.drums_due)
+            tf_drums_due();
         tg.bar = ~0u;
         tg.sect_sent = 0u;
         tg.drop_seen = drop_n;
@@ -172,7 +207,7 @@ static void tf_poll(void)
     if (drop_n != tg.drop_seen) {        /* the drop: the new section's drums in */
         tg.drop_seen = drop_n;
         if (tg.sect_sent)
-            tf_drums_out(&tg.dbase);
+            tf_drums_auto(&tg.dbase);
         tg.sect_sent = 0u;
     }
     if (build_p >= 0.0f && !tg.sect_sent && !(set2.tf[TS_FLAGS] & TFF_LOCK) &&
@@ -191,10 +226,8 @@ static void tf_poll(void)
     if (bar == tg.bar)
         return;
     tg.bar = bar;
-    if (tg.drums_due) {                  /* (just past a bar line) */
-        tg.drums_due = 0u;
-        tf_drums_out(&tg.dbase);
-    }
+    if (tg.drums_due)                    /* (just past a bar line) */
+        tf_drums_due();
     if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && set2.tf[TS_MUT] && build_p < 0.0f) {
         float m = tf_pct(TS_MUT);
         if ((bar & 7u) == 7u) {          /* the variations, in at the next bar line: the seed's patterns, a few steps
@@ -211,7 +244,7 @@ static void tf_poll(void)
         } else if (!(bar & 7u) && bar && brk_randf(&tg.rnd) < 0.8f * m) {
             tf_drums_t d = tg.dbase;
             tf_mutate_drums(&d, &tg.rnd, m);
-            tf_drums_out(&d);
+            tf_drums_auto(&d);
         }
     }
     {                                    /* the autopilot: a build in the bars before every AUTO bars, the drop on it */
@@ -222,9 +255,9 @@ static void tf_poll(void)
 }
 
 /* ------------------------------------------------------------------------------------- the white keys --- */
-static void tf_regen(const char *what)   /* a new take: in from the next bar line */
+static void tf_regen(const char *what, int force)   /* a new take: in from the next bar line */
 {
-    tf_gen(!playing_now());
+    tf_gen(force);
     app_say(what, playing_now() ? "NEXT BAR" : "READY");
     set_dirty = 1u;
 }
@@ -233,9 +266,9 @@ static void tf_key(uint32_t i, int down)
     uint8_t *f = &set2.tf[TS_FLAGS];
     i %= TW_N;
     if (!down) {                         /* (the held ones let go) */
-        if (i == TW_ECHO)
+        if (i == TW_ECHO && !tg.dub_was)
             brk_pad(PAD_DUB, 0);
-        if (i == TW_BREAK && kick_hold) {
+        if (i == TW_BREAK && kick_hold && !tg.kh_was) {
             kick_hold = 0u;
             kil_back_flt();              /* (the kicks back, as KIL's: KICK SWITCH's filter) */
         }
@@ -248,20 +281,20 @@ static void tf_key(uint32_t i, int down)
         set2.tf[TS_SEED0] = (uint8_t)(s ? s : 1u);
         set2.tf[TS_SEED1] = (uint8_t)(s >> 8);
         set2.tf[TS_TA] = set2.tf[TS_TB] = set2.tf[TS_TD] = 0u;
-        tf_regen("NEW TRACK");
+        tf_regen("NEW TRACK", 1);
         break;
     }
     case TW_NACID:
         set2.tf[TS_TA]++;
-        tf_regen("NEW ACID");
+        tf_regen("NEW ACID", 0);
         break;
     case TW_NBASS:
         set2.tf[TS_TB]++;
-        tf_regen("NEW BASS");
+        tf_regen("NEW BASS", 0);
         break;
     case TW_NDRUMS:
         set2.tf[TS_TD]++;
-        tf_regen("NEW DRUMS");
+        tf_regen("NEW DRUMS", 1);
         break;
     case TW_ACID:
     case TW_BASS:
@@ -284,11 +317,16 @@ static void tf_key(uint32_t i, int down)
         app_say("KEY", TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
         set_dirty = 1u;
         break;
-    case TW_ECHO:
+    case TW_ECHO: {
+        brk_status_t st;
+        brk_status(&st);
+        tg.dub_was = (uint8_t)(st.pads >> PAD_DUB & 1u);
         brk_pad(PAD_DUB, 1);
         app_say("ECHO", "HOLD");
         break;
+    }
     case TW_BREAK:
+        tg.kh_was = kick_hold;
         kick_hold = 1u;
         app_say("BREAKDOWN", "HOLD: THE KICK AND BASS OUT");
         break;
