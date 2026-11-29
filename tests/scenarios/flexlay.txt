@@ -1,0 +1,92 @@
+# LOAF BREAKER (0.9.78, FLEXOR, on https://claude.ai/artifact/DVMkj5gTUY7xE9uHSZwkiV): FLEXOR LAYOUT: R8 R16 R32 DUB
+# ARP(RISE) TRI X4 X2 ARP(CHOP) CHS KIL (REC VINYL BREAK until 0.9.92); with SEL: key 4 ARP, 5 GAT, 6 FLT, 7 RND, 8 FRZ, 9 SUB, 10 DST,
+# (REC KILL BREAK until 0.9.92) (the preset's own: the player's SEL BLACK kept for the other layouts). (0.9.58-0.9.77: R8 R16 R32 ARP
+# ARP TRI X4 X2 SUB DST KIL, scenarios on it: layout_0961.)
+#   app/build/host/loaf-breaker_host tests/scenarios/flexlay.txt app/build/scenarios
+wait 4200
+tap ARP
+wait 300
+turn SELECT 1 10
+wait 300
+expect bk_pre 1
+key b3 down
+wait 50
+key b3 up
+wait 150
+expect bk_fn 10
+key b4 down
+wait 50
+key b4 up
+wait 150
+expect bk_fn 11
+expect bk_arpfx 1
+shot a_blackkeys_flexor.png
+key b5 down
+wait 50
+key b5 up
+wait 150
+expect bk_fn 18
+key b6 down
+wait 50
+key b6 up
+wait 150
+expect bk_fn 17
+key b7 down
+wait 50
+key b7 up
+wait 150
+expect bk_fn 16
+key b8 down
+wait 50
+key b8 up
+wait 150
+expect bk_fn 11
+expect bk_arpfx 7
+key b9 down
+wait 50
+key b9 up
+wait 150
+expect bk_fn 21
+key b10 down
+wait 50
+key b10 up
+wait 150
+expect bk_fn 12
+# (0.9.93, FLEXOR, on https://claude.ai/artifact/DXWx8YDeebqUcxRAc3PwRG: with SEL key 4 ARP, 5 REV, 6 FLT, 7 FLT, 8 RND,
+# 9 GAT, 10 VNL; with REC key 4 SPL, 5 CHS, 6 PEQ, 7 XSB, 8 DRV, 9 DST, 10 KBR; the preset picked, REC MODE BLACK KEYS)
+turn SELECT 1 10
+wait 200
+expect opage 2
+key b4 down
+wait 50
+key b4 up
+wait 150
+expect selk 4
+turn SELECT -1 10
+wait 200
+expect opage 1
+expect recmode 0
+turn K1 1 60
+wait 150
+turn K1 -1 60
+wait 200
+expect bk_pre 1
+expect recmode 1
+tap HOME
+wait 300
+expect ter_off 0
+press REC
+wait 200
+key b8 down
+wait 100
+key b8 up
+wait 200
+expect ter_off 1
+key b8 down
+wait 100
+key b8 up
+wait 200
+expect ter_off 0
+release REC
+wait 200
+expect recording 0

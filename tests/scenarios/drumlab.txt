@@ -1,0 +1,47 @@
+# LOAF BREAKER (28 Nov 2026, 0.9.99, FLEXOR: "rajoute tous les presets" of his Drums Lab DnB & crossbreed): the snare's
+# PRESET list goes on past GABBER BITS with DNB TIGHT, ROLLER, DNB FAT, AMEN SNAP, CROSS, CROSS FOLD, CROSS SMASH; the
+# clap's past FURNACE CLAP with DNB CLAP, CROSS CLAP; the hat's past its four with DNB HAT, DNB METAL, CROSS HAT.
+#   app/build/host/loaf-breaker_host tests/scenarios/drumlab.txt app/build/scenarios
+wait 4200
+press SEL
+tap EDIT
+release SEL
+wait 400
+expect page 7
+expect ppre 0
+turn ALGO 1 60
+wait 200
+# the snare: 4 built-in, 9 industrial, then the lab's seven: ROLLER is the 15th (index 14), CROSS SMASH the 20th
+turn K3 14 60
+wait 300
+expect ppre 14
+expect pfx 0
+expect pdirt 1
+expect proom 20
+shot dl_roller.png
+turn K3 5 60
+wait 300
+expect ppre 19
+expect pfx 3
+# the hat (EDIT again): DNB HAT right after its four
+tap EDIT
+wait 300
+expect einst 2
+expect ppre 0
+turn K3 4 60
+wait 300
+expect ppre 4
+shot dl_dnbhat.png
+turn K3 2 60
+wait 300
+expect ppre 6
+expect pdirt 1
+# the clap: CROSS CLAP after DNB CLAP, the 8th
+tap EDIT
+wait 300
+expect einst 3
+turn K3 6 60
+wait 300
+expect ppre 7
+expect pdirt 1
+expect proom 30

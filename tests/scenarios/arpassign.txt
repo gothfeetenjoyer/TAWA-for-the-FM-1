@@ -1,0 +1,51 @@
+# LOAF BREAKER (0.9.85, FLEXOR: "dans ARP un nouvel onglet Knob assign ... avant motion"; 0.9.86: "une liste déroulante
+# ... pas de menu diving"): ARP › ASSIGN, its fourth tab: the four knobs on the left, on the right every function by
+# family (DIST, SHAPE, PRE EQ, XSUB, HOME: GATE, BRK FLT, DRUM FLT); K1-K4 that knob a function on, ALGORITHM a family on, PRESETS the styles;
+# SEL + K1 then turns the function picked here (KICK › MORE › K1-K4 SET kept as it is).
+#   app/build/host/loaf-breaker_host tests/scenarios/arpassign.txt app/build/scenarios
+wait 4200
+tap ARP
+wait 150
+turn SELECT 3 10
+wait 150
+expect opage 3
+expect selk1_fn 5
+# (0.9.86, FLEXOR) a knob not lit: its first turn only lights it, nothing assigned; 400 ms after, its turns assign
+turn K2 3 10
+wait 100
+expect selk1_fn 5
+expect selk3_fn 7
+turn K1 2 10
+wait 100
+expect selk1_fn 5
+wait 400
+turn K1 40 10
+wait 150
+expect selk1_fn 18
+turn K1 -12 10   # (0.9.94: the PRE Qs, three more in PRE EQ)
+wait 150
+expect selk1_fn 22
+shot arpassign.png
+press SEL
+turn K1 4 10
+release SEL
+wait 100
+expect pxlow 4
+# ALGORITHM: the family after PRE EQ, XSUB: its X FREQ; SEL + K1 then the crossover
+turn ALGO 1 10
+wait 150
+expect selk1_fn 29
+press SEL
+turn K1 3 10
+release SEL
+wait 100
+expect xo 3
+turn ALGO -2 10
+wait 150
+expect selk1_fn 17
+turn PRESET 1 10
+wait 150
+expect selk1_fn 15
+turn SELECT 2 10
+wait 150
+expect opage 5

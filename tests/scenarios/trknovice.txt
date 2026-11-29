@@ -1,0 +1,27 @@
+# LOAF BREAKER (0.9.22, FLEXOR): BEGINNER's SONG whole, as EXPERT's: on TRACKS K2 puts a pattern in (0.9.80: no white keys on SONG),
+# ALGORITHM moves along the items (no EXPERT MODE), K1 the item's kick and K4 its break answer.
+#   app/build/host/loaf-breaker_host tests/scenarios/trknovice.txt app/build/scenarios
+wait 4200
+tap GLO
+wait 150
+turn SELECT 1 10
+wait 300
+turn K3 -1 80
+wait 300
+tap HOME
+wait 300
+tap ENV
+wait 300
+expect page 8
+turn K2 2 10
+turn ALGO 1 10
+wait 300
+expect trk_cur 1
+turn ALGO -1 10
+wait 200
+expect trk_cur 0
+turn K1 1 10
+wait 200
+turn K4 1 10
+wait 300
+shot tn_tracks.png

@@ -1,0 +1,155 @@
+/* LOAF BREAKER's site (tools/site_style.py puts this in place of fm1-base's paper-and-ink style). Look A (27 Nov 2026,
+   FLEXOR: "une identité visuelle un petit peu plus marquée, un petit peu plus LOAF BREAKER"), the VST's LOAF LORD skin:
+   near black, bone white for type and for what you press, a halftone grain; Barlow Condensed for titles and labels
+   (upper case), Barlow for the text, Pirata One for the name, JetBrains Mono for code and numbers. The variables keep
+   CHOPPAH's names (--amber is the accent, bone now) so every page follows. The manual reads in a column with its
+   contents beside it on wide screens. */
+:root {
+  --bg: #080808; --panel: #111110; --raise: #1a1917; --line: #2a2926;
+  --fg: #ebe5d8; --dim: #8f897e; --faint: #5c5852;
+  --amber: #ebe5d8; --amber-soft: rgba(235, 229, 216, .08); --hot: #ffffff; --red: #d8463a;
+  --pad: #9fb0d0;
+  --f-display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  --f-name: "Pirata One", "Times New Roman", serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html { background: var(--bg); }
+body {
+  background: var(--bg); color: var(--fg); margin: 0;
+  font: 400 16.5px/1.62 var(--f-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 72px; position: relative;
+}
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; opacity: .11; z-index: -1;
+  background-image: radial-gradient(rgba(255, 255, 255, .6) .6px, transparent .8px); background-size: 4px 4px; }
+body { background: transparent; }   /* (html holds the colour: the grain under everything, the title's blend kept) */
+.page { max-width: 1160px; margin: 0 auto; }
+
+#controls { display: block; scroll-margin-top: 130px; }
+@media (max-width: 700px) {
+  header.site { position: static; }
+  h2, #controls { scroll-margin-top: 12px; }
+}
+
+/* type */
+main { display: block; }
+main:focus { outline: none; }
+h1, h2, h3 { font-family: var(--f-display); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; text-wrap: balance; line-height: 1.12; color: var(--fg); }
+h1 { font-size: clamp(36px, 5.6vw, 60px); margin: 0 0 14px; line-height: 1.02; }
+h2 {
+  font-size: 32px; margin: 64px 0 18px; padding-top: 22px; border-top: 1px solid var(--line);
+  display: flex; align-items: baseline; gap: 14px; scroll-margin-top: 130px;
+}
+h2 .num {
+  flex: none; font: 600 13px/1 var(--f-mono); color: #1a0907; background: var(--amber); min-width: 34px;
+  text-align: center; padding: 7px 8px; border-radius: 2px;
+  transform: translateY(-3px);
+}
+h3 { font-size: 23px; margin: 34px 0 10px; color: var(--hot); letter-spacing: .03em; }
+p, li { max-width: 70ch; }
+p { margin: 0 0 14px; }
+.lede { font-size: 19px; color: var(--dim); margin-bottom: 26px; max-width: 64ch; }
+ul, ol { padding-left: 1.3rem; margin: 0 0 16px; }
+li { margin: 4px 0; }
+li::marker { color: var(--amber); }
+strong { font-weight: 600; color: var(--hot); }
+em { color: var(--dim); }
+a { color: var(--fg); text-decoration-color: var(--faint); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+a:hover { color: var(--hot); text-decoration-color: var(--fg); }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.skip { position: absolute; left: 16px; top: -100px; background: var(--amber); color: #1a0907; padding: 8px 14px; border-radius: 0 0 6px 6px; z-index: 10; }
+.skip:focus { top: 0; }
+code, pre { font-family: var(--f-mono); font-size: .86em; }
+code { background: var(--raise); color: var(--hot); padding: .1em .38em; border-radius: 4px; }
+pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; line-height: 1.45; margin: 0 0 18px; }
+pre code { background: none; padding: 0; font-size: inherit; }
+hr { display: none; }
+
+/* tables: the knob maps */
+.table { overflow-x: auto; margin: 0 0 22px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+tr:last-child td { border-bottom: 0; }
+th { font: 500 11px var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); background: var(--raise); }
+td:first-child { white-space: nowrap; font-family: var(--f-mono); font-size: 13px; color: var(--amber); }
+td strong { color: var(--fg); }
+
+/* asides */
+.status { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: 0 8px 8px 0; padding: 12px 16px; margin: 0 0 18px; }
+.status p { margin: 0; }
+.callout { border-left: 3px solid var(--amber); background: var(--amber-soft); padding: 10px 16px; margin: 0 0 18px; max-width: 70ch; border-radius: 0 8px 8px 0; }
+.callout p { margin: 0; }
+/* (25 Nov 2026, FLEXOR: "remplacer la section surlignée ... en un simple WORK IN PROGRESS comme sur la vst"): the front
+   page's one callout is a badge, as vst/'s */
+body.home .callout { display: inline-block; max-width: none; margin: 4px 0 22px; padding: 6px 12px; background: none;
+  border: 1px solid var(--amber); border-radius: 4px; }
+body.home .callout p { color: var(--amber); font: 700 14px/1 var(--f-mono); letter-spacing: .14em; text-transform: uppercase; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0 16px; margin: 0 0 18px; }
+details > summary { cursor: pointer; padding: 10px 0; font-family: var(--f-display); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+details[open] > summary { margin-bottom: 6px; }
+.swatch { display: inline-block; width: .7em; height: .7em; margin-right: .4em; vertical-align: .02em; }
+a.home { color: inherit; text-decoration: none; }
+main > a.home { display: inline-block; font: 500 12px var(--f-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--dim); margin: 0 0 8px; }
+
+/* the screens: each in a bezel, as on the FM-1 */
+.figs { display: flex; flex-wrap: wrap; gap: 22px; margin: 6px 0 26px; }
+figure { margin: 0; flex: 0 1 auto; max-width: 100%; }
+figure img { display: block; max-width: 100%; height: auto; }
+figure.shot img {
+  width: 300px; image-rendering: pixelated; border: 6px solid #000; border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--line), 0 14px 30px -18px #000;
+}
+figure.wide { flex-basis: 100%; }
+figure.wide img { width: 100%; border-radius: 8px; box-shadow: 0 0 0 1px var(--line); }
+figcaption { color: var(--dim); font: 600 13px/1.4 var(--f-display); letter-spacing: .06em; text-transform: uppercase; margin-top: 8px; max-width: 300px; }
+figure.wide figcaption { max-width: none; }
+
+/* the contents */
+nav.contents { margin: 0 0 8px; }
+nav.contents h2 { margin-top: 32px; font-size: 14px; font-family: var(--f-display); letter-spacing: .14em; text-transform: uppercase; color: var(--dim); border: 0; padding: 0; }
+nav.contents ol { list-style: none; padding: 0; margin: 0; columns: 2 15rem; column-gap: 28px; counter-reset: c; }
+nav.contents li { break-inside: avoid; counter-increment: c; margin: 0; }
+nav.contents a {
+  display: flex; gap: 10px; align-items: baseline; padding: 6px 8px; border-radius: 5px; text-decoration: none;
+  color: var(--fg); font-size: 14.5px; line-height: 1.35;
+}
+nav.contents a::before { content: counter(c); font: 600 12px var(--f-display); color: var(--faint); color: var(--amber); min-width: 18px; }
+nav.contents a:hover { background: var(--raise); color: var(--fg); }
+nav.contents a[aria-current] { background: var(--amber-soft); color: var(--amber); }
+
+/* the manual on a wide screen: the contents stay beside the text */
+@media (min-width: 1100px) {
+  body.manual main { display: grid; grid-template-columns: minmax(0, 1fr) 250px; column-gap: 56px; }
+  body.manual main > * { grid-column: 1; }
+  body.manual main > nav.contents {
+    grid-column: 2; grid-row: 1 / span 400; align-self: start; position: sticky; top: 130px;
+    max-height: calc(100vh - 150px); overflow-y: auto; margin: 0;
+  }
+  body.manual nav.contents h2 { margin-top: 6px; }
+  body.manual nav.contents ol { columns: 1; }
+}
+
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+
+/* buttons any page can use */
+.btn { display: inline-block; font: 700 16px/1 var(--f-display); letter-spacing: .13em; text-transform: uppercase; text-decoration: none;
+  padding: 14px 18px; border: 1px solid var(--fg); border-radius: 2px; color: var(--fg); background: none; }
+.btn.p { background: var(--fg); color: #000; }
+.btn:hover { color: var(--hot); filter: brightness(1.15); }
+.btn.p:hover { color: #000; }
+/* a page's opening: what it does, in one sentence, and what you need */
+.intro-lb { margin: 6px 0 26px; }
+.intro-lb .eyebrow, .eyebrow { font: 600 13px/1 var(--f-display); letter-spacing: .24em; text-transform: uppercase; color: var(--dim); }
+.intro-lb h1 { margin: 10px 0 12px; }
+.intro-lb p { color: var(--dim); font-size: 19px; max-width: 60ch; }
+.intro-lb p b { color: var(--fg); font-weight: 600; }
+.steps-lb { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0 0 26px; max-width: 900px; }
+.steps-lb div { border-left: 2px solid var(--fg); padding: 2px 0 2px 14px; color: var(--dim); font-size: 15.5px; }
+.steps-lb b { display: block; font: 700 20px/1.05 var(--f-display); text-transform: uppercase; letter-spacing: .04em; color: var(--fg); margin-bottom: 4px; }
+.steps-lb b em { font-style: normal; color: var(--faint); margin-right: 6px; }
+@media (max-width: 700px) { .steps-lb { grid-template-columns: 1fr; } }
+main > a.home { display: none; }
