@@ -1,0 +1,69 @@
+# LOAF BREAKER (0.9.85, a TEST, FLEXOR, from issue #5): ARP › MOTION (its sixth tab, after ASSIGN and HOME K4). REC on (K2), playing, SEL + K1 turned writes its
+# function (DRIVE here) into the pattern's motion (none yet: M1 taken), at the steps playing; REC off, the knob turned
+# away, the motion puts it back as the loop comes round; K1 OFF: no more; K4 CLEAR (five detents right) empties the lane.
+#   app/build/host/loaf-breaker_host tests/scenarios/motion.txt app/build/scenarios
+wait 4200
+tap ARP
+wait 150
+turn SELECT 5 10
+wait 150
+expect opage 5
+expect mo 0
+turn K2 1 10
+wait 100
+expect morec 1
+tap PLAY
+wait 600
+press SEL
+turn K1 -50 10
+wait 300
+turn K1 10 10
+wait 300
+turn K1 10 10
+wait 300
+turn K1 10 10
+wait 300
+release SEL
+wait 100
+expect mo 1
+expect selk1_fn 5
+expect mofn0 6
+expect mon0 >3
+shot motion.png
+# REC off: DRIVE turned down by hand; the motion brings it back up as the loop comes round (64 steps, 5.6 s at 170)
+turn K2 -1 10
+wait 100
+expect morec 0
+press SEL
+turn K1 -50 10
+release SEL
+wait 100
+expect intensity 0
+wait 6000
+expect intensity >10
+# K1 OFF: the pattern plays no motion; turned down again, it stays down
+turn K1 -1 10
+wait 100
+expect mo 0
+press SEL
+turn K1 -50 10
+release SEL
+wait 6000
+expect intensity 0
+# M1 again, K4 CLEAR (K3 ALL): the lane empty
+turn K1 1 10
+wait 100
+expect mo 1
+expect mon0 >3
+# (CLEAR: five detents right; four are not enough, nor five with a pause of more than 2 s)
+turn K4 4 10
+wait 100
+expect mon0 >3
+wait 2500
+turn K4 1 10
+wait 100
+expect mon0 >3
+turn K4 5 10
+wait 100
+expect mon0 0
+expect mofn0 0

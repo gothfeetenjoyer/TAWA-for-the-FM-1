@@ -1,0 +1,355 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- LOAF BREAKER Studio (0.9.43, FLEXOR: "gérer séquenceur, banque de patterns et tracks ... comme si j'utilisais un DAW",
+     the kick's every setting at once, the waveforms in RGB as on the FM-1). The whole FM-1 from a computer over Web MIDI
+     SysEx (F0 7D 43 48 CMD 7-bit-packed DATA F7; ui/main.c: ED_INFO 7, ED_KNOB 8, ED_ACT 9, ED_WAVE 10, ED_SEQ 11, ED_STEP
+     12, ED_X 13: status and the live scope, any page's knobs, tracks, the pattern bank, RGB waveforms, transport). Every
+     change goes through the FM-1's own code: its names, values, clamps and steps; its screen stays where it is.
+     tools/site_style.py puts it at editor/ with the site's style and header, editor.js inlined at SCRIPT. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LOAF BREAKER Studio</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>/*SITE_CSS*/
+/* ------------------------------------------------------------------ the Studio as the VST looks (LOAF BREAKER 0.9.87,
+ * FLEXOR: "quelque chose qui ressemble le plus possible à la VST": the plugin's LOAF LORD skin, black and bone, Barlow
+ * Condensed; its header, its categories (the FM-1's page buttons), each one's tabs, cards with a value bar a setting,
+ * the pads at the foot). The FM-1 does the work: the VST is the one to edit with, said at the top */
+body.studio {
+  --bg: #090909; --panel: #111111; --raise: #191919; --line: #2c2b29; --fg: #e8e3d8; --dim: #8a857b; --faint: #5f5b54;
+  --amber: #f4efe4; --amber-soft: rgba(244,239,228,.08); --hot: #ffffff; --ink: #0a0a0a;
+  --k: #d8463a; --s: #e0a53a; --h: #5fae5a; --c: #5b9bd5; --b: #a98bd0; --ok: #8fd17a;
+  --f-ui: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --deck-h: 0px; --bar-h: 72px;
+  overflow: hidden; height: 100vh; display: flex; flex-direction: column; padding: 0;
+  font-family: var(--f-ui); background: var(--bg) radial-gradient(120% 80% at 50% 0%, #161616 0%, var(--bg) 60%);
+}
+/* the skins (MENU › SKIN in the VST, Ui.cpp's table): LOAF LORD (black and bone), BLOOD, TOXIC, ICE, RUST, PAPER */
+body.studio[data-theme="blood"] { --bg: #0a0707; --panel: #130d0d; --raise: #1c1212; --line: #3a2222; --fg: #eee2df; --dim: #94817d; --amber: #d51f2e; --hot: #ff4a57; --ink: #fff; }
+body.studio[data-theme="toxic"] { --bg: #070907; --panel: #0e120d; --raise: #151b13; --line: #26321f; --fg: #e3eedb; --dim: #7f9174; --amber: #9fe32b; --hot: #d4ff70; --ink: #0b1200; }
+body.studio[data-theme="ice"] { --bg: #06080b; --panel: #0c1117; --raise: #131b24; --line: #22303e; --fg: #dfeaf3; --dim: #76889a; --amber: #69c3ff; --hot: #b7e3ff; --ink: #031220; }
+body.studio[data-theme="rust"] { --bg: #0a0806; --panel: #13100c; --raise: #1c1712; --line: #3a2c1f; --fg: #efe5d8; --dim: #9a8a75; --amber: #e2762f; --hot: #ffb070; --ink: #1a0b00; }
+body.studio[data-theme="paper"] { --bg: #e9e4d8; --panel: #dcd6c8; --raise: #d0c9b9; --line: #a59d8b; --fg: #121110; --dim: #5d574d; --faint: #7d776c; --amber: #121110; --hot: #000; --ink: #f4efe4; }
+body.studio[data-theme="paper"] { background: var(--bg); }
+.studio > .page { max-width: none; padding: 0 14px; width: auto; flex: none; }
+.studio .lbtop { position: static; margin: 0; }
+.studio .lbtop .lbbar { padding: 4px 0; }
+.studio .lbtop .lbhome img { width: 22px; height: 22px; }
+.studio .lbtop .lbhome span { font-size: 18px; }
+.studio .lbtop .lbmenu a { padding: 6px 8px; font-size: 12px; }
+.studio .lbtop .lbinst { padding: 6px 9px; font-size: 12px; }
+.studio .lbtop .lbsub { padding-bottom: 4px; }
+.studio .lbtop .lbsub a { padding: 4px 7px; font-size: 11px; }
+.studio button { font: 600 13px/1 var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--fg);
+  background: var(--raise); border: 1px solid var(--line); padding: 7px 11px; border-radius: 3px; box-shadow: none; cursor: pointer; }
+.studio button:hover:not(:disabled):not([aria-current="true"]):not([aria-pressed="true"]):not(.go) { border-color: var(--dim); background: var(--raise); }
+.studio button:hover:not(:disabled)[aria-current="true"], .studio button:hover:not(:disabled)[aria-pressed="true"], .studio button.go:hover:not(:disabled) { filter: brightness(1.12); }
+.studio button:disabled { opacity: .35; cursor: default; }
+.studio button[aria-pressed="true"], .studio button.go { background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.studio :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.studio select { font: 600 14px/1.2 var(--f-ui); letter-spacing: .04em; color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 3px; padding: 5px 8px; }
+.hidden { display: none !important; }
+.mono { font-family: var(--f-ui); letter-spacing: .04em; }
+.lab { font: 600 11px/1 var(--f-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); }
+kbd { font: 600 12px/1 var(--f-ui); background: var(--raise); border: 1px solid var(--line); border-radius: 3px; padding: 2px 5px; color: var(--fg); }
+
+/* the header: the LOAF LORD, PLAY, TEMPO, BREAK, PATTERN, the track, the mix live, CONNECT, SAVE */
+.tbar { flex: none; height: var(--bar-h); display: flex; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(#141414, var(--bg)); overflow-x: auto; overflow-y: hidden; }
+body.studio[data-theme="paper"] .tbar { background: var(--panel); }
+.brand { display: flex; align-items: center; gap: 10px; flex: none; text-decoration: none; }
+.brand img { width: 56px; height: 56px; border-radius: 3px; filter: contrast(1.1); background: #000; }
+.brand b { display: block; font: 700 30px/0.9 var(--f-ui); letter-spacing: .03em; color: var(--fg); }
+.brand small { display: block; font: 600 11px/1.3 var(--f-ui); letter-spacing: .14em; color: var(--dim); margin-top: 3px; }
+.brand small em { font-style: normal; color: var(--amber); }
+.tbar .grp { display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 0 4px; flex: none; }
+.tbar .grp.row { flex-direction: row; align-items: center; gap: 6px; }
+.tbar .big { font: 600 30px/1 var(--f-ui); color: var(--fg); font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+.tbar .tempo { cursor: ns-resize; user-select: none; touch-action: none; border-radius: 3px; padding: 0 3px; min-width: 4.2ch; }
+.tbar .tempo:hover { background: var(--raise); }
+.tbar .play { width: 92px; height: 46px; font-size: 18px; letter-spacing: .12em; }
+.tbar .play.on { background: var(--amber); color: var(--ink); }
+.tbar .brkrow { display: flex; align-items: center; gap: 4px; }
+.tbar #brkSel { font: 600 24px/1 var(--f-ui); background: transparent; border: 0; padding: 0 2px; max-width: 200px; color: var(--fg); }
+.tbar .brkrow button { padding: 3px 8px; font-size: 13px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line); flex: none; }
+.dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.dot.bad { background: #ff5a4a; }
+.tbar .prog { width: 90px; height: 4px; background: var(--raise); border-radius: 2px; overflow: hidden; }
+.tbar .prog i { display: block; height: 100%; width: 0; background: var(--amber); }
+.tbar .dropin { font: 700 12px/1 var(--f-ui); letter-spacing: .1em; color: var(--amber); min-width: 70px; }
+.tbar .save.dirty { background: var(--amber); color: var(--ink); animation: pulse 1.6s infinite; }
+@keyframes pulse { 50% { filter: brightness(1.3); } }
+.tbar .sp { flex: 1; min-width: 6px; }
+.tbar .deck { flex: 0 1 300px; min-width: 160px; height: 54px; border: 1px solid var(--line); border-radius: 3px; background: #050505; position: relative; }
+.tbar .deck canvas { display: block; width: 100%; height: 100%; }
+.tbar .deck .info { position: absolute; left: 6px; top: 4px; display: flex; gap: 8px; font: 600 11px/1 var(--f-ui); letter-spacing: .1em; color: var(--fg); pointer-events: none; text-shadow: 0 1px 3px #000; }
+.tbar .deck .info span { color: var(--dim); }
+
+/* the VST, said where it shows */
+.vstbar { flex: none; display: flex; align-items: center; gap: 14px; padding: 7px 14px; border-bottom: 1px solid var(--line);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--amber) 14%, var(--panel)), var(--panel) 55%); }
+.vstbar p { margin: 0; flex: 1; max-width: 1180px; font: 500 14.5px/1.3 var(--f-ui); letter-spacing: .02em; color: var(--dim); }
+.vstbar p b { color: var(--fg); letter-spacing: .06em; }
+.vstbar a { flex: none; font: 700 14px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; text-decoration: none;
+  background: var(--amber); color: var(--ink); padding: 9px 14px; border-radius: 3px; }
+.vstbar a:hover { filter: brightness(1.15); }
+.vstbar .x { padding: 4px 8px; background: transparent; border-color: transparent; color: var(--dim); }
+
+/* the categories (the FM-1's page buttons, as the VST's), their tabs, where you are */
+.catrow { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 14px 0; }
+.cats { display: grid; grid-template-columns: repeat(8, minmax(84px, 1fr)); gap: 6px; flex: 1; max-width: 980px; }
+.cats button { padding: 10px 0; font-size: 16px; letter-spacing: .1em; }
+.cats button[aria-current="true"] { background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.crumb { margin-left: auto; font: 600 12px/1 var(--f-ui); letter-spacing: .14em; color: var(--dim); text-transform: uppercase; white-space: nowrap; padding-left: 10px; }
+.subtabs { flex: none; display: flex; gap: 6px; padding: 8px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; align-items: center; }
+.subtabs button { padding: 7px 16px; font-size: 14px; }
+.subtabs button[aria-current="true"] { background: var(--amber); color: var(--ink); border-color: var(--amber); }
+.subtabs .k { margin-left: 8px; color: var(--faint); font-size: 11px; letter-spacing: 0; }
+.subtabs button[aria-current="true"] .k { color: inherit; opacity: .6; }
+.subtabs .sp { flex: 1; }
+.main { flex: 1; min-height: 0; display: flex; flex-direction: column; min-width: 0; }
+.view { flex: 1; min-height: 0; overflow: auto; padding: 14px 14px 22px; }
+.vh { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.vh h1 { font: 700 30px/1 var(--f-ui); letter-spacing: .04em; text-transform: uppercase; margin: 0; }
+.vh p { color: var(--dim); font: 500 15px/1.3 var(--f-ui); letter-spacing: .02em; margin: 0 0 2px; }
+.vh .r { margin-left: auto; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+/* the pads, at the foot as the VST's: the drums heard, the black keys' functions (their settings in ARP) */
+.pads { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 14px; border-top: 1px solid var(--line); background: #070707; overflow-x: auto; }
+body.studio[data-theme="paper"] .pads { background: var(--panel); }
+.pads .lab { margin-right: 4px; }
+.pads button { min-width: 50px; padding: 9px 8px; font-size: 13px; }
+.pads .gap { width: 14px; flex: none; }
+.pads .hit { min-width: 64px; }
+.pads .hit[data-d="0"] { border-bottom: 2px solid var(--k); } .pads .hit[data-d="1"] { border-bottom: 2px solid var(--s); }
+.pads .hit[data-d="2"] { border-bottom: 2px solid var(--h); } .pads .hit[data-d="3"] { border-bottom: 2px solid var(--c); }
+.pads .note { margin-left: auto; font: 500 13px/1.2 var(--f-ui); color: var(--faint); letter-spacing: .03em; white-space: nowrap; padding-left: 10px; }
+
+/* cards, panels, knobs */
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 12px; align-items: start; }
+.grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; align-items: start; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px 14px; min-width: 0; }
+.card > h2, .card > header h2 { font: 700 17px/1 var(--f-ui); letter-spacing: .12em; text-transform: uppercase; color: var(--fg); margin: 2px 0 12px; padding: 0; border: 0; display: flex; align-items: center; gap: 9px; }
+.card > h2::before, .card > header h2::before { content: ""; width: 10px; height: 10px; border-radius: 2px; background: var(--kc, var(--amber)); flex: none; }
+.card > header { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+.card > header h2 { margin: 0; }
+.card > header .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.st { font: 700 14px/1 var(--f-ui); letter-spacing: .18em; color: var(--dim); margin: 20px 0 9px; display: flex; align-items: center; gap: 10px; }
+.st::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.panel h3 { font: 700 13px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--fg); margin: 0 0 8px; padding: 0; }
+.panel + .panel { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.knobs { display: grid; grid-template-columns: 1fr; gap: 6px; }
+.kn { display: grid; grid-template-columns: minmax(64px, 30%) 1fr auto; align-items: center; gap: 10px; padding: 4px 2px; border-radius: 3px;
+  cursor: ew-resize; user-select: none; touch-action: none; min-width: 0; }
+.kn:hover { background: var(--amber-soft); }
+.kn .n { order: 0; font: 600 13px/1.1 var(--f-ui); letter-spacing: .1em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; }
+.kn .bar { order: 1; height: 26px; background: #0a0a0a; border: 1px solid var(--line); border-radius: 2px; position: relative; overflow: hidden; }
+body.studio[data-theme="paper"] .kn .bar { background: var(--bg); }
+.kn .bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: color-mix(in srgb, var(--kc, var(--amber)) 55%, transparent); }
+.kn .bar em { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--hot); left: 0; }
+.kn .v { order: 2; font: 600 16px/1 var(--f-ui); color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; min-width: 60px; text-align: right; font-variant-numeric: tabular-nums; }
+.kn.busy .v { color: var(--hot); }
+.kn.blank { display: none; }
+.kn.choice { cursor: pointer; grid-template-columns: minmax(64px, 30%) 1fr; }
+.kn.choice .bar { display: none; }
+.kn.choice .v { order: 1; max-width: none; text-align: center; background: var(--raise); border: 1px solid var(--line); border-radius: 3px; padding: 6px 6px; min-height: 26px;
+  display: flex; align-items: center; justify-content: center; white-space: normal; overflow-wrap: anywhere; font-size: 15px; line-height: 1.1; }
+.kn.choice:hover .v { border-color: var(--dim); }
+.big .kn .bar { height: 30px; }
+.big .kn .v { font-size: 18px; }
+.big .kn .n { font-size: 14px; }
+.fxhead { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; flex-wrap: wrap; }
+.fxhead .fxn { font: 600 14px/1 var(--f-ui); color: var(--fg); min-width: 104px; text-align: center; }
+.fxhead button { padding: 6px 8px; font-size: 11px; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabs button { padding: 6px 9px; font-size: 10.5px; }
+
+/* waveforms */
+.wave { display: block; width: 100%; background: #060606; border-radius: 3px; }
+
+/* the sequencer */
+.pstrip { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.pstrip .g { display: grid; grid-template-columns: repeat(16, 24px); gap: 2px; }
+.pstrip .g button { padding: 6px 0; font-size: 9.5px; border-radius: 4px; }
+.pstrip .g button.next { box-shadow: inset 0 0 0 2px var(--amber); }
+.seqwrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 10px 10px 12px; }
+.grid { display: grid; grid-template-columns: 172px repeat(64, minmax(15px, 1fr)); row-gap: 6px; min-width: 1180px; outline: none; position: relative; }
+.grid .lh { display: flex; flex-direction: column; justify-content: center; gap: 4px; padding-right: 8px; }
+.grid .lh b { font: 700 12px/1 var(--f-ui); letter-spacing: .1em; }
+.grid .lh .mini { display: flex; align-items: center; gap: 2px; font: 500 10.5px/1 var(--f-ui); color: var(--dim); }
+.grid .lh .mini button { padding: 3px 5px; font-size: 9.5px; }
+.grid .lh .mini span { min-width: 28px; text-align: center; }
+.grid .hd { font: 600 9.5px/1 var(--f-ui); color: var(--faint); padding: 0 0 2px 2px; white-space: nowrap; overflow: visible; }
+.grid .hd.bar { color: var(--fg); }
+.cell { height: 36px; margin: 0 1px; background: #161616; border-radius: 4px; position: relative; cursor: pointer; }
+.cell.q { background: #1d1d1d; }
+.cell.b16 { margin-left: 7px; }
+.cell.on { background: var(--lc); box-shadow: 0 0 10px -3px var(--lc); }
+.cell.on.cond { background: repeating-linear-gradient(135deg, var(--lc) 0 4px, color-mix(in srgb, var(--lc) 45%, #000) 4px 7px); }
+.cell.echo { opacity: .22; cursor: default; }
+.cell.now::after { content: ""; position: absolute; inset: -3px -1px; border: 2px solid #fff; border-radius: 5px; }
+.cell.sel { outline: 2px solid #fff; outline-offset: 2px; z-index: 1; }
+.cell .h { position: absolute; left: 3px; right: 3px; bottom: 3px; display: flex; gap: 2px; }
+.cell .h i { flex: 1; height: 3px; background: rgba(0,0,0,.55); border-radius: 1px; }
+.cell .t { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font: 700 9.5px/1 var(--f-ui); color: rgba(0,0,0,.72); }
+.cell .nd { position: absolute; top: 3px; bottom: 3px; width: 2px; background: rgba(0,0,0,.6); }
+.cell.brk { height: 46px; background: transparent; border: 1px solid var(--line); z-index: 1; }
+.cell.brk.on { border-color: rgba(143,179,201,.55); }
+.cell.brk.off { background: rgba(0,0,0,.55); }
+.cell.brk.rev { border-color: #c98fbf; }
+.cell.brk .t { color: #fff; top: 3px; text-shadow: 0 1px 2px #000; }
+.cell.brk .pi { position: absolute; bottom: 3px; left: 0; right: 0; text-align: center; font: 700 8.5px/1 var(--f-ui); color: #fff; text-shadow: 0 1px 2px #000; }
+.brkwave { grid-column: 2 / span 64; grid-row: 2; height: 46px; width: 100%; pointer-events: none; border-radius: 4px; }
+.seqside { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.ctl { display: grid; grid-template-columns: 74px 30px 1fr 30px; gap: 6px; align-items: center; margin: 5px 0; }
+.ctl .n { font: 600 10.5px/1 var(--f-ui); letter-spacing: .06em; color: var(--faint); }
+.ctl .v { font: 600 14px/1 var(--f-ui); color: var(--fg); text-align: center; }
+.ctl button { padding: 7px 0; }
+
+/* the patterns */
+.bank { display: grid; gap: 6px; }
+.bank .grow { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pc { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 7px 8px 8px; cursor: pointer; text-align: left; display: grid; gap: 5px; box-shadow: none; text-transform: none; letter-spacing: 0; }
+.pc:hover:not(:disabled) { border-color: var(--dim); background: var(--panel); }
+.pc .top { display: flex; align-items: baseline; gap: 6px; font: 700 13px/1 var(--f-ui); color: var(--fg); }
+.pc .top small { font: 500 10px/1 var(--f-ui); color: var(--faint); margin-left: auto; }
+.pc canvas { width: 100%; height: 46px; display: block; border-radius: 4px; background: #080808; }
+.pc.cur { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 0 18px -6px var(--amber); }
+.pc.next { border-color: var(--amber); animation: pulse .8s infinite; }
+.pc.empty .top { color: var(--faint); }
+
+/* the tracks */
+.tlayout { display: grid; grid-template-columns: 168px minmax(0, 1fr) 290px; gap: 12px; align-items: start; }
+.tlist { display: grid; gap: 4px; }
+.tlist button { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 10px; text-align: left; }
+.tlist button small { color: inherit; opacity: .75; font-weight: 500; }
+.tlist button .pl { color: var(--ok); }
+.arr { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px 10px; min-width: 0; }
+.arr .tl { overflow-x: auto; position: relative; padding-bottom: 8px; }
+.arr .inner { position: relative; min-height: 124px; }
+.arr .ruler { position: relative; height: 20px; border-bottom: 1px solid var(--line); }
+.arr .ruler span { position: absolute; top: 3px; font: 600 9.5px/1 var(--f-ui); color: var(--faint); border-left: 1px solid var(--line); padding-left: 3px; height: 17px; }
+.arr .lane { position: relative; height: 100px; margin-top: 6px; }
+.blk { position: absolute; top: 0; height: 96px; border-radius: 7px; border: 1px solid rgba(0,0,0,.45); overflow: hidden; cursor: grab;
+  display: flex; flex-direction: column; padding: 5px 6px; gap: 3px; box-sizing: border-box; user-select: none; }
+.blk b { font: 700 13px/1 var(--f-ui); color: #0a0a0a; white-space: nowrap; }
+.blk small { font: 600 10px/1.15 var(--f-ui); color: rgba(0,0,0,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blk canvas { flex: 1; min-height: 0; width: 100%; border-radius: 3px; background: rgba(0,0,0,.25); }
+.blk.drop { background: repeating-linear-gradient(135deg, #d8463a 0 8px, #9a2a20 8px 16px); }
+.blk.drop b, .blk.drop small { color: #fff; }
+.blk.gap { background: transparent; border: 1px dashed var(--dim); }
+.blk.gap b, .blk.gap small { color: var(--dim); }
+.blk.sel { outline: 2px solid #fff; outline-offset: 1px; z-index: 2; }
+.blk.playing { box-shadow: 0 0 0 2px var(--ok), 0 0 18px -4px var(--ok); }
+.blk.drag { opacity: .4; }
+.arr .ph { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 8px #fff; pointer-events: none; z-index: 3; }
+.arr .from { position: absolute; top: 2px; font: 700 10px/1 var(--f-ui); color: var(--ok); z-index: 2; }
+.arr .ins { position: absolute; top: 26px; height: 96px; width: 3px; background: var(--amber); border-radius: 2px; pointer-events: none; z-index: 4; }
+.arr .endm { position: absolute; top: 26px; height: 96px; display: flex; align-items: center; padding-left: 10px; }
+.pal { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+.pal button { padding: 7px 0; font-size: 10px; cursor: grab; }
+.pal .wide { grid-column: span 4; }
+.insp .ctl { grid-template-columns: 84px 30px 1fr 30px; }
+
+/* the FX rack, the mixer, the black keys */
+.rack { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.dev { background: linear-gradient(#161616, #101010); border: 1px solid var(--line); border-radius: 4px; padding: 9px 10px 10px; }
+.dev.off { opacity: .55; }
+.dev .slot { font: 700 10px/1 var(--f-ui); letter-spacing: .14em; color: var(--faint); }
+.dev .chain { font: 700 16px/1 var(--f-ui); color: var(--faint); align-self: center; }
+.strips { display: flex; gap: 10px; flex-wrap: wrap; }
+.strip { width: 112px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px 10px; display: grid; justify-items: center; gap: 9px; }
+.strip b { font: 700 12px/1 var(--f-ui); letter-spacing: .1em; }
+.fader { width: 36px; height: 180px; background: #080808; border-radius: 6px; position: relative; cursor: ns-resize; touch-action: none; }
+.fader i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 6px; background: linear-gradient(to top, var(--lc), color-mix(in srgb, var(--lc) 35%, #000)); }
+.fader em { position: absolute; left: -6px; right: -6px; height: 6px; background: var(--fg); border-radius: 2px; transform: translateY(3px); }
+.strip .v { font: 600 13px/1 var(--f-ui); }
+.bkeys { display: flex; gap: 6px; flex-wrap: wrap; }
+.bkeys button { width: 78px; height: 96px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; background: #0b0b0b; border: 1px solid var(--line); text-align: left; padding: 8px; }
+.bkeys button small { font: 600 9px/1.2 var(--f-ui); color: var(--faint); text-transform: none; letter-spacing: 0; }
+.bkeys button[aria-pressed="true"] small { color: inherit; }
+
+/* LIVE */
+.live { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+.launch { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.launch button { padding: 0; height: 38px; font-size: 11px; border-radius: 6px; position: relative; }
+.launch button.has { background: #2a2926; }
+.launch button.next { box-shadow: inset 0 0 0 2px var(--amber); animation: pulse .8s infinite; }
+.launch .gl { grid-column: 1 / -1; margin: 8px 0 2px; }
+.minitrk { display: flex; height: 36px; border-radius: 6px; overflow: hidden; background: #080808; position: relative; }
+.minitrk div { height: 100%; border-right: 1px solid rgba(0,0,0,.5); font: 700 10px/36px var(--f-ui); color: rgba(0,0,0,.75); text-align: center; overflow: hidden; white-space: nowrap; }
+.minitrk .ph { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; border: 0; }
+.count { font: 700 40px/1 var(--f-ui); color: var(--amber); font-variant-numeric: tabular-nums; }
+
+.toast { position: fixed; right: 18px; bottom: 72px; background: #1a1010; color: #ffd7cf; border: 1px solid #5a2a22; padding: 10px 14px; border-radius: 3px; font: 500 15px/1.35 var(--f-ui); z-index: 50; max-width: 460px; }
+.toast.ok { background: #101a10; color: #cfeecd; border-color: #2f4a2f; }
+.welcome { max-width: 1060px; margin: 18px auto; }
+.welcome h1 { font: 700 46px/1 var(--f-ui); letter-spacing: .04em; text-transform: uppercase; margin: 0 0 10px; }
+.welcome h1 span { color: var(--dim); }
+.welcome p { color: var(--dim); font: 500 18px/1.4 var(--f-ui); letter-spacing: .01em; }
+.welcome p b { color: var(--fg); }
+.welcome .feat { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; margin: 18px 0; }
+.welcome .feat div { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 12px 14px; }
+.welcome .feat b { display: block; font: 700 15px/1.2 var(--f-ui); letter-spacing: .14em; color: var(--fg); margin-bottom: 6px; }
+.welcome .feat span { color: var(--dim); font: 500 15px/1.35 var(--f-ui); }
+.vs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 22px 0; }
+.vs > div { border: 1px solid var(--line); border-radius: 4px; padding: 16px 18px; background: var(--panel); }
+.vs > div.win { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber), 0 10px 40px -18px var(--amber); }
+.vs h2 { font: 700 24px/1 var(--f-ui); letter-spacing: .1em; text-transform: uppercase; margin: 0 0 4px; padding: 0; border: 0; display: flex; gap: 10px; align-items: baseline; }
+.vs h2 small { font: 600 13px/1 var(--f-ui); letter-spacing: .14em; color: var(--dim); }
+.vs .tag { display: inline-block; font: 700 12px/1 var(--f-ui); letter-spacing: .16em; background: var(--amber); color: var(--ink); padding: 4px 7px; border-radius: 2px; margin-bottom: 8px; }
+.vs ul { margin: 10px 0 14px; padding-left: 18px; color: var(--dim); font: 500 16px/1.45 var(--f-ui); }
+.vs ul b { color: var(--fg); }
+.vs a.go { display: inline-block; font: 700 15px/1 var(--f-ui); letter-spacing: .14em; text-transform: uppercase; text-decoration: none; background: var(--amber); color: var(--ink); padding: 11px 16px; border-radius: 3px; }
+.hint { color: var(--dim); font: 500 15px/1.4 var(--f-ui); }
+@media (max-width: 1100px) { .tlayout { grid-template-columns: 1fr; } .live { grid-template-columns: 1fr; } .tbar .deck { display: none; } }
+@media (max-width: 860px) {
+  .studio { height: auto; overflow: visible; } .cats { grid-template-columns: repeat(4, 1fr); } .crumb { display: none; } .view { overflow: visible; }
+  .vs { grid-template-columns: 1fr; } .vstbar { flex-wrap: wrap; } .pads .note { display: none; } }
+</style>
+</head>
+<body class="studio">
+<!--HEADER-->
+<div class="tbar" role="toolbar" aria-label="Transport">
+  <a class="brand" href="../vst/" title="LOAF BREAKER, by FLEXOR: the VST is the one to edit with"><img src="face.png" alt="" width="56" height="56">
+    <div><b>LOAF BREAKER</b><small><em>STUDIO</em> · BY FLEXOR</small></div></a>
+  <button class="play" id="play" aria-label="Play or stop (Space)" disabled>PLAY</button>
+  <div class="grp"><span class="lab">Tempo</span><span class="big tempo" id="tempo" role="slider" tabindex="0" aria-label="Tempo: drag, wheel or arrows">—</span></div>
+  <div class="grp"><span class="lab">Break</span><div class="brkrow"><button id="brkPrev" aria-label="Previous break" disabled>&lt;</button>
+    <select id="brkSel" aria-label="Break" disabled></select><button id="brkNext" aria-label="Next break" disabled>&gt;</button></div></div>
+  <div class="grp"><span class="lab">Pattern</span><span class="big" id="patNow">—</span><span class="lab" id="patNext" style="color:var(--amber)"></span></div>
+  <div class="grp"><span class="lab">Track <b id="trkNow" style="color:var(--fg)">—</b> · Bar <b id="barNow" style="color:var(--fg)">—</b> · Kick <b id="kickNow" style="color:var(--fg)">—</b></span>
+    <div class="prog"><i id="trkProg"></i></div><span class="dropin" id="dropIn"></span></div>
+  <div class="sp"></div>
+  <div class="deck" aria-label="The mix as it leaves the FM-1, live"><canvas id="deck"></canvas>
+    <div class="info"><b id="deckBar"></b><span id="deckTxt">MASTER · LIVE FROM THE FM-1</span></div></div>
+  <div class="grp row"><span class="dot" id="dot" aria-hidden="true"></span><button id="connect" class="go">Connect</button>
+    <button id="save" class="save" disabled title="Save (Ctrl+S)">Save</button></div>
+  <div class="grp row"><button id="wstyle" disabled title="The waveforms' colours, as the FM-1's WAVE TYPE">RGB</button>
+    <select id="theme" aria-label="Skin"><option value="">LOAF LORD</option><option value="blood">BLOOD</option><option value="toxic">TOXIC</option>
+    <option value="ice">ICE</option><option value="rust">RUST</option><option value="paper">PAPER</option></select></div>
+</div>
+<div class="vstbar" id="vstbar"><p><b>THE STUDIO</b> drives your FM-1 over USB: every sound and every step is the machine's own, worked out
+  by its small processor, a setting at a time. <b>THE LOAF BREAKER VST</b> runs the whole firmware on your computer: a full-size
+  sequencer and arranger, EQ curves you drag, every setting of a page at once, 128 breaks, no wait, in your DAW, and it can
+  still send everything to the FM-1. <b>To edit and to work on LOAF BREAKER, the VST is far better.</b></p>
+  <a href="../vst/">Get the VST</a><button class="x" id="vstX" aria-label="Hide (it comes back next time)">✕</button></div>
+<div class="catrow"><nav class="cats" id="cats" aria-label="Categories"></nav><div class="crumb" id="crumb"></div></div>
+<nav class="subtabs" id="nav" aria-label="Views"></nav>
+<div class="main"><main class="view" id="view" tabindex="-1"></main></div>
+<div class="pads" id="pads" aria-label="Pads"><span class="lab">Pads</span>
+  <button class="hit" data-d="0" disabled>Kick</button><button class="hit" data-d="1" disabled>Snare</button>
+  <button class="hit" data-d="2" disabled>Hat</button><button class="hit" data-d="3" disabled>Clap</button><span class="gap"></span>
+  <span class="lab">Black keys</span><span id="bkPads"></span>
+  <span class="note">The white keys and the black keys play on the FM-1 itself, and in the VST.</span></div>
+<div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+<script>
+"use strict";
+/*SCRIPT*/
+</script>
+</body>
+</html>

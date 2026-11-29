@@ -1,0 +1,57 @@
+# LOAF BREAKER (28 Nov 2026, 0.9.99, FLEXOR: "ok pour 1": the RAM freed by the reverb): playing, a changed group left
+# for another is parked in RAM (no write, the sound plays on), written once PLAY stops; with one parked already and the
+# group in RAM changed too, a third group is refused (SAVE OR STOP, the parked one named). Eight motions too: M5 picked.
+#   app/build/host/loaf-breaker_host tests/scenarios/grppark.txt app/build/scenarios
+wait 4200
+tap SEQ
+wait 300
+tapkey w0
+wait 100
+expect lane_kick 1
+expect grp_dirty 1
+tap PLAY
+wait 400
+expect parked 0
+# P1-16 changed: P17 at the loop's end, P1-16 parked
+turn PRESET 16 10
+wait 3600
+expect pgrp 1
+expect parked 1
+expect playing 1
+# P17-32 changed too: P33 refused while P1-16 waits
+tapkey w0
+wait 100
+expect grp_dirty 1
+turn PRESET 16 10
+wait 3900
+expect pgrp 1
+expect parked 1
+# stopped: P1-16 written, P17-32 still in RAM, changed
+tap PLAY
+wait 300
+expect parked 0
+expect grp_dirty 1
+# back to P1 (from P32: the refused turn queued P18..P32 within its group): P17-32 saved first (stopped, as ever),
+# P1-16's change there
+expect pattern 31
+turn PRESET -16 10
+wait 300
+expect pattern 15
+turn PRESET -15 10
+wait 300
+expect pattern 0
+expect pgrp 0
+expect lane_kick 1
+reboot
+wait 4200
+expect pgrp 0
+expect lane_kick 1
+# eight motions: ARP › MOTION K1 to M5 (OFF M1 M2 M3 M4 M5)
+tap ARP
+wait 150
+turn SELECT 5 10
+wait 150
+expect opage 5
+turn K1 5 10
+wait 100
+expect mo 8
