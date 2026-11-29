@@ -102,3 +102,28 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" app/build/tawa-*.fwsc installer/TAWA-installer.html --title "TAWA $GITHUB_REF_NAME" --notes "TAWA $GITHUB_REF_NAME for the M-VAVE FM-1. Open TAWA-installer.html in Chrome or Edge, the FM-1 plugged in."
+
+  # the installer on the web (GitHub Pages, Settings › Pages › Source "GitHub Actions"), so a phone's Chrome (Android,
+  # Web MIDI over USB) can install TAWA; without Pages this job fails alone, the build holds
+  pages:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TAWA-installer
+          path: site
+      - run: cp site/TAWA-installer.html site/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
