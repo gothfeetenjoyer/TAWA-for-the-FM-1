@@ -1,0 +1,427 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TEUF (teuf.h): the rolling bass, the 303 acid line, and their generator. */
+#define BRK_ENGINE 1                     /* (the maths inlined into the per-sample code, as perc.c and kick.c) */
+#include "teuf.h"
+#include "brk.h"
+#include "brk_math.h"
+
+#define SR ((float)BRK_SR)
+#define CTL 8u                           /* the control rate: pitches and filter coefficients every 8 samples */
+#define BASS_MIDI 33                     /* A1, 55 Hz: the bass's root before the key */
+#define ACID_MIDI 45                     /* A2, 110 Hz: the acid's */
+
+const char *const TFB_NAME[TFB_N] = {"AUTO", "ROLL", "OFFBEAT", "GALLOP", "BOUNCE"};
+
+static volatile tf_sound_t p_s;
+static tf_pat_t pats[TF_VOICES][2] BRK_POOL;   /* each voice's pattern playing (front) and the next (the main loop's);
+                                          * (in the FM-1's pool, as the drums' lines: its 96 KB of RAM are nearly full) */
+static volatile uint8_t front[TF_VOICES], pend[TF_VOICES], busy[TF_VOICES];   /* (busy: the main loop writing the
+                                          * next one: no swap meanwhile) */
+
+typedef struct {
+    float ph;                            /* the oscillator's phase, 0..1 */
+    float note, target;                  /* MIDI now (gliding) and where it goes */
+    float blip;                          /* the bass's attack: semitones over the note, falling */
+    float amp, ampt;                     /* the level now (eased, no click) and where it goes */
+    float fenv, accv;                    /* the filter's envelope; the acid's accents piling up */
+    float gate;                          /* samples of the note left (it slides on past them) */
+    float s1, s2, s3, s4;                /* the filter: the bass's SVF in s1, s2; the acid's ladder s1..s4 */
+    float dt, idt, g, a1, a2, a3, k, lvl;   /* control rate: the step a sample (and 1 / it), the filter's coefficients;
+                                          * the level */
+    uint8_t gated, slide, live, acc;
+} tf_voice_t;
+static tf_voice_t vo[TF_VOICES] BRK_POOL;
+static int was_playing;
+
+BRK_COLD void tf_init(void)
+{
+    uint32_t v, s;
+    tf_voice_t z = {0};
+    for (v = 0; v < TF_VOICES; v++) {
+        vo[v] = z;
+        vo[v].dt = 0.001f;               /* (sane before the first note's control pass) */
+        vo[v].idt = 1000.0f;
+        vo[v].a1 = 1.0f;
+        front[v] = pend[v] = busy[v] = 0u;
+        for (s = 0; s < 2u; s++) {
+            uint32_t i;
+            for (i = 0; i < TF_STEPS; i++) {
+                pats[v][s].note[i] = 0;
+                pats[v][s].fl[i] = 0u;
+            }
+            pats[v][s].len = 16u;
+        }
+    }
+    was_playing = 0;
+}
+
+BRK_COLD void tf_set(const tf_sound_t *s) { *(tf_sound_t *)&p_s = *s; }
+
+BRK_COLD void tf_pattern(uint32_t v, const tf_pat_t *p)
+{
+    v %= TF_VOICES;
+    busy[v] = 1u;                        /* (the render, an interrupt, won't swap while this is half written) */
+    pats[v][(front[v] & 1u) ^ 1u] = *p;  /* (the back one: the render reads the front) */
+    pend[v] = 1u;
+    busy[v] = 0u;
+}
+static void swap_due(void)               /* (the render: the patterns waiting come in) */
+{
+    uint32_t v;
+    for (v = 0; v < TF_VOICES; v++)
+        if (pend[v] && !busy[v]) {
+            front[v] ^= 1u;
+            pend[v] = 0u;
+        }
+}
+
+static inline float mtof(float m) { return 440.0f * brk_exp2f((m - 69.0f) * (1.0f / 12.0f)); }
+static inline float blep(float t, float dt, float idt)   /* the band-limited step's correction */
+{
+    if (t < dt) {
+        t *= idt;
+        return t + t - t * t - 1.0f;
+    }
+    if (t > 1.0f - dt) {
+        t = (t - 1.0f) * idt;
+        return t * t + t + t + 1.0f;
+    }
+    return 0.0f;
+}
+static inline float saw(tf_voice_t *o)
+{
+    float dt = o->dt, y = 2.0f * o->ph - 1.0f - blep(o->ph, dt, o->idt);
+    o->ph += dt;
+    if (o->ph >= 1.0f)
+        o->ph -= 1.0f;
+    return y;
+}
+/* time constant (seconds) -> the factor a sample, e^(-1 / (t sr)) */
+static float tau_k(float t) { return brk_exp2f(-1.442695f / (t * SR)); }
+
+/* a step comes: voice v plays its pattern's step (or lets go) */
+static void voice_step(uint32_t v, uint32_t q, const tf_sound_t *s, float step_len)
+{
+    tf_voice_t *o = &vo[v];
+    const tf_pat_t *p = &pats[v][front[v] & 1u];
+    uint32_t len = p->len >= 1u && p->len <= TF_STEPS ? p->len : 16u, st = q % len, fl = p->fl[st];
+    int32_t nt = p->note[st];
+    float m;
+    if (v == TF_ACID && s->hold & TF_HOLD_SLIDE && fl & TF_ON)
+        fl |= TF_SLIDE;
+    if (!(fl & TF_ON)) {
+        if (o->gated && !o->slide)
+            o->gate = 0.0f;              /* (a rest: what still sounds ends, unless it was slid into it) */
+        o->slide = 0u;
+        return;
+    }
+    nt = nt < -24 ? -24 : nt > 24 ? 24 : nt;
+    m = (float)((v == TF_BASS ? BASS_MIDI : ACID_MIDI) + (s->root % 12) + nt +
+                (v == TF_ACID && s->hold & TF_HOLD_OCT ? 12 : 0));
+    if (o->gated && o->slide) {          /* slid into: the note glides there, no new envelope */
+        o->target = m;
+    } else {
+        o->note = o->target = m;
+        o->acc = (uint8_t)(fl & TF_ACC ? 1u : 0u);
+        o->fenv = 1.0f;
+        if (v == TF_BASS) {
+            o->blip = 4.0f + 5.0f * s->energy;
+            o->ph = 0.0f;                /* (every note's attack the same: the roll stays tight) */
+            o->ampt = o->acc ? 1.15f : 0.9f;
+        } else {
+            o->accv += o->acc ? (1.0f - o->accv) * 0.6f : 0.0f;   /* (accents in a row pile up, as a 303's) */
+            o->ampt = o->acc ? 1.3f : 0.95f;
+        }
+    }
+    o->gated = 1u;
+    o->live = 1u;
+    o->slide = (uint8_t)(fl & TF_SLIDE ? 1u : 0u);
+    o->gate = step_len * (o->slide ? 1.25f : v == TF_BASS ? 0.62f : 0.55f);   /* (slid: on past the next step) */
+}
+
+/* the control rate: pitches, the filters' coefficients */
+static void bass_ctl(tf_voice_t *o, const tf_sound_t *s)
+{
+    float b = brk_clampf(s->bass, 0.0f, 1.0f), fc, g, k;
+    o->dt = brk_clampf(mtof(o->note + o->blip) / SR, 1e-4f, 0.45f);
+    o->idt = 1.0f / o->dt;
+    fc = 110.0f * brk_exp2f(b * 3.6f + o->fenv * (1.6f + 1.8f * b + 0.8f * s->energy));
+    g = brk_tan_pi(brk_clampf(fc, 20.0f, 12000.0f) / SR);
+    k = 2.0f - 1.3f * (0.25f + 0.45f * b);   /* (damping: a bite, never whistling) */
+    o->k = k;
+    o->a1 = 1.0f / (1.0f + g * (g + k));
+    o->a2 = g * o->a1;
+    o->a3 = g * o->a2;
+}
+static void acid_ctl(tf_voice_t *o, const tf_sound_t *s, float kglide)
+{
+    float a = brk_clampf(s->acid, 0.0f, 1.0f), cut = 0.12f + 0.62f * a, res = 0.58f + 0.34f * a, em = 0.35f + 0.55f * a;
+    float fc;
+    if (s->hold & TF_HOLD_SQUELCH) {
+        cut += 0.3f;
+        res = 0.96f;
+        em = 1.0f;
+    }
+    o->note += (o->target - o->note) * kglide;
+    o->dt = brk_clampf(mtof(o->note) * (0.5f / SR), 1e-4f, 0.2f);   /* (the ladder runs at twice the rate) */
+    o->idt = 1.0f / o->dt;
+    fc = 90.0f * brk_exp2f(cut * 6.0f + em * 4.2f * (o->fenv + 0.7f * o->accv));
+    fc = brk_clampf(fc, 40.0f, 9500.0f);
+    o->g = brk_clampf(1.0f - brk_exp2f(-9.0647f * fc * (0.5f / SR)), 0.0005f, 0.62f);
+    o->k = 3.75f * brk_clampf(res, 0.0f, 0.99f);
+}
+
+static inline float bass_tick(tf_voice_t *o, float kdec, float kfd, float drv, float dnorm)
+{
+    float x, v1, v2, v3, y;
+    o->amp += (o->ampt - o->amp) * (o->ampt > o->amp ? 0.05f : 0.0028f);
+    o->ampt *= kdec;
+    o->fenv *= kfd;
+    o->blip *= 0.994f;
+    x = saw(o);
+    v3 = x - o->s2;                      /* (the SVF, Zavalishin's: stable at any cutoff) */
+    v1 = o->a1 * o->s1 + o->a2 * v3;
+    v2 = o->s2 + o->a2 * o->s1 + o->a3 * v3;
+    o->s1 = 2.0f * v1 - o->s1;
+    o->s2 = 2.0f * v2 - o->s2;
+    y = v2 * o->amp;
+    return brk_soft(y * drv) * dnorm;
+}
+static inline float acid_tick(tf_voice_t *o, float kdec, float kfd, float kad, float drv, float dnorm)
+{
+    float acc = 0.0f, comp = 1.0f + 0.3f * o->k;
+    uint32_t sub;
+    o->amp += (o->ampt - o->amp) * (o->ampt > o->amp ? 0.08f : 0.0057f);
+    o->ampt *= kdec;
+    o->fenv *= kfd;
+    o->accv *= kad;
+    for (sub = 0; sub < 2u; sub++) {     /* (twice a sample: the ladder in tune and stable up high) */
+        float x = saw(o), u = brk_soft(1.4f * (x - o->k * o->s4));   /* (u inside -1..1: the stages, which only
+                                          * average it, stay inside too, whatever the resonance) */
+        o->s1 += o->g * (u - o->s1);
+        o->s2 += o->g * (o->s1 - o->s2);
+        o->s3 += o->g * (o->s2 - o->s3);
+        o->s4 += o->g * (o->s3 - o->s4);
+        acc += o->s4;
+    }
+    return brk_soft(acc * 0.5f * comp * o->amp * drv) * dnorm;
+}
+
+static int quiet(const tf_voice_t *o) { return !o->gated && o->amp < 1e-5f && o->ampt < 1e-5f; }
+static void calm(tf_voice_t *o)          /* (silent: the states to zero, no denormals, no tail of a NaN) */
+{
+    o->amp = o->ampt = o->fenv = o->accv = o->blip = 0.0f;
+    o->s1 = o->s2 = o->s3 = o->s4 = 0.0f;
+    o->live = 0u;
+}
+
+void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, uint32_t ne, float step_len,
+               int playing)
+{
+    tf_sound_t s = *(const tf_sound_t *)&p_s;
+    tf_voice_t *b = &vo[TF_BASS], *a = &vo[TF_ACID];
+    uint32_t i, j = 0u, v;
+    float e = brk_clampf(s.energy, 0.0f, 1.0f), want[TF_VOICES];
+    float bdrv = 1.6f + 3.2f * e, bnorm = 0.55f / brk_soft(bdrv), adrv = 1.3f + 2.4f * e, anorm = 0.6f / brk_soft(adrv);
+    float bkdec = tau_k(0.16f + 0.12f * s.bass), bkfd = tau_k(0.045f + 0.05f * s.bass);
+    float akdec = tau_k(0.6f), akfd = tau_k(0.16f + 0.42f * brk_clampf(s.acid, 0.0f, 1.0f)), akad = tau_k(0.3f);
+    float kglide = 1.0f - brk_exp2f(-1.442695f * (float)CTL / (0.045f * SR));
+    step_len = brk_clampf(step_len, 100.0f, 44100.0f);
+    if (!playing) {                      /* stopped: the next patterns in at once, the notes let go */
+        swap_due();
+        for (v = 0; v < TF_VOICES; v++)
+            if (was_playing)
+                vo[v].gate = 0.0f;
+        ne = 0u;
+    }
+    was_playing = playing;
+    for (v = 0; v < TF_VOICES; v++)
+        want[v] = s.mute >> v & 1u ? 0.0f : brk_clampf(s.level[v], 0.0f, 1.0f);
+    if (!ne && !b->live && !a->live) {   /* quiet, nothing coming: no work */
+        b->lvl = want[TF_BASS];
+        a->lvl = want[TF_ACID];
+        return;
+    }
+    for (i = 0; i < n; i++) {
+        float y = 0.0f;
+        while (j < ne && off[j] <= i) {
+            uint32_t q = idx[j] & 63u;
+            if (!(q & 15u))              /* a bar line: the patterns waiting come in */
+                swap_due();
+            for (v = 0; v < TF_VOICES; v++)
+                voice_step(v, q, &s, step_len);
+            bass_ctl(b, &s);             /* (a note's first samples on its own pitch and filter) */
+            acid_ctl(a, &s, kglide);
+            j++;
+        }
+        if (!(i & (CTL - 1u))) {
+            if (b->live)
+                bass_ctl(b, &s);
+            if (a->live)
+                acid_ctl(a, &s, kglide);
+        }
+        for (v = 0; v < TF_VOICES; v++) {
+            tf_voice_t *o = &vo[v];
+            o->lvl += (want[v] - o->lvl) * 0.002f;   /* (a voice switched off or on: faded, ~10 ms) */
+            if (o->gated) {
+                o->gate -= 1.0f;
+                if (o->gate <= 0.0f) {
+                    o->gated = 0u;
+                    o->slide = 0u;
+                    o->ampt = 0.0f;
+                }
+            }
+        }
+        if (b->live)
+            y += bass_tick(b, bkdec, bkfd, bdrv, bnorm) * b->lvl;
+        if (a->live)
+            y += acid_tick(a, akdec, akfd, akad, adrv, anorm) * a->lvl;
+        out[i] += y;
+    }
+    for (v = 0; v < TF_VOICES; v++) {
+        tf_voice_t *o = &vo[v];
+        if (!(o->s1 > -50.0f && o->s1 < 50.0f) || !(o->s2 > -50.0f && o->s2 < 50.0f) ||
+            !(o->s4 > -50.0f && o->s4 < 50.0f) || !(o->amp < 10.0f))
+            calm(o);                     /* (never: a guard, a NaN or a runaway can't stay) */
+        else if (quiet(o))
+            calm(o);
+    }
+}
+
+/* ------------------------------------------------------------------------------------------- the generator --- */
+static const int8_t SCALE[7] = {0, 1, 3, 5, 7, 8, 10};   /* phrygian: the dark one of the free parties */
+static uint32_t mix(uint32_t seed, uint32_t salt)          /* a voice's own dice from the seed: one knob turned leaves
+                                                            * the others' music as it was */
+{
+    uint32_t x = seed * 2654435761u ^ salt * 0x85EBCA6Bu;
+    x ^= x >> 15;
+    x *= 0x2C1B3C6Du;
+    x ^= x >> 12;
+    return x ? x : 0x9E3779B9u;
+}
+static int8_t acid_note(uint32_t *r)
+{
+    float d = brk_randf(r);
+    if (d < 0.36f)
+        return 0;
+    if (d < 0.50f)
+        return 12;
+    if (d < 0.58f)
+        return -12;
+    return SCALE[1u + brk_rand(r) % 6u];
+}
+
+BRK_COLD void tf_gen_acid(tf_pat_t *p, uint32_t seed, float e)
+{
+    static const uint8_t LENS[8] = {16u, 16u, 16u, 16u, 32u, 12u, 14u, 15u};
+    uint32_t r = mix(seed, 0xAC1Du), i, ml;
+    float dens = 0.5f + 0.38f * brk_clampf(e, 0.0f, 1.0f), pacc = 0.18f + 0.2f * e, psl = 0.14f + 0.1f * e;
+    p->len = LENS[brk_rand(&r) & 7u];
+    ml = p->len % 8u == 0u && brk_randf(&r) < 0.6f ? 8u : 4u;   /* the motif, then its answers */
+    for (i = 0; i < TF_STEPS; i++) {
+        if (i < ml) {
+            p->fl[i] = (uint8_t)((i == 0u || brk_randf(&r) < dens ? TF_ON : 0u) |
+                                 (brk_randf(&r) < pacc ? TF_ACC : 0u) | (brk_randf(&r) < psl ? TF_SLIDE : 0u));
+            p->note[i] = i == 0u ? 0 : acid_note(&r);
+        } else {
+            p->fl[i] = p->fl[i % ml];
+            p->note[i] = p->note[i % ml];
+            if (brk_randf(&r) < 0.22f)   /* (the answer: a note changed here and there) */
+                p->note[i] = acid_note(&r);
+            if (brk_randf(&r) < 0.1f && i % 4u)
+                p->fl[i] ^= TF_ON;
+        }
+    }
+}
+
+BRK_COLD void tf_gen_bass(tf_pat_t *p, uint32_t seed, float e, uint32_t style)
+{
+    static const uint8_t SHAPE[TFB_N] = {0u, 0xEu, 0x4u, 0xCu, 0xAu};   /* a beat's 16ths, bit 0 the kick's (never) */
+    static const int8_t TURN[6] = {12, 7, 10, 3, 5, -2};
+    uint32_t r = mix(seed, 0xBA55u), i, sh, var;
+    int8_t turn;
+    e = brk_clampf(e, 0.0f, 1.0f);
+    if (style == TFB_AUTO || style >= TFB_N)   /* (by the energy: offbeat, then galloping, then rolling) */
+        style = e < 0.3f ? TFB_OFF : e < 0.6f ? (brk_rand(&r) & 1u ? TFB_GALLOP : TFB_BOUNCE)
+              : e < 0.75f && brk_randf(&r) < 0.3f ? TFB_GALLOP : TFB_ROLL;
+    sh = SHAPE[style];
+    var = brk_rand(&r) % 4u;             /* the second bar's last beat: an octave, a turn, a gap or the same */
+    turn = TURN[brk_rand(&r) % 6u];
+    p->len = 32u;
+    for (i = 0; i < 32u; i++) {
+        uint32_t pos = i & 3u, on = sh >> pos & 1u;
+        int8_t nt = 0;
+        if (i >= 28u) {                  /* (the phrase's turn, every second bar) */
+            if (var == 0u)
+                nt = 12;
+            else if (var == 1u)
+                nt = turn;
+            else if (var == 2u && pos >= 2u)
+                on = 0u;
+        } else if (i == 10u && var == 3u && on)
+            nt = 12;                     /* (a bounce up in the middle) */
+        p->note[i] = nt;
+        p->fl[i] = (uint8_t)((on ? TF_ON : 0u) | (on && !(sh & ((1u << pos) - 1u)) ? TF_ACC : 0u));
+    }
+}
+
+BRK_COLD void tf_mutate(tf_pat_t *p, uint32_t v, uint32_t *rnd, float amount)
+{
+    uint32_t n = 1u + (uint32_t)(brk_clampf(amount, 0.0f, 1.0f) * 3.0f + 0.5f), len, k;
+    len = p->len >= 1u && p->len <= TF_STEPS ? p->len : 16u;
+    for (k = 0; k < n; k++) {
+        uint32_t i = brk_rand(rnd) % len;
+        float d = brk_randf(rnd);
+        if (v == TF_ACID) {
+            if (d < 0.4f)
+                p->note[i] = acid_note(rnd);
+            else if (d < 0.6f)
+                p->fl[i] ^= TF_ACC;
+            else if (d < 0.8f)
+                p->fl[i] ^= TF_SLIDE;
+            else if (i)
+                p->fl[i] ^= TF_ON;
+        } else if (i & 3u) {             /* (the bass: never on the kick) */
+            if (d < 0.5f && p->fl[i] & TF_ON)
+                p->note[i] = (int8_t)(p->note[i] ? 0 : 12);
+            else if (d < 0.8f)
+                p->fl[i] ^= TF_ON;
+            else
+                p->fl[i] ^= TF_ACC;
+        }
+    }
+}
+
+BRK_COLD void tf_gen_drums(tf_drums_t *d, uint32_t seed, float e)
+{
+    uint32_t r = mix(seed, 0xD7u), b;
+    e = brk_clampf(e, 0.0f, 1.0f);
+    d->oh = e < 0.12f ? 0u : 0x4444u;    /* the open hat on every offbeat */
+    for (b = 0; b < 4u; b++) {
+        uint16_t h = 0u;
+        if (e >= 0.4f) {                 /* the closed hat around it, a few left out */
+            uint32_t s;
+            h = 0xBBBBu;
+            for (s = 0; s < 16u; s++)
+                if (brk_randf(&r) > 0.45f + 0.5f * e && s % 4u)
+                    h &= (uint16_t)~(1u << s);
+        }
+        d->hat[b] = h;
+        d->clap[b] = (uint16_t)(e >= 0.5f ? 0x1010u : e >= 0.3f ? 0x1000u : 0u);
+        d->snare[b] = 0u;
+    }
+    if (e >= 0.7f) {                     /* the fourth bar's last beat: a snare fill */
+        static const uint16_t FILL[4] = {0xE000u, 0xA000u, 0xF000u, 0xD000u};
+        d->snare[3] = FILL[brk_rand(&r) & 3u];
+    }
+}
+
+BRK_COLD void tf_mutate_drums(tf_drums_t *d, uint32_t *rnd, float amount)
+{
+    uint32_t n = 1u + (uint32_t)(brk_clampf(amount, 0.0f, 1.0f) * 2.0f + 0.5f), k;
+    for (k = 0; k < n; k++) {
+        uint32_t b = brk_rand(rnd) & 3u, s = brk_rand(rnd) & 15u;
+        if (s % 4u && s % 4u != 2u)      /* (a closed hat in or out: never on the kick, never on the open hat) */
+            d->hat[b] ^= (uint16_t)(1u << s);
+    }
+}

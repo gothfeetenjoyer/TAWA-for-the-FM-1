@@ -1,0 +1,247 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MPL-2.0
+"""TEUF's pictures, drawn from nothing (no photo, no one's artwork): the lettering TEUF in blocky pixels filled with raw
+meat (deep reds, the fat's pink-white marbling), on organic cells (an acrylic pour's: flesh pinks, plum, rims of acid
+green) and a crumpled foil's edge. Written in make_egg.py's format, a 16-colour palette of their own:
+
+  app/splash_data.h   SPLASH, 240 x 228: the cells, the lettering, FREE PARTY under it
+  app/title_data.h    TITLE, the lettering alone (the start screen)
+  app/face_data.h     FACE, 64 x 64 greys in a disc (the VINYL BREAK record's label)
+
+    python3 tools/make_teuf_art.py [--preview DIR]
+
+The same picture every run (fixed seeds). Needs numpy and Pillow.
+"""
+import argparse
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+
+# the letters, six cells wide and ten tall (#: meat)
+GLYPHS = {
+    "T": ["######", "######", "..##..", "..##..", "..##..", "..##..", "..##..", "..##..", "..##..", "..##.."],
+    "E": ["######", "######", "##....", "##....", "#####.", "#####.", "##....", "##....", "######", "######"],
+    "U": ["##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "##..##", "######", ".####."],
+    "F": ["######", "######", "##....", "##....", "#####.", "#####.", "##....", "##....", "##....", "##...."],
+}
+
+
+def noise(h, w, cells, rng):
+    """value noise: a random grid of cells x cells, smoothly scaled up"""
+    g = rng.random((cells + 3, cells + 3))
+    y = np.linspace(0, cells, h, endpoint=False)
+    x = np.linspace(0, cells, w, endpoint=False)
+    yi, xi = y.astype(int), x.astype(int)
+    fy, fx = y - yi, x - xi
+    fy, fx = fy * fy * (3 - 2 * fy), fx * fx * (3 - 2 * fx)
+    a = g[yi][:, xi]
+    b = g[yi][:, xi + 1]
+    c = g[yi + 1][:, xi]
+    d = g[yi + 1][:, xi + 1]
+    top = a + (b - a) * fx[None, :]
+    bot = c + (d - c) * fx[None, :]
+    return top + (bot - top) * fy[:, None]
+
+
+def fbm(h, w, base, octaves, rng):
+    out, amp, tot = np.zeros((h, w)), 1.0, 0.0
+    for o in range(octaves):
+        out += amp * noise(h, w, base * 2 ** o, rng)
+        tot += amp
+        amp *= 0.5
+    return out / tot
+
+
+def meat(h, w, seed):
+    """raw meat: deep to bright reds, the fat's veins pink-white, dark pores, a wet glint here and there"""
+    rng = np.random.default_rng(seed)
+    n = fbm(h, w, 3, 5, rng)
+    warp = fbm(h, w, 2, 3, rng)
+    v = fbm(h, w, 4, 4, rng)
+    v = np.roll(v, int(warp.mean() * 7), axis=1) * 0.6 + warp * 0.4
+    ridge = 1.0 - np.abs(2.0 * v - 1.0)
+    fat = np.clip((ridge - 0.86) / 0.12, 0, 1)
+    pore = fbm(h, w, 24, 2, rng)
+    dark, bright = np.array([92, 10, 22.0]), np.array([212, 44, 64.0])
+    t = np.clip((n - 0.3) / 0.45, 0, 1)[..., None]
+    img = dark + (bright - dark) * t
+    img = img + (np.array([246, 206, 212.0]) - img) * fat[..., None]
+    img = img * (1.0 - 0.45 * np.clip((pore - 0.62) / 0.1, 0, 1))[..., None]
+    glint = rng.random((h, w)) > 0.992
+    img[glint] = [255, 226, 230]
+    return np.clip(img, 0, 255)
+
+
+def cells(h, w, seed, count=95):
+    """an acrylic pour's cells: round, packed, flesh pinks and plum, each with a dark eye and a rim of acid green; between
+    them a dark web, veined acid"""
+    rng = np.random.default_rng(seed)
+    pts = rng.random((count, 2)) * [h, w]
+    yy, xx = np.mgrid[0:h, 0:w]
+    d = np.sqrt((yy[..., None] - pts[:, 0]) ** 2 + (xx[..., None] - pts[:, 1]) ** 2)
+    idx = np.argsort(d, axis=2)
+    d1 = np.take_along_axis(d, idx[..., :1], 2)[..., 0]
+    d2 = np.take_along_axis(d, idx[..., 1:2], 2)[..., 0]
+    own = idx[..., 0]
+    pd = np.sqrt(((pts[:, None, :] - pts[None, :, :]) ** 2).sum(-1)) + np.eye(count) * 1e9
+    rad = pd.min(axis=1) * 0.5 * (0.86 + 0.14 * rng.random(count))
+    r = rad[own]
+    cols = np.array([[238, 120, 150], [225, 60, 84], [110, 26, 80], [250, 190, 205], [190, 34, 54], [140, 20, 36]], float)
+    cc = cols[rng.integers(0, len(cols), count)][own]
+    img = np.zeros((h, w, 3)) + [40, 6, 14]
+    web = np.clip(1.0 - np.abs((d2 - d1) - 1.0) / 1.2, 0, 1) * (rng.random((h, w)) < 0.7)
+    img = img + (np.array([96, 150, 30.0]) - img) * web[..., None]
+    inside = d1 < r
+    eye = np.clip(1.0 - d1 / (0.42 * r), 0, 1)
+    body = cc * (1.0 - 0.75 * eye)[..., None] + np.array([40, 6, 14.0]) * (0.75 * eye)[..., None]
+    rim = (d1 > r - 2.6) & inside
+    img[inside] = body[inside]
+    img[rim] = [176, 255, 64]
+    img[(d1 > r - 1.0) & inside] = [96, 150, 30]
+    glint = inside & (np.abs(yy - (pts[own, 0] - 0.5 * r)) < 1.2) & (np.abs(xx - (pts[own, 1] - 0.4 * r)) < 1.6)
+    img[glint] = [255, 238, 240]
+    return np.clip(img, 0, 255)
+
+
+def foil(h, w, seed):
+    """crumpled foil: creases lit from the top left, silver with a cold cast"""
+    rng = np.random.default_rng(seed)
+    f = np.zeros((h, w))
+    for base in (3, 6, 12, 24):
+        f += np.abs(fbm(h, w, base, 2, rng) - 0.5) * (8.0 / base)
+    gy, gx = np.gradient(f)
+    shade = np.clip(0.55 - 9.0 * (gx + gy) + 0.25 * f, 0, 1)
+    return np.clip(np.stack([shade * 230 + 20, shade * 232 + 22, shade * 240 + 28], -1), 0, 255)
+
+
+def lettering(word, cw, ch, gap, seed):
+    """the word's mask: its cells, their edges bitten here and there, as pixel art run through a meat grinder"""
+    rng = np.random.default_rng(seed)
+    cols = len(word) * 6 + (len(word) - 1) * gap
+    m = np.zeros((10 * ch, cols * cw), bool)
+    x0 = 0
+    for c in word:
+        for r, row in enumerate(GLYPHS[c]):
+            for k, v in enumerate(row):
+                if v == "#":
+                    m[r * ch:(r + 1) * ch, (x0 + k) * cw:(x0 + k + 1) * cw] = True
+        x0 += 6 + gap
+    edge = m & ~(np.roll(m, 1, 0) & np.roll(m, -1, 0) & np.roll(m, 1, 1) & np.roll(m, -1, 1))
+    q = max(2, cw // 3)
+    for y, x in zip(*np.nonzero(edge)):
+        if rng.random() < 0.035:
+            m[max(0, y - q):y + q, max(0, x - q):x + q] = rng.random() < 0.5
+    return m
+
+
+PALETTE = [(0, 0, 0), (40, 6, 14), (92, 12, 24), (140, 20, 36), (190, 34, 54), (225, 60, 84), (238, 120, 150),
+           (250, 190, 205), (255, 238, 240), (110, 26, 80), (176, 255, 64), (96, 150, 30), (70, 72, 80),
+           (150, 154, 166), (215, 220, 232), (255, 170, 60)]   # black (not drawn), the meat's reds, the fat, plum, acid
+                                                              # green, the foil's greys, an ember
+
+
+def quantize16(img, dither=True):
+    """to TEUF's 16 colours (index 0 black: not drawn, the screen's black)"""
+    pal = Image.new("P", (1, 1))
+    pal.putpalette([v for c in PALETTE for v in c] + [0, 0, 0] * (256 - len(PALETTE)))
+    q = Image.fromarray(img.astype(np.uint8), "RGB").quantize(
+        palette=pal, dither=Image.Dither.FLOYDSTEINBERG if dither else Image.Dither.NONE)
+    px = np.array(q)
+    px[img.max(axis=2) < 14] = 0
+    return px, PALETTE
+
+
+def rle_header(px, pal, name, src, path):
+    h, w = px.shape
+    data = bytearray()
+    for y in range(h):
+        x = 0
+        while x < w:
+            c, r = px[y, x], 1
+            while x + r < w and px[y, x + r] == c and r < 16:
+                r += 1
+            data.append((r - 1) << 4 | int(c))
+            x += r
+    pal565 = ", ".join(f"0x{((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3):04X}u" for r, g, b in pal)
+    body = ",".join(("\n    " if i % 24 == 0 else " ") + f"0x{b:02X}" for i, b in enumerate(data))
+    path.write_text(
+        "/* SPDX-License-Identifier: MPL-2.0 */\n"
+        f"/* TEUF: {name}, made by tools/make_teuf_art.py ({src}): {w} x {h}, 16 colours, {len(data)} bytes. "
+        "Regenerate it, don't edit it. */\n"
+        "#pragma once\n#include <stdint.h>\n"
+        f"#define {name}_W {w}\n#define {name}_H {h}\n"
+        f"static const uint16_t {name}_PAL[16] = {{{pal565}}};\n"
+        f"static const uint8_t {name}_RLE[{len(data)}] = {{{body}\n}};\n")
+    print(f"{path.relative_to(ROOT)}: {name} {w} x {h}, {len(data)} bytes")
+
+
+def preview(px, pal, path):
+    Image.fromarray(np.array(pal, np.uint8)[px], "RGB").resize((px.shape[1] * 2, px.shape[0] * 2), Image.NEAREST).save(path)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--preview", type=Path, help="a directory for PNGs of the three")
+    a = ap.parse_args()
+
+    # the title: the lettering alone, 7 x 6 cells -> 189 x 60
+    m = lettering("TEUF", 7, 6, 1, 7)
+    t = meat(*m.shape, 11)
+    t[~m] = 0
+    tpx, tpal = quantize16(t)
+    rle_header(tpx, tpal, "TITLE", "the lettering", ROOT / "app/title_data.h")
+
+    # the splash: the cells, darker, the lettering big with a foil edge, a band of foil under it
+    H, W = 228, 240
+    img = cells(H, W, 5) * 0.7
+    m = lettering("TEUF", 8, 8, 1, 3)               # 216 x 80
+    y0, x0 = 54, (W - m.shape[1]) // 2
+    big = np.zeros((H, W), bool)
+    big[y0:y0 + m.shape[0], x0:x0 + m.shape[1]] = m
+    halo = big.copy()
+    for dy, dx in ((-3, 0), (3, 0), (0, -3), (0, 3), (-2, -2), (2, 2), (-2, 2), (2, -2)):
+        halo |= np.roll(np.roll(big, dy, 0), dx, 1)
+    fl = foil(H, W, 9)
+    img[halo & ~big] = fl[halo & ~big]
+    img[halo & ~big] *= 0.9
+    shadow = np.roll(np.roll(halo, 4, 0), 3, 1) & ~halo
+    img[shadow] *= 0.25
+    mt = meat(H, W, 13)
+    img[big] = mt[big]
+    band = np.zeros((H, W), bool)
+    band[170:174, 20:220] = True
+    img[band] = fl[band]
+    spx, spal = quantize16(img)
+    rle_header(spx, spal, "SPLASH", "cells, lettering, foil", ROOT / "app/splash_data.h")
+
+    # the record's label: the cells, grey, in a disc
+    n = 64
+    c = cells(n, n, 21, count=9).mean(axis=2)
+    c = (c - c.min()) / (c.max() - c.min() + 1e-9)
+    yy, xx = np.mgrid[0:n, 0:n]
+    disc = (yy - 31.5) ** 2 + (xx - 31.5) ** 2 <= 31.5 ** 2
+    g = np.where(disc, np.maximum(1, (c * 15).astype(int)), 0)
+    data = [int(g[y, x]) << 4 | int(g[y, x + 1]) for y in range(n) for x in range(0, n, 2)]
+    with open(ROOT / "app/face_data.h", "w") as f:
+        f.write("/* SPDX-License-Identifier: MPL-2.0 */\n")
+        f.write(f"/* TEUF: FACE, made by tools/make_teuf_art.py: {n} x {n}, 16 greys, two pixels a byte (0 outside the "
+                "circle): the record's label, the cells. Regenerate it, don't edit it. */\n")
+        f.write(f"#pragma once\n#include <stdint.h>\n#define FACE_N {n}\n")
+        f.write(f"static const uint8_t FACE_PX[{len(data)}] = {{\n")
+        for i in range(0, len(data), 16):
+            f.write("    " + ", ".join(f"0x{b:02X}" for b in data[i:i + 16]) + ",\n")
+        f.write("};\n")
+    print(f"app/face_data.h: FACE {n} x {n}")
+
+    if a.preview:
+        a.preview.mkdir(parents=True, exist_ok=True)
+        preview(tpx, tpal, a.preview / "title.png")
+        preview(spx, spal, a.preview / "splash.png")
+        Image.fromarray((g * 17).astype(np.uint8), "L").resize((256, 256), Image.NEAREST).save(a.preview / "face.png")
+
+
+if __name__ == "__main__":
+    main()

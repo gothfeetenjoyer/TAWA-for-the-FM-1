@@ -256,11 +256,9 @@ static void global_turn(int i, int32_t d)
             app_say("KICK EQ", keq_flat ? "OFF (FLAT, ALL KICKS)" : "ON");
             ui.redraw |= RG_BLOCKS | RG_FOOT;
             return;
-        } else if (i == 2) {             /* K3 MODE: right EXPERT, left BEGINNER (left again, the TUTORIAL; right from
-                                          * it, BEGINNER) */
-            if (d < 0 && set.novice && !tut_on())
-                tut_start();
-            else if (d > 0 && tut_on()) {
+        } else if (i == 2) {             /* K3 MODE: right EXPERT, left BEGINNER (TEUF: no TUTORIAL, LOAF BREAKER's
+                                          * teaches the breaks; one running from an older save: right, BEGINNER) */
+            if (d > 0 && tut_on()) {
                 tut_quit();
                 app_say("MODE", "BEGINNER");
             } else {

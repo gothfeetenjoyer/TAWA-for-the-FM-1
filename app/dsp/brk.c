@@ -13,6 +13,7 @@
 static const brk_break_t *volatile brk_now;
 static const brk_break_t *volatile p_swap;   /* a break waiting for the next step (brk_swap_break) */
 static volatile int p_mute;              /* the break silent (brk_mute), still running */
+static volatile int p_silent;            /* (TEUF) the break never heard: brk_silent */
 static float mute_amp = 1.0f;
 static volatile float p_tempo = 136.9f, p_pitch, p_swing = 0.5f;
 static volatile int p_playing;
@@ -1044,7 +1045,7 @@ void brk_render(float *out, uint32_t n)
             if (tape > 1.0f)
                 tape = 1.0f;
         }
-        {
+        if (!p_silent) {                 /* (TEUF: a break never heard runs its clock alone, its voices not at all) */
             float fxp = 0.0f;            /* the pads' own pitch: the roll's ramp, the freeze's offset */
             if (roll_slice >= 0)
                 fxp += brk_clampf((float)roll_n * p_ps.roll_pitch, -36.0f, 36.0f);
@@ -1058,17 +1059,18 @@ void brk_render(float *out, uint32_t n)
                 pf = 1.0f;
             }
             pf *= hmt;
-        }
-        voice_tick(b, &v[0], inc, pf, &acc, &ea, &va);
-        voice_tick(b, &v[1], inc, pf, &acc, &ea, &va);
-        if (lv[0].active | lv[1].active) {   /* the layer: the tempo, HALF, REVERSE's speed, the tape, its own pitch */
-            float lpf = brk_exp2f((p_pitch + K1->pitch) * (1.0f / 12.0f)), linc = ratio * half * tape;
-            if (!keep) {
-                linc *= lpf;
-                lpf = 1.0f;
+            voice_tick(b, &v[0], inc, pf, &acc, &ea, &va);
+            voice_tick(b, &v[1], inc, pf, &acc, &ea, &va);
+            if (lv[0].active | lv[1].active) {   /* the layer: the tempo, HALF, REVERSE's speed, the tape, its own
+                                          * pitch */
+                float lpf = brk_exp2f((p_pitch + K1->pitch) * (1.0f / 12.0f)), linc = ratio * half * tape;
+                if (!keep) {
+                    linc *= lpf;
+                    lpf = 1.0f;
+                }
+                voice_tick(b, &lv[0], linc, lpf, &acc, &ea, &va);
+                voice_tick(b, &lv[1], linc, lpf, &acc, &ea, &va);
             }
-            voice_tick(b, &lv[0], linc, lpf, &acc, &ea, &va);
-            voice_tick(b, &lv[1], linc, lpf, &acc, &ea, &va);
         }
         /* the gate pad: open for gate_len of each 1/8, 1/16 or 1/32 */
         g = 1.0f;
@@ -1259,6 +1261,7 @@ BRK_COLD void brk_keyset(uint32_t key, const brk_keyset_t *k)
 
 BRK_COLD void brk_set_break(const brk_break_t *b) { brk_now = b; }
 BRK_COLD void brk_mute(int on) { p_mute = on; }
+BRK_COLD void brk_silent(int on) { p_silent = on; }
 BRK_COLD void brk_swap_break(const brk_break_t *b) { p_swap = b; }
 /* the render: the break waiting takes over, its voices start clean and it sounds again */
 static const brk_break_t *swap_now(void)

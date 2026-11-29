@@ -1,0 +1,39 @@
+# TEUF in BEGINNER (a new FM-1's mode): HOME is PERFORM and GENERATOR alone, the tweaks and the drop the same; the mode
+# switched on turns no TUTORIAL on (TEUF has none: LOAF BREAKER's teaches the breaks)
+#   app/build/host/teuf_host tests/scenarios/teuf_beginner.txt app/build/scenarios
+wait 4200
+tap GLO
+wait 150
+turn SELECT 1 10
+wait 300
+turn K3 -1 80
+wait 300
+turn K3 -1 80
+wait 300
+expect tut 0
+tap HOME
+wait 200
+expect page 0
+tap HOME
+wait 200
+expect page 1
+tap HOME
+wait 200
+expect page 0
+peakreset
+tap PLAY
+wait 2500
+expect peak_db_min -30
+shot teuf_beg.png
+key w15 down
+key w15 up
+wait 2500
+expect building 1
+wait 6000
+expect building 0
+key w0 down
+key w0 up
+wait 3000
+expect peak_db_min -30
+tap PLAY
+wait 200

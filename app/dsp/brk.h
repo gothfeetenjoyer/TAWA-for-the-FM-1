@@ -148,6 +148,9 @@ typedef struct {
 void brk_init(void);
 void brk_set_break(const brk_break_t *b);   /* main loop; takes effect at once (call stopped, or at a bar) */
 void brk_mute(int on);                   /* the break silent (an 8 ms fade), the clock and the steps running on */
+/* (TEUF) the break never heard: its clock, steps, pads' timing and MIDI clock run on, its voices not at all (out[] and
+ * the sends zero); for a firmware whose sound is elsewhere, the break kept as the clock */
+void brk_silent(int on);
 void brk_swap_break(const brk_break_t *b);   /* b takes over at the next step (stopped: the next render), its
                                           * voices clean, and the mute ends. Swapping while the old break
                                           * plays muted lets the main loop rewrite its PCM meanwhile */

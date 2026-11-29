@@ -1,0 +1,97 @@
+# TEUF: every push builds and checks the firmware: the engine's tests, the FM-1 package (.fwsc) and its size, the host
+# simulator's scenarios (TEUF's and the inherited ones that still hold must pass; every scenario, the LOAF_ONLY ones
+# too, must not crash), the same under AddressSanitizer and UndefinedBehaviorSanitizer, and a soak of random play.
+# The package is the run's artifact; a tag vX.Y.Z makes a GitHub release with it.
+name: TEUF
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Pillow with raqm (the build's fonts)
+        run: |
+          raqm() { /usr/bin/python3 -c 'from PIL import features; raise SystemExit(not features.check("raqm"))' 2>/dev/null; }
+          raqm || /usr/bin/python3 -m pip install -q --user --break-system-packages Pillow
+          raqm || { sudo apt-get update -qq && sudo apt-get install -y -qq libfribidi0; }
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.jieli
+            ~/fw-AC79_AIoT_SDK
+          key: jieli-${{ runner.os }}-${{ hashFiles('scripts/bootstrap.sh') }}
+
+      - name: fm1-base, JieLi toolchain and AC79 SDK files
+        env:
+          PYTHON: /usr/bin/python3
+          BOOTSTRAP_USB: 0
+        run: sh scripts/bootstrap.sh
+
+      - name: Engine tests
+        run: ./build.sh test
+
+      - name: Firmware
+        env:
+          PYTHON: /usr/bin/python3
+        run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) ./build.sh --release "${GITHUB_REF_NAME#v}" | tee build.log ;;
+            *) ./build.sh | tee build.log ;;
+          esac
+          ls -la app/build/*.fwsc
+          { echo '```'; grep -i -E 'image|flash|ram|pool|slot|text' build.log | tail -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Size report
+        continue-on-error: true
+        run: |
+          ELF="$(find app/build -maxdepth 3 -name '*.elf' ! -path '*host*' | grep -v loader | head -1)"
+          OD="$HOME/.jieli/toolchain/common/bin/objdump"
+          "$OD" -h "$ELF" > app/build/sections.txt
+          "$OD" -t "$ELF" > app/build/symbols.txt
+          IMG="$(grep -o 'ok    image [0-9]* B' build.log | grep -o '[0-9][0-9]*' | head -1)"
+          /usr/bin/python3 tools/size_report.py app/build/sections.txt app/build/symbols.txt $IMG | tee app/build/size.txt
+          { echo '```'; head -60 app/build/size.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Scenarios (host simulator)
+        env:
+          PYTHON: /usr/bin/python3
+        run: sh tests/scenarios.sh app/build/host/teuf_host screens
+
+      - name: Scenarios and soak under AddressSanitizer and UBSan
+        env:
+          PYTHON: /usr/bin/python3
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
+        run: |
+          printf '#!/bin/sh\nexec cc -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g "$@"\n' > /tmp/asan-cc
+          chmod +x /tmp/asan-cc
+          CC=/tmp/asan-cc ./build.sh --host
+          sh tests/scenarios.sh app/build/host/teuf_host screens-asan
+          python3 tools/soak.py --minutes 10 --seed 7 > /tmp/soak.txt
+          app/build/host/teuf_host /tmp/soak.txt /tmp/soak
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: teuf-${{ github.sha }}
+          path: |
+            app/build/*.fwsc
+            app/build/size.txt
+            screens/*.png
+            screens/*.wav
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" app/build/teuf-*.fwsc --title "TEUF $GITHUB_REF_NAME" --notes "TEUF $GITHUB_REF_NAME for the M-VAVE FM-1. Install with fm1-base's web installer (Chrome or Edge, the FM-1 plugged in)."

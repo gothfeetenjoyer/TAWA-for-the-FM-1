@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "adpcm.h"
 #include "brk.h"
 #include "brk_fx.h"
@@ -12,6 +13,7 @@
 #include "kick.h"
 #include "ovl.h"
 #include "perc.h"
+#include "teuf.h"
 
 #define RATE 22050u
 #define BPM 136.9f
@@ -2978,10 +2980,260 @@ static void test_drum_filter_kinds(void)
     CHECK(brk_fx_drum_hz(0.5f, BRK_DFT_CLASSIC) == 50.0f * brk_exp2f(3.5f), "CLASSIC's cutoff as it always was");
     brk_fx_drum_type(BRK_DFT_CLASSIC);
 }
+/* TEUF: the voices on a clock of their own, as the break engine's steps come (brk_step_events): n samples from
+ * *step (counted on), 16ths of sl samples; returns the peak and puts the samples in out (added to what's there) */
+static float tf_play(float *out, uint32_t n, float bpm, uint32_t *step, float *next, int playing)
+{
+    float sl = (float)BRK_SR * 15.0f / bpm, peak = 0.0f;
+    uint32_t t = 0, i;
+    while (t < n) {
+        uint32_t m = n - t < BLOCK ? n - t : BLOCK, ne = 0;
+        uint16_t off[8];
+        uint8_t idx[8];
+        while (playing && *next < (float)(t + m) && ne < 8u) {
+            off[ne] = (uint16_t)(*next > (float)t ? (uint32_t)*next - t : 0u);
+            idx[ne++] = (uint8_t)(*step & 63u);
+            (*step)++;
+            *next += sl;
+        }
+        tf_render(out + t, m, off, idx, ne, sl, playing);
+        t += m;
+    }
+    *next -= (float)n;                   /* (the next step from the next call's first sample) */
+    for (i = 0; i < n; i++)
+        if (fabsf(out[i]) > peak || out[i] != out[i])
+            peak = out[i] != out[i] ? 1e9f : fabsf(out[i]);
+    return peak;
+}
+static float rms(const float *x, uint32_t n)
+{
+    double s = 0.0;
+    uint32_t i;
+    for (i = 0; i < n; i++)
+        s += (double)x[i] * (double)x[i];
+    return n ? (float)sqrt(s / (double)n) : 0.0f;
+}
+static void tf_sound_def(tf_sound_t *s)
+{
+    memset(s, 0, sizeof *s);
+    s->energy = 0.6f;
+    s->acid = 0.5f;
+    s->bass = 0.5f;
+    s->level[TF_BASS] = s->level[TF_ACID] = 1.0f;
+}
+static void test_teuf(void)
+{
+    tf_sound_t s;
+    tf_pat_t pb, pa, pq;
+    tf_drums_t dr;
+    uint32_t step, i, k, diff, n = BRK_SR * 8u;
+    float next, pk, sl = (float)BRK_SR * 15.0f / 175.0f;
+    /* the same seed, the same music; another seed, another */
+    tf_gen_acid(&pa, 7u, 0.6f);
+    tf_gen_acid(&pq, 7u, 0.6f);
+    CHECK(!memcmp(&pa, &pq, sizeof pa), "teuf: the acid's seed 7 twice, the same pattern");
+    tf_gen_acid(&pq, 8u, 0.6f);
+    CHECK(memcmp(&pa, &pq, sizeof pa) != 0, "teuf: seeds 7 and 8, two patterns");
+    for (k = 0; k < 64u; k++) {          /* every seed: lengths in range, the acid's first step on the root */
+        tf_gen_acid(&pq, k * 977u + 1u, (float)(k % 5u) * 0.25f);
+        CHECK(pq.len >= 1u && pq.len <= TF_STEPS && (pq.fl[0] & TF_ON) && pq.note[0] == 0, "teuf: acid seed %u", k);
+        tf_gen_bass(&pb, k * 977u + 1u, (float)(k % 5u) * 0.25f, k % TFB_N);
+        for (i = 0; i < 32u; i += 4u)
+            CHECK(!(pb.fl[i] & TF_ON), "teuf: the bass never on the kick (seed %u, step %u)", k, i);
+    }
+    /* the mutation: one to four steps, never the bass on the kick, the length kept */
+    for (k = 0; k < 200u; k++) {
+        uint32_t r = k + 1u;
+        tf_gen_bass(&pb, k, 0.8f, TFB_AUTO);
+        pq = pb;
+        tf_mutate(&pq, TF_BASS, &r, 1.0f);
+        for (i = diff = 0; i < 32u; i++)
+            diff += pq.note[i] != pb.note[i] || pq.fl[i] != pb.fl[i];
+        CHECK(diff <= 4u && pq.len == pb.len, "teuf: bass mutation %u: %u steps", k, diff);
+        for (i = 0; i < 32u; i += 4u)
+            CHECK(!(pq.fl[i] & TF_ON), "teuf: mutated bass on the kick (%u)", k);
+        tf_gen_acid(&pa, k, 0.8f);
+        pq = pa;
+        tf_mutate(&pq, TF_ACID, &r, 1.0f);
+        for (i = diff = 0; i < TF_STEPS; i++)
+            diff += pq.note[i] != pa.note[i] || pq.fl[i] != pa.fl[i];
+        CHECK(diff <= 4u && (pq.fl[0] & TF_ON), "teuf: acid mutation %u: %u steps", k, diff);
+    }
+    /* the drums: the open hat on the offbeats, the closed never there, more with the energy */
+    tf_gen_drums(&dr, 3u, 0.0f);
+    CHECK(!dr.hat[0] && !dr.clap[0] && !dr.snare[3] && !dr.oh, "teuf: drums at energy 0: the kick alone");
+    tf_gen_drums(&dr, 3u, 1.0f);
+    CHECK(dr.oh == 0x4444u && dr.clap[1] == 0x1010u && dr.snare[3] && dr.hat[2], "teuf: drums at energy 1");
+    for (k = 0; k < 100u; k++) {
+        uint32_t r = k;
+        tf_gen_drums(&dr, k, (float)(k % 11u) * 0.1f);
+        tf_mutate_drums(&dr, &r, 1.0f);
+        for (i = 0; i < 4u; i++)
+            CHECK(!(dr.hat[i] & 0x4444u), "teuf: a closed hat on the open one's offbeat (%u)", k);
+    }
+    /* the sound: the bass and the acid at 175 BPM, 8 s; present, bounded, finite */
+    tf_init();
+    tf_sound_def(&s);
+    tf_set(&s);
+    tf_gen_bass(&pb, 1u, 0.7f, TFB_AUTO);
+    tf_gen_acid(&pa, 1u, 0.7f);
+    tf_pattern(TF_BASS, &pb);
+    tf_pattern(TF_ACID, &pa);
+    memset(buf, 0, n * sizeof *buf);
+    step = 0u;
+    next = 0.0f;
+    pk = tf_play(buf, n, 175.0f, &step, &next, 1);
+    CHECK(pk > 0.1f && pk <= 1.3f, "teuf: the mix's peak %.3f", (double)pk);   /* (the two voices summed: the app's
+                                          * DUCK, chain and limiter after) */
+    CHECK(rms(buf, n) > 0.05f, "teuf: the mix's level %.3f", (double)rms(buf, n));
+    wav("teuf_mix.wav", buf, 0, n);
+    /* each alone */
+    for (k = 0; k < TF_VOICES; k++) {
+        tf_init();
+        s.level[TF_BASS] = k == TF_BASS ? 1.0f : 0.0f;
+        s.level[TF_ACID] = k == TF_ACID ? 1.0f : 0.0f;
+        tf_set(&s);
+        tf_pattern(TF_BASS, &pb);
+        tf_pattern(TF_ACID, &pa);
+        memset(buf, 0, n * sizeof *buf);
+        step = 0u;
+        next = 0.0f;
+        pk = tf_play(buf, n, 175.0f, &step, &next, 1);
+        CHECK(pk > 0.1f && pk <= 1.0f && rms(buf, n) > 0.03f, "teuf: voice %u alone: peak %.3f", k, (double)pk);
+        wav(k == TF_BASS ? "teuf_bass.wav" : "teuf_acid.wav", buf, 0, n);
+    }
+    /* the extremes: every macro at its ends, every tweak held, 40 and 300 BPM: finite, never past full scale */
+    for (k = 0; k < 64u; k++) {
+        float bpm = k & 32u ? 300.0f : 40.0f;
+        tf_init();
+        tf_sound_def(&s);
+        s.energy = (float)(k & 1u);
+        s.acid = (float)(k >> 1 & 1u);
+        s.bass = (float)(k >> 2 & 1u);
+        s.hold = (uint8_t)(k >> 3 & 1u ? 7u : 0u);
+        s.root = (int8_t)(k % 12u);
+        tf_set(&s);
+        tf_gen_bass(&pb, k, s.energy, k % TFB_N);
+        tf_gen_acid(&pa, k, s.energy);
+        if (k & 16u)
+            for (i = 0; i < TF_STEPS; i++) {   /* (the worst: every step on, accented, slid, the notes at their ends) */
+                pa.fl[i] = TF_ON | TF_ACC | TF_SLIDE;
+                pa.note[i] = (int8_t)(i & 1u ? 24 : -24);
+            }
+        tf_pattern(TF_BASS, &pb);
+        tf_pattern(TF_ACID, &pa);
+        memset(buf, 0, BRK_SR * 3u * sizeof *buf);
+        step = 0u;
+        next = 0.0f;
+        pk = tf_play(buf, BRK_SR * 3u, bpm, &step, &next, 1);
+        CHECK(pk <= 2.0f, "teuf: extreme %u: peak %g", k, (double)pk);   /* (each voice soft-clipped: the
+                                          * sum's bound; the mix's limiter after) */
+    }
+    /* a pattern asked mid-bar comes in at the bar line: the acid silent, then on from step 16 */
+    tf_init();
+    tf_sound_def(&s);
+    s.level[TF_BASS] = 0.0f;
+    tf_set(&s);
+    memset(&pq, 0, sizeof pq);
+    pq.len = 16u;
+    tf_pattern(TF_ACID, &pq);            /* (all off) */
+    memset(buf, 0, BRK_SR * 4u * sizeof *buf);
+    step = 0u;
+    next = 0.0f;
+    tf_play(buf, (uint32_t)(5.5f * sl), 175.0f, &step, &next, 1);
+    for (i = 0; i < 16u; i++)
+        pq.fl[i] = TF_ON | TF_ACC;
+    tf_pattern(TF_ACID, &pq);
+    tf_play(buf + (uint32_t)(5.5f * sl), (uint32_t)(14.0f * sl), 175.0f, &step, &next, 1);
+    CHECK(rms(buf, (uint32_t)(15.9f * sl)) < 1e-4f, "teuf: the new pattern before the bar line (%g)",
+          (double)rms(buf, (uint32_t)(15.9f * sl)));
+    CHECK(rms(buf + (uint32_t)(16.0f * sl), (uint32_t)(3.0f * sl)) > 0.03f, "teuf: the new pattern after it");
+    /* across the bar: a 12-step acid with its first step alone plays on steps 12 and 24, not 16 */
+    tf_init();
+    tf_set(&s);
+    memset(&pq, 0, sizeof pq);
+    pq.len = 12u;
+    pq.fl[0] = TF_ON;
+    tf_pattern(TF_ACID, &pq);
+    memset(buf, 0, BRK_SR * 4u * sizeof *buf);
+    step = 0u;
+    next = 0.0f;
+    tf_play(buf, (uint32_t)(30.0f * sl), 175.0f, &step, &next, 1);
+    CHECK(rms(buf + (uint32_t)(12.05f * sl), (uint32_t)(0.4f * sl)) > 0.02f &&
+          rms(buf + (uint32_t)(16.05f * sl), (uint32_t)(0.4f * sl)) < 1e-3f &&
+          rms(buf + (uint32_t)(24.05f * sl), (uint32_t)(0.4f * sl)) > 0.02f, "teuf: a 12-step acid across the bar");
+    /* muted: faded out; stopped: let go, then nothing; quiet: nothing added */
+    tf_init();
+    tf_sound_def(&s);
+    tf_set(&s);
+    tf_pattern(TF_BASS, &pb);
+    tf_pattern(TF_ACID, &pa);
+    memset(buf, 0, BRK_SR * 4u * sizeof *buf);
+    step = 0u;
+    next = 0.0f;
+    tf_play(buf, BRK_SR, 175.0f, &step, &next, 1);
+    s.mute = 3u;
+    tf_set(&s);
+    tf_play(buf + BRK_SR, BRK_SR, 175.0f, &step, &next, 1);
+    CHECK(rms(buf + BRK_SR + BRK_SR / 10u, BRK_SR / 2u) < 1e-3f, "teuf: both muted, silent after 100 ms (%g)",
+          (double)rms(buf + BRK_SR + BRK_SR / 10u, BRK_SR / 2u));
+    s.mute = 0u;
+    tf_set(&s);
+    tf_play(buf + 2u * BRK_SR, BRK_SR / 2u, 175.0f, &step, &next, 1);
+    tf_play(buf + 2u * BRK_SR + BRK_SR / 2u, BRK_SR, 175.0f, &step, &next, 0);
+    CHECK(rms(buf + 2u * BRK_SR + BRK_SR / 2u + BRK_SR / 4u, BRK_SR / 2u) < 1e-4f, "teuf: stopped, silent");
+    for (i = 0; i < 256u; i++)
+        buf[i] = 0.25f;
+    tf_play(buf, 256u, 175.0f, &step, &next, 0);
+    for (i = k = 0; i < 256u; i++)
+        k += buf[i] != 0.25f;
+    CHECK(!k, "teuf: quiet, nothing added");
+    {                                    /* the break kept as the clock alone: silent, its steps all there */
+        uint32_t t = 0, ev = 0, nz = 0, n2 = (uint32_t)(32.0f * (float)BRK_SR * 15.0f / BPM) - 10u;
+        fresh(2u);
+        brk_silent(1);
+        brk_play(1);
+        while (t < n2) {
+            uint32_t m = n2 - t < BLOCK ? n2 - t : BLOCK;
+            uint16_t off[8];
+            uint8_t ix[8];
+            brk_render(buf + t, m);
+            ev += brk_step_events(off, ix, 8u);
+            t += m;
+        }
+        for (i = 0; i < n2; i++)
+            nz += buf[i] != 0.0f;
+        CHECK(!nz && ev == 32u, "teuf: the silent break: %u samples heard, %u steps (32)", nz, ev);
+        brk_silent(0);
+        brk_play(0);
+    }
+    {                                    /* (the cost: a minute of both voices, the host's time; for the record) */
+        clock_t c0;
+        tf_init();
+        tf_sound_def(&s);
+        s.energy = 1.0f;
+        tf_set(&s);
+        tf_gen_bass(&pb, 5u, 1.0f, TFB_ROLL);
+        tf_gen_acid(&pa, 5u, 1.0f);
+        tf_pattern(TF_BASS, &pb);
+        tf_pattern(TF_ACID, &pa);
+        step = 0u;
+        next = 0.0f;
+        c0 = clock();
+        for (k = 0; k < 6u; k++) {
+            memset(buf, 0, BRK_SR * 10u * sizeof *buf);
+            tf_play(buf, BRK_SR * 10u, 175.0f, &step, &next, 1);
+        }
+        printf("teuf: a minute of bass and acid in %.1f ms (host)\n",
+               (double)(clock() - c0) * 1000.0 / (double)CLOCKS_PER_SEC);
+    }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1)
         outdir = argv[1];
+    test_teuf();
     test_straight();
     test_tempo_accuracy();
     test_free_play();

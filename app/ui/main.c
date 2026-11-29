@@ -304,20 +304,15 @@ static void knob_turn(int k, int32_t d)
         }
 #endif
         ui.redraw |= RG_BLOCKS;
-    } else if (ui.page == PG_HOME) {
-        if (k == EN_K1) {                /* the gate: how much of every slice sounds (complexity: GENERATOR) */
-            set.gate = (uint8_t)clamp((int32_t)(set.gate ? set.gate : 100u) + d * 5, 5, 100);
-            if (set.gate >= 100u)
-                app_say("GATE", "OFF");
-            else
-                say_int("GATE", set.gate, "%");
-        } else if (k == EN_K2) {         /* the break's DJ filter (LOAF BREAKER: a low-pass alone) */
+    } else if (ui.page == PG_HOME) {     /* TEUF: K1 ENERGY, K2 ACID (ui/teuf.c); K3 the filter on the bass and the
+                                          * acid (the break's DJ filter, their channel), K4 the drums' */
+        if (k == EN_K1 || k == EN_K2) {
+            tf_home_turn(k - EN_K1, d);
+            return;
+        } else if (k == EN_K3)
             brk_flt_turn(d);             /* (LOAF BREAKER: a low-pass alone, pads.c) */
-        } else if (k == EN_K3) {         /* GLOUPI BREAKS: the kick's own DJ filter (CHOPPAH: FX) */
+        else
             kick_flt_turn(d);            /* (LOAF BREAKER: SEQ's K2 the same) */
-        } else                           /* GLOUPI BREAKS: the kick's SUB decay (EDIT's; CHOPPAH: COMPLEXITY, on
-                                          * GENERATOR alone now); 0.9.86: the knob function ARP › HOME K4 gives it */
-            selk_turn(home_k4(), 0, d);
     } else if (ui.page == PG_HSET) {     /* (LOAF BREAKER, 0.9.2: HOME's SETTINGS) */
         hset_turn(k - EN_K1, d);
         return;
@@ -326,12 +321,9 @@ static void knob_turn(int k, int32_t d)
     } else if (ui.page == PG_CHAOS) {    /* (0.9.75: HOME's CHAOS) */
         chaos_turn(k - EN_K1, d);
         return;
-    } else if (ui.page == PG_GEN) {
-        float *p = k == EN_K1 ? &set.gen.complexity : k == EN_K2 ? &set.gen.anchor : k == EN_K3 ? &set.gen.roll
-                 : &set.gen.fill;
-        static const char *const N[4] = {"COMPLEXITY", "ANCHOR", "ROLL", "FILL"};
-        *p = knob_f(*p, d, 0.02f, 0.0f, 1.0f);
-        say_int(N[k - EN_K1], (int32_t)(*p * 100.0f), "%");
+    } else if (ui.page == PG_GEN) {      /* TEUF: MUTATION, BASS, KEY, AUTO DROP (the break's generator's place) */
+        tf_gen_turn(k - EN_K1, d);
+        return;
     } else {                             /* FX: the focused slot's three settings and its mix */
         fx_knob_turn(ui.fx_focus, k - EN_K1, d);
         return;
@@ -359,6 +351,8 @@ static void break_ask(uint32_t i);
  * half latched any more, so ALGORITHM always A) */
 static void break_turn(int32_t d)
 {
+    if (n_breaks <= 1u)                  /* (TEUF: the one silent break, nothing to turn) */
+        return;
     break_ask((set.brk + (d > 0 ? 1u : n_breaks - 1u)) % n_breaks);
 }
 static void break_ask(uint32_t i)
@@ -400,6 +394,7 @@ static void reset_all(void)
     kfx_all();                           /* (0.9.26: every kick's FX section as the defaults left it) */
     kmem_extras();                       /* (0.9.33: KICK 7 TERROR, KICK 8 SPINE, whole) */
     kx_all();                            /* (every kick's knobs as they start) */
+    tf_kick_start();                     /* (TEUF: KICK 2 playing) */
     if (n_bank)
         set.brk = (uint8_t)n_synth;      /* the bank's first break */
     pat_defaults();
@@ -408,6 +403,8 @@ static void reset_all(void)
     break_ask(set.brk);
     settings_apply();
     pat_apply();
+    tf_defaults();                       /* (TEUF: the generator as it starts, the seed's music) */
+    tf_gen(1);
     pat_next = -1;
     {                                    /* (LOAF BREAKER: the four groups of patterns empty, P1-16 in) */
         uint32_t g;
@@ -873,6 +870,8 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
             ui.redraw |= RG_BLOCKS | RG_FOOT;
         } else if (ui.page == PG_FX)
             fx_part_turn(d);         /* (0.9.2: the slot's parts; SELECT the slots) */
+        else if (HOME_PG(ui.page))
+            tf_style_turn(d);        /* (TEUF: HOME's ALGORITHM, the bass's groove) */
         else {                     /* the next or previous break */
             break_turn(d);
         }
@@ -1088,6 +1087,8 @@ static void input(void)
         for (i = 0; i < BRK_NPADS; i++)
             if ((kup & PAD_BIT(i)))
                 brk_pad((int)i, 0);
+        if (tg.held)
+            tf_keys_let_go();            /* (TEUF: no tweak left held) */
         for (k = 0; k < NE; k++)
             if (plat_enc(k))
                 ui.touched = 1u;
@@ -1118,6 +1119,8 @@ static void input(void)
             ui.tap_combo = 1u;
     ovl_keys(keys, kdn);                 /* the OVERLAY page's white keys (and the latched ones, any page) */
     for (i = 0; i < 16u; i++) {          /* white keys: slices, or a page's own */
+        if (kup >> WK[i] & 1u && tg.held >> i & 1u)
+            tf_key(i, 0);                /* (TEUF: a tweak held let go, whatever the page now) */
         if (ui.page == PG_OVL)
             continue;
         if (drum_hear_key(i)) {          /* LOAF BREAKER: the KICK menu (big or classic, its EQ and FX parts too) and the
@@ -1182,16 +1185,8 @@ static void input(void)
                 seq_key(i);
             continue;
         }
-        if (kdn >> WK[i] & 1u) {
-            if (ui.rec)
-                rec_slice(i);            /* REC: into the pattern too (stopped: step by step, LOAF BREAKER) */
-            brk_key((int)i, 1);
-            ui.key_focus = (int8_t)i;    /* the engine loops the key pressed last */
-            ui.key_since = now;
-            ui.key_turned = 0u;
-        }
-        if (kup >> WK[i] & 1u)
-            brk_key((int)i, 0);
+        if (kdn >> WK[i] & 1u)           /* TEUF: the one-button tweaks (ui/teuf.c), the slices' place */
+            tf_key(i, 1);
     }
     if (ui.key_focus >= 0 && (!slices_page() || !(keys >> WK[ui.key_focus] & 1u))) {
         ui.key_focus = -1;               /* let go: the lowest key still held loops (as in the engine), or none */
@@ -1501,7 +1496,8 @@ static void input(void)
             ui.kil_focus = 0u;
             ui.redraw |= RG_FOOT;
         }
-        if (kick_hold && !(set.half_mt_off & 4u)) {   /* (let go, no LATCH: back) */
+        if (kick_hold && !(set.half_mt_off & 4u) && !(tg.held >> TW_BREAK & 1u)) {   /* (let go, no LATCH: back;
+                                          * TEUF: not while its BREAKDOWN key holds the kicks quiet) */
             kick_hold = 0u;
             kil_back_flt();
             app_say(KIL_NAME[kil_what()], "BACK");
@@ -1560,8 +1556,8 @@ static void input(void)
             page_say();
         } else if (!ui.home_combo && HOME_PG(ui.page)) {
             ui.chpg = 0u;
-            ui.page = ui.page == PG_HOME ? PG_GEN : ui.page == PG_GEN && !set.novice ? PG_SPLIT :
-                      (ui.page == PG_GEN || ui.page == PG_SPLIT) && !tut_on() ? PG_CHAOS : PG_HOME;   /* (0.9.75:
+            ui.page = ui.page == PG_HOME ? PG_GEN : PG_HOME;   /* (TEUF: PERFORM and GENERATOR; the break's SPLIT and
+                                          * CHAOS out. 0.9.75:
                                           * CHAOS last; not while the TUTORIAL runs, its steps say PERFORM again) */   /* (0.9.56,
                                           * FLEXOR: two tabs, SETTINGS in SYSTEM; 0.9.71, EXPERT: SPLIT third) */
             ui.redraw |= RG_FOOT | RG_BLOCKS;
@@ -2000,8 +1996,12 @@ static void leds(void)
             k &= ~(1u << WK[lit_head]);
             mk |= 1u << WK[lit_head];
         }
-    } else if (st.slice >= 0 && st.slice < 16)
-        k |= 1u << WK[st.slice];
+    } else {                             /* (TEUF: the tweaks switched on, those held) */
+        uint32_t m = tf_keys_lit();
+        for (i = 0; i < 16u; i++)
+            if (m >> i & 1u)
+                k |= 1u << WK[i];
+    }
     for (i = 0; i < 11u; i++) {          /* (LOAF BREAKER: each key lit as its function is on; 0.9.45 an ARP key as its
                                           * own effect; 0.9.49 SEL held or locked: its SEL KEYS function's) */
         uint32_t f = bk_fn_shown(i);
@@ -2153,20 +2153,13 @@ static void knob_value(int i, char *t)  /* the page's knob i (0..3), as shown un
         mix_value(ui.mpage, i, t);
         return;
     }
-    if (ui.page == PG_HOME) {
-        if (i == 0) {
-            if (!set.gate || set.gate >= 100u)
-                text_cat(t, "OFF");
-            else {
-                int_text(set.gate, t);
-                text_cat(t, "%");
-            }
-        } else if (i == 2)               /* GLOUPI BREAKS: the kick's filter (SEQ's K2 the same) */
+    if (ui.page == PG_HOME) {            /* (TEUF: ENERGY, ACID, the filter on the bass and acid, the drums') */
+        if (i < 2)
+            tf_value(0, i, t);
+        else if (i == 3)
             kick_flt_text(t);
-        else if (i == 1)                 /* the break's DJ filter (LOAF BREAKER: a low-pass) */
+        else
             brk_flt_text(t);
-        else                             /* GLOUPI BREAKS: the kick's SUB decay; 0.9.86 ARP › HOME K4's function */
-            selk_value(home_k4(), 0, t);
     } else if (ui.page == PG_KEQ)
         keq_value(i, t);
     else if (ui.page == PG_HSET)
@@ -2175,11 +2168,9 @@ static void knob_value(int i, char *t)  /* the page's knob i (0..3), as shown un
         split_value(i, t);
     else if (ui.page == PG_CHAOS)
         chaos_value(i, t);
-    else if (ui.page == PG_GEN) {
-        float v = i == 0 ? set.gen.complexity : i == 1 ? set.gen.anchor : i == 2 ? set.gen.roll : set.gen.fill;
-        int_text((int32_t)(v * 100.0f), t);
-        text_cat(t, "%");
-    } else
+    else if (ui.page == PG_GEN)
+        tf_value(1, i, t);               /* (TEUF) */
+    else
         fx_value(ui.fx_focus, i, t);
 }
 
@@ -2252,11 +2243,7 @@ static void draw_tabs(void)
                                           * EXPERT) */
         int32_t hp = set.novice ? 4 : 2, hg = set.novice ? 3 : 2;   /* (0.9.95: five tabs in EXPERT, narrower) */
         x = tab_pad(x, "PERFORM", ui.page == PG_HOME, hp, hg);
-        x = tab_pad(x, "GENERATOR", ui.page == PG_GEN, hp, hg);
-        if (!set.novice)
-            x = tab_pad(x, "SPLIT", ui.page == PG_SPLIT, hp, hg);
-        x = tab_pad(x, "CHAOS", ui.page == PG_CHAOS && !ui.chpg, hp, hg);   /* (0.9.75) */
-        tab_pad(x, "CHAOS+", ui.page == PG_CHAOS && ui.chpg, hp, hg);   /* (0.9.95) */
+        tab_pad(x, "GENERATOR", ui.page == PG_GEN, hp, hg);   /* (TEUF: no SPLIT, no CHAOS: the break's) */
     }
     else if (ui.page == PG_HSET)         /* (0.9.56: SYSTEM's tabs, SETTINGS lit) */
         for (i = 0; i < NGLO; i++)
@@ -2456,18 +2443,13 @@ static float foot_norm(int i)            /* the page's knob i, 0..1, or -1 (no g
 {
     foot_bip = 0u;
     if (ui.page == PG_HOME) {            /* (0.9.82, FLEXOR: the foot's cards a fader where it means something) */
-        if (i == 0)
-            return set.gate && set.gate < 100u ? (float)set.gate * 0.01f : 1.0f;   /* (OFF: all of each slice, at the
-                                          * top: 95 % next to it, FLEXOR) */
-        if (i == 3) {                    /* (0.9.86: ARP › HOME K4's function) */
-            foot_bip = home_k4() == 18u || home_k4() == SK_BFLT;
-            return sk_norm(home_k4(), 0);
-        }
-        foot_bip = 1u;                   /* (the break's and the drums' filters: LP left, HP right) */
-        return 0.5f + 0.5f * brk_clampf(i == 1 ? set.fx.dj : (float)set.kick_dj * 0.01f, -1.0f, 1.0f);
+        if (i < 2)
+            return tf_norm(0, i);        /* (TEUF: ENERGY, ACID) */
+        foot_bip = 1u;                   /* (the synths' and the drums' filters: LP left, HP right) */
+        return 0.5f + 0.5f * brk_clampf(i == 2 ? set.fx.dj : (float)set.kick_dj * 0.01f, -1.0f, 1.0f);
     }
     if (ui.page == PG_GEN)
-        return i == 0 ? set.gen.complexity : i == 1 ? set.gen.anchor : i == 2 ? set.gen.roll : set.gen.fill;
+        return tf_norm(1, i);            /* (TEUF) */
     if (ui.page == PG_CHAOS && ui.chpg)  /* (0.9.95: CHAOS+'s four lists, no fader) */
         return -1.0f;
     if (ui.page == PG_CHAOS)
@@ -2494,8 +2476,8 @@ static float foot_norm(int i)            /* the page's knob i, 0..1, or -1 (no g
 /* the page's knob i (0..3) name, as the foot shows it (LOAF BREAKER 0.9.43: the editor's too) */
 static const char *knob_name(int i)
 {
-    static const char *const KN[NPAGES][4] = {{"GATE", "FILTER", "DRUM FLT", "SUB DECAY"},
-                                              {"CMPLX", "ANCHOR", "ROLL", "FILL"},
+    static const char *const KN[NPAGES][4] = {{"ENERGY", "ACID", "FILTER", "DRUM FLT"},   /* (TEUF) */
+                                              {"MUTATION", "BASS", "KEY", "AUTO DROP"},
                                               {"P1", "P2", "P3", "MIX"},
                                               {"CLOCK IN", "CLOCK OUT", "", "BPM FINE"},   /* (0.9.81: BPM FINE TUNE, the foot too narrow for it) */
                                               {"", "", "", ""},
@@ -2546,8 +2528,6 @@ static const char *knob_name(int i)
         name = CH2_NAME[i & 3];          /* (0.9.95: CHAOS+) */
     if (ui.page == PG_OVL && !ui.opage && i == 3 && ovl_last == OV_RISE)
         name = "RETURN";                 /* (0.9.95: RISE's sweep back, no LATCH) */
-    if (ui.page == PG_HOME && i == 3 && home_k4() != 10u)
-        name = SK_NAME[home_k4() % SK_N];   /* (0.9.86: ARP › HOME K4's function; SUB DECAY as ever otherwise) */
     if (ui.page == PG_OVL && ui.opage == 1u && i == 3 && bk_fn(ui.bk_sel) == BKF_ARP)
         name = "ARP FX";                 /* (0.9.45: BLACK KEYS, an ARP key's own effect) */
     if (ui.page == PG_TRACK && !ui.tpage && !RST_ON && i >= 2 && trk_now()->it[ui.trk_cur % TRK_ITEMS] == TI_DROP)
@@ -2777,6 +2757,7 @@ void app_frame(void)
         }
     }
     break_poll();
+    tf_poll();                           /* (TEUF: the music's life on the bars, its sound to the engine) */
     if (splash_t) {                      /* LOAF BREAKER: the splash 1.5 s, then the start screen from its start */
         if (now - splash_t < 1500u) {
             static uint32_t gl_drawn;    /* (the glitch, settling in the first 700 ms, a frame each 40 ms) */
@@ -4476,8 +4457,10 @@ int app_expect(const char *what, int *got)
                                     "lane_hat", "pattern", "brk", "brk_next", "help", "drums_chain", "lobo",
                                     "ovl_on", "ovl_last", "ovl_latch", "roll_pitch_x10", "demo", "fx_page",
                                     "mb_solo", "mb_thr_low", "mb_slot2_thr_low", "trk_on", "trk_pos", "fx_p1", "kfx_fa", "kfx", "knotes", "comp", "knfn", "half_on", "intensity", "kpage", "t_type", "t_screech", "drop_style", "selk1", "selk3_fn", "khits", "trk_cur", "trk_it", "fx_type", "mb_kick", "mb_pre", "fill", "kbass1", "accel", "trk_from", "arp_fx", "arp_amt", "arp_more", "arp_thru", "ovl_rate", "kpreset", "aud_d", "kslot", "dirty", "brk_lvl", "kick_vol", "sfx_on", "sel_lock", "kick_dj", "csub", "kmorph", "kmorph_to", "ktune", "pbig", "playing", "kbar1", "kbar2", "kbar3", "selk1_fn", "selk4_fn", "kdrop", "ter_off", "terror", "mpage", "pgrp", "grp_dirty", "piano", "pcur", "hvn1", "hvn2", "hvn3", "minst", "mel_vol", "einst", "kpre", "kl_mode", "kl_note", "kl_src", "kl_end", "ab", "kview", "ksect", "wstyle", "kfocus", "rst_cool", "tut", "ezoom", "kv_ms", "beat", "lane_mask", "swing", "drop_bars", "ppre", "pfx", "pdirt", "proom", "lane_steps", "fx_scene", "keasy", "subdrv", "seq_brk", "brkview", "bk_pre", "bk_fn", "bk_key", "frz_len", "opage", "auto_save", "bhalf", "wiped", "skin", "bstut", "bgapm", "pads", "padlat", "fthru", "key", "key_n", "klen0", "rdiv0", "n_user", "n_breaks", "brk_dj", "rthru", "drv_off", "sub_off", "tok", "gate", "arp_bits", "bk_arpfx", "kit", "psmp", "kx2on", "selk", "swcat", "swval", "swfx", "building", "wslayer", "klen15", "kdec15", "broll", "stut", "fxwet", "tempo10", "kitsel", "kit0kick", "vthru", "dafter",
-                                    "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "homek4", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked"};
-    int v[269];
+                                    "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "homek4", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked",
+                                    "tf_energy", "tf_acid", "tf_bass", "tf_mut", "tf_root", "tf_style", "tf_flags",
+                                    "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1"};   /* (TEUF) */
+    int v[282];
     uint32_t i;
     v[0] = ui.page;
     v[1] = ui.gpage;
@@ -4794,7 +4777,20 @@ int app_expect(const char *what, int *got)
     v[265] = (int)oh_lvl();
     v[266] = set2.spk;                   /* (0.9.98: MIX › LEVELS K4 SPEAKER; the speaker cut now) */
     v[267] = app_spk_cut;
-    v[268] = park.on ? park.g + 1 : 0;   /* (0.9.99: the group left changed while playing, 1..4; 0 none) */                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
+    v[268] = park.on ? park.g + 1 : 0;   /* (0.9.99: the group left changed while playing, 1..4; 0 none) */
+    v[269] = set2.tf[TS_ENERGY];         /* (TEUF: the generator's settings, the tweaks held, the drums it wrote) */
+    v[270] = set2.tf[TS_ACID];
+    v[271] = set2.tf[TS_BASS];
+    v[272] = set2.tf[TS_MUT];
+    v[273] = set2.tf[TS_ROOT];
+    v[274] = set2.tf[TS_STYLE];
+    v[275] = set2.tf[TS_FLAGS];
+    v[276] = (int)tf_seed();
+    v[277] = set2.tf[TS_AUTO];
+    v[278] = set2.tf[TS_TA];
+    v[279] = tg.held;
+    v[280] = (int)drum_bar(&pats.p[set.pattern % NPAT], DR_HAT, 0u);
+    v[281] = (int)drum_bar(&pats.p[set.pattern % NPAT], DR_CLAP, 1u);                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
     v[161] = set.vinyl & 3u;             /* (0.9.54: VINYL BREAK's THRU, 0 BOTH 1 BREAK 2 KICK) */
     v[140] = kx2_at(set.kslot)->tok;     /* (0.9.45: the kick's TOK level) */
     v[141] = kx2_at(set.kslot)->gate;    /* (its TAIL GATE's division) */
