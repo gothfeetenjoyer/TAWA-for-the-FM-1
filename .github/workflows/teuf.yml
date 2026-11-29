@@ -50,6 +50,7 @@ jobs:
             *) ./build.sh | tee build.log ;;
           esac
           ls -la app/build/*.fwsc
+          mkdir -p installer && python3 tools/make_installer.py "$(ls app/build/tawa*.fwsc | head -1)" installer/TAWA-installer.html "$GITHUB_REF_NAME"
           { echo '```'; grep -i -E 'image|flash|ram|pool|slot|text' build.log | tail -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Size report
@@ -85,6 +86,11 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
+          name: TAWA-installer
+          path: installer/TAWA-installer.html
+
+      - uses: actions/upload-artifact@v4
+        with:
           name: tawa-${{ github.sha }}
           path: |
             app/build/*.fwsc
@@ -95,4 +101,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" app/build/tawa-*.fwsc --title "TAWA $GITHUB_REF_NAME" --notes "TAWA $GITHUB_REF_NAME for the M-VAVE FM-1. Install with fm1-base's web installer (Chrome or Edge, the FM-1 plugged in)."
+        run: gh release create "$GITHUB_REF_NAME" app/build/tawa-*.fwsc installer/TAWA-installer.html --title "TAWA $GITHUB_REF_NAME" --notes "TAWA $GITHUB_REF_NAME for the M-VAVE FM-1. Open TAWA-installer.html in Chrome or Edge, the FM-1 plugged in."
