@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """LOAF BREAKER: an endurance scenario for the host simulator: MINUTES of random play (pages, knobs, keys, pads, drops,
 saves, SEL's combinations), the same for a SEED. The run fails if the simulator crashes or stops before the end, or if
-the FM-1 is silent once it has been put back to play at the end. CI runs it at every release (.github/workflows/loaf.yml):
+the FM-1 is silent once it has been put back to play at the end. CI runs it (.github/workflows/teuf.yml):
     python3 tools/soak.py --minutes 30 --seed 7 > app/build/soak.txt
-    app/build/host/loaf-breaker_host app/build/soak.txt app/build/soak"""
+    app/build/host/teuf_host app/build/soak.txt app/build/soak"""
 import argparse
 import random
 
@@ -53,6 +53,8 @@ def main():
     out += ["tap HOME", "wait 300", "ensure_play"]
     for k in ("K1", "K2", "K3", "K4"):
         out += ["press LFO", f"turn {k} 40 10", "release LFO"]
+    out += ["jack in"]                                # (TEUF: MIX › LEVELS K4 SPEAKER may have been turned OFF: the
+                                                      # headphones always play)
     out += ["wait 300", "peakreset", "wait 3000", "expect playing 1", "expect peak_db_min -60"]
     print("\n".join(out))
 

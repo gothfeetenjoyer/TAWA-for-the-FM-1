@@ -1,0 +1,58 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TEUF: the free party layer. A rolling bass and a 303 acid line on the loop's 16ths, and the generator that writes
+ * them (and the hats, the clap, the snare) from a seed, against the kick, then lets them mutate as the loop goes round.
+ * Platform-free, as the rest of app/dsp: settings from the main loop (tf_set, tf_pattern), the steps from the break
+ * engine's clock (brk_step_events) in the render. */
+#pragma once
+#include <stdint.h>
+
+#define TF_STEPS 32u                     /* a pattern: up to two bars of 16ths */
+#define TF_ON 1u                         /* a step's flags: it plays */
+#define TF_ACC 2u                        /* accented: louder, its filter opened further */
+#define TF_SLIDE 4u                      /* held into the next step, which glides in without a new envelope */
+enum { TF_BASS, TF_ACID, TF_VOICES };
+typedef struct {
+    int8_t note[TF_STEPS];               /* semitones over the key's root */
+    uint8_t fl[TF_STEPS];                /* TF_ON, TF_ACC, TF_SLIDE */
+    uint8_t len;                         /* steps before it goes round, 1..TF_STEPS (the acid's 12, 14, 15: across the
+                                          * bar, round again every four bars) */
+} tf_pat_t;
+
+/* the sound, from the main loop (read once a block) */
+#define TF_HOLD_OCT 1u                   /* the one-button tweaks held: the acid an octave up, */
+#define TF_HOLD_SQUELCH 2u               /* its filter wide open and screaming, */
+#define TF_HOLD_SLIDE 4u                 /* every acid step slid into the next */
+typedef struct {
+    float energy;                        /* ÉNERGIE 0..1: the drive and the grit */
+    float acid;                          /* ACID 0..1: its cutoff, resonance and envelope together */
+    float bass;                          /* BASS 0..1: the bass's filter and punch */
+    float level[TF_VOICES];              /* 0..1 */
+    int8_t root;                         /* the key: semitones over A, 0..11 */
+    uint8_t mute;                        /* bit v: voice v faded out */
+    uint8_t hold;                        /* TF_HOLD_* */
+    uint8_t rsv;
+} tf_sound_t;
+
+void tf_init(void);
+void tf_set(const tf_sound_t *s);
+/* main loop: voice v's pattern, in at the next bar line (at once while stopped) */
+void tf_pattern(uint32_t v, const tf_pat_t *p);
+/* the audio interrupt: n samples ADDED into out; the steps begun in this block at off[] (rising), their place in four
+ * bars idx[] (0..63, as brk_step_events gives them); step_len a 16th in samples */
+void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, uint32_t ne, float step_len,
+               int playing);
+
+/* the generator: the same seed, the same music */
+enum { TFB_AUTO, TFB_ROLL, TFB_OFF, TFB_GALLOP, TFB_BOUNCE, TFB_N };
+extern const char *const TFB_NAME[TFB_N];
+void tf_gen_bass(tf_pat_t *p, uint32_t seed, float energy, uint32_t style);
+void tf_gen_acid(tf_pat_t *p, uint32_t seed, float energy);
+/* a few steps of voice v's pattern changed (amount 0..1: one to four), the rest kept */
+void tf_mutate(tf_pat_t *p, uint32_t v, uint32_t *rnd, float amount);
+/* the drums, bar by bar of four (bit s: step s): the closed hat, the clap, the snare; the open hat on every bar */
+typedef struct {
+    uint16_t hat[4], clap[4], snare[4];
+    uint16_t oh;
+} tf_drums_t;
+void tf_gen_drums(tf_drums_t *d, uint32_t seed, float energy);
+void tf_mutate_drums(tf_drums_t *d, uint32_t *rnd, float amount);

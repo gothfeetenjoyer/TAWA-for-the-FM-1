@@ -12,6 +12,16 @@ static const char *hdr_brk_name(void)
     static char t[24];
     const char *n;
     uint32_t k = 0u, j;
+    if (n_breaks <= 1u) {                /* (TEUF: no break to name: the track, its key and its seed) */
+        char n[12];
+        t[0] = 0;
+        text_cat(t, "TEUF ");
+        text_cat(t, TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
+        text_cat(t, " ");
+        int_text((int32_t)tf_seed(), n);
+        text_cat(t, n);
+        return t;
+    }
     if (!split_on())
         return break_name(set.brk);
     for (n = break_name(set.brk), j = 0; n[j] && n[j] != ' ' && k < 8u; j++)
@@ -228,12 +238,12 @@ static void intro_draw(uint32_t now)
 #endif
         cv_begin(240, 50, C_BLACK);
         t[0] = 0;
-        text_cat(t, b ? b->name : "");
+        (void)b;
+        text_cat(t, "FREE PARTY TECHNO");   /* (TEUF: what it plays, no break's name) */
         cv_text((240 - text_w(&FONT_XS, t)) / 2, 2, &FONT_XS, t, C_GRAY);
         cv_text((240 - text_w(&FONT_T, "PRESS PLAY")) / 2, 20, &FONT_T, "PRESS PLAY", C_AMB);
-        cv_text((240 - text_w(&FONT_T, "BY FLEXOR - BASED ON CHOPPAH")) / 2, 36, &FONT_T,   /* (0.268, FLEXOR: his
-                                          * own firmware now, CHOPPAH credited) */
-                "BY FLEXOR - BASED ON CHOPPAH", C_DIM);
+        cv_text((240 - text_w(&FONT_T, "BASED ON LOAF BREAKER BY FLEXOR")) / 2, 36, &FONT_T,
+                "BASED ON LOAF BREAKER BY FLEXOR", C_DIM);
         cv_blit(0, 190);
         ui.redraw = 0u;
     }

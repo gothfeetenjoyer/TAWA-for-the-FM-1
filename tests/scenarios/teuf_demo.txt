@@ -1,0 +1,49 @@
+# TEUF: the demo (teuf_demo.wav, 75 s): AUTO DROP every 32 bars, the acid opened bit by bit, SQUELCH, a BREAKDOWN, the
+# autopilot's drop into a new section, the energy up, SLIDE and the ECHO
+#   app/build/host/teuf_host tests/scenarios/teuf_demo.txt app/build/scenarios
+wait 4200
+tap HOME
+wait 200
+turn K4 -1 10
+expect tf_auto 1
+tap HOME
+wait 200
+wav teuf_demo.wav
+tap PLAY
+wait 6000
+turn K2 4 10
+wait 2000
+turn K2 4 10
+wait 2000
+key w9 down
+wait 2700
+key w9 up
+wait 3000
+turn K2 4 10
+wait 2700
+key w14 down
+wait 5500
+key w14 up
+wait 4000
+key w8 down
+wait 1400
+key w8 up
+wait 9000
+expect building 1
+wait 6000
+expect building 0
+turn K1 10 10
+wait 6000
+key w10 down
+wait 2700
+key w10 up
+wait 4000
+key w12 down
+wait 700
+key w12 up
+wait 6000
+turn K2 -10 10
+wait 4000
+tap PLAY
+wait 1500
+wavstop

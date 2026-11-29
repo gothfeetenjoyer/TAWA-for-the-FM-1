@@ -18,6 +18,7 @@
 #include "kick.h"
 #include "ovl.h"
 #include "perc.h"
+#include "teuf.h"
 #if defined(__has_include)
 #if __has_include("bank_data.h")
 #include "bank_data.h"
@@ -50,8 +51,8 @@ extern uint32_t lb_bank_len;
 #endif
 
 /* ------------------------------------------------------------------ settings --- */
-#define SET_MAGIC 0x37504843u            /* "CHP7" (the soundboard gone, the drums and patterns in): another magic
-                                          * loads defaults */
+#define SET_MAGIC 0x31464554u            /* "TEF1" (TEUF: LOAF BREAKER's CHP7 not read, a TEUF starts on its own
+                                          * defaults); another magic loads defaults */
 /* From CHP7 on the settings only grow at the end: a shorter save (an older firmware's) loads into the front and the
  * fields after it keep their defaults (SET_SIZE_MIN: CHP7's size; an append keeps it). A change that isn't an append
  * needs a new magic (and loses the saves). */
@@ -264,7 +265,8 @@ enum { BKP_CHOPPAH, BKP_FLEXOR, BKP_CUSTOM, BKP_N };
 static const uint8_t BK_LAY[2][11] = {{PAD_ROLL8, PAD_ROLL16, PAD_ROLL32, PAD_REVERSE, PAD_FREEZE, PAD_HALF,
                                        PAD_TAPESTOP, PAD_GATE, PAD_RANDOM, PAD_FILTER, PAD_DUB},
                                       {PAD_ROLL8, PAD_ROLL16, PAD_ROLL32, PAD_DUB, BKF_ARP, BKF_TRI,
-                                       BKF_X4, BKF_X2, BKF_ARP, BKF_CHS, BKF_KIL}};   /* (FLEXOR LAYOUT, 0.9.78, FLEXOR, on
+                                       BKF_X4, BKF_X2, BKF_ARP, PAD_FILTER, BKF_KIL}};   /* (TEUF: key 10 FLT, the
+                                          * filter thrown on the bass and the acid, for CHS, the break's CHAOS) */   /* (FLEXOR LAYOUT, 0.9.78, FLEXOR, on
                                           * https://claude.ai/artifact/DVMkj5gTUY7xE9uHSZwkiV (store layout/flexor): R8
                                           * R16 R32 DUB ARP(RISE) TRI X4 X2 ARP(CHOP) CHS KIL, REC VNL; with SEL: key 4
                                           * ARP, 5 GAT, 6 FLT, 7 RND, 8 FRZ, 9 SUB, 10 DST, REC KBR (ovl.c
@@ -384,7 +386,8 @@ static void bk_defaults(void)
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     set.bkeys.bk[1] = BKP_FLEXOR;        /* (TEST: the simulator's scenarios, EXPERT, as written for it) */
 #else
-    set.bkeys.bk[1] = BKP_CHOPPAH;       /* (a new FM-1, RESET ALL: CHOPPAH) */
+    set.bkeys.bk[1] = BKP_FLEXOR;        /* (TEUF: a new FM-1, RESET ALL: the live layout, its keys all working
+                                          * without a break; CHOPPAH's chop the break) */
 #endif
     for (j = 0; j < 11u; j++)
         set.bkeys.bk[2u + j] = BK_LAY[0][j];   /* (CUSTOM begins as CHOPPAH) */
@@ -487,8 +490,12 @@ typedef struct {
                                           * starting 68, 92) */
     uint8_t spk;                         /* MIX › LEVELS K4 SPEAKER (0.9.98): 0 ON, 1 USB OFF (off while a computer is
                                           * connected), 2 OFF; the headphones always play (spk_poll) */
-    uint8_t rsv[26];
+    uint8_t tf[14];                      /* TEUF: the generator's settings, TS_* (ui/teuf.c); untagged: its defaults */
+    uint8_t rsv[12];
 } set2_t;
+enum { TS_TAG, TS_ENERGY, TS_ACID, TS_BASS, TS_MUT, TS_ROOT, TS_STYLE, TS_FLAGS, TS_SEED0, TS_SEED1, TS_AUTO, TS_TA,
+       TS_TB, TS_TD, TS_N };            /* (TS_TA, TB, TD: the acid's, the bass's, the drums' takes, NEW ACID ...) */
+_Static_assert(TS_N <= 14, "set2.tf");
 static set2_t set2;
 static void set2_defaults(void)
 {
@@ -1014,11 +1021,11 @@ static void settings_defaults(void)
         set.tut = 0xFDu;
 #else
     set.novice = 1u;                     /* (TEST: BEGINNER to start, on the FM-1 and the web emulator) */
-    set.tut = 0xFDu;                     /* (LOAF BREAKER, 0.229: the mode asked first, tutor.c TUT_ASK; 0.211-0.228 the
-                                          * TUTORIAL straight away) */
+    set.tut = 0xFEu;                     /* (TEUF: no question, no TUTORIAL (LOAF BREAKER's, the breaks'): PLAY and it
+                                          * plays) */
 #endif
     set.sfx_kick = set.sfx_drop = set.sfx_len = 50u;   /* (TEST: REV BASS from 3/8 of the beat, a curve between) */
-    set.tempo_x10 = 1700u;               /* jungle tempo */
+    set.tempo_x10 = 1750u;               /* (TEUF: the free party's tempo) */
     set.swing = 50u;
     set.gen.anchor = 0.7f;
     set.gen.roll = 0.3f;
@@ -1075,6 +1082,9 @@ static void settings_defaults(void)
     set.comp_att = 59u;
     set.comp_rel = 55u;
     set.drop_bars = 3u;                  /* (LOAF BREAKER: DROP: a 4-bar build, into the next pattern, the crash full) */
+    set.drop_after = DROP_SAME;          /* (TEUF: the drop back into the pattern playing, the generator's new section) */
+    set.duck = 55u;                      /* (TEUF: the bass and the acid, on the break's channel, pumped by the kick) */
+    set.pads.rsv[0] = 1u;                /* (TEUF: the roll pads roll the kick: no break to roll) */
     set.drop_crash = 100u;
     set.drop_riser = 50u;
     for (k = 0; k < BRK_KFX_SLOTS; k++) {   /* (KICK FX: empty) */
@@ -1086,6 +1096,23 @@ static void settings_defaults(void)
 }
 
 static int pitch_keeps(void) { return set.pitch_keep != 2u; }   /* KEEP LENGTH unless SPEED was chosen */
+static void kx_get(uint32_t k);
+static void kfx_get(uint32_t n);
+/* TEUF: KICK 2, 909 DRIVE, playing to start (a new FM-1, RESET ALL): punch for the free party, a tail short enough
+ * for the rolling bass; the memories just begun, nothing to keep of the one before */
+static void tf_kick_start(void)
+{
+    uint32_t j;
+    float vol = set.kick.volume;
+    set.kslot = 1u;
+    set.kick = *kmem_at(1u);
+    set.kick.volume = vol;
+    for (j = 0; j < KS_N; j++)
+        set.ksyn[j] = ksmem_at(1u)[j];
+    klab.cur = *klmem_at(1u);
+    kx_get(1u);
+    kfx_get(1u);
+}
 
 /* the snap: where a white key pressed while playing lands, in slices (GLOBAL, second half, K3) */
 #define SNAPS 7u
@@ -1096,6 +1123,7 @@ static const char *const SNAP_SHORT[SNAPS] = {"OFF", "1/8 SL", "1/4 SL", "1/2 SL
 static uint32_t snap_index(void) { return set.snap && set.snap <= SNAPS ? set.snap - 1u : 4u; }
 
 static void skin_apply(uint32_t s);    /* (ui/common.c) */
+static void tf_boot(void);              /* (TEUF: ui/teuf.c) */
 static uint32_t skin_old(uint32_t s); /* (ui/common.c: an older save's skin, 0..17, to the 1.0's) */
 /* LOAF BREAKER: the FX chain's part of settings_apply (its four slots and the kick's two, their extras), and the
  * kick's (its layers, SYNTH, MORPH, CLEAN SUB, BASS, EQ, the ARP's REESE in its key): a knob of theirs applies them
@@ -2403,7 +2431,7 @@ static const bank_slot_t *slot_of(uint32_t i, const uint8_t **bank)
 }
 static void breaks_count(void)
 {
-    cu_scan();
+    n_user = 0u;                         /* (TEUF: no breaks of the player's; a LOAF BREAKER's left in the flash unread) */
     n_synth = n_bank = 0u;
 #if CH_HAVE_BANK
     while (n_bank < BANK_NSLOTS && bank_check(BANK_PTR, BANK_LEN, n_bank))
@@ -2568,8 +2596,10 @@ static const brk_break_t *break_load(uint32_t i)
         if (i >= n_synth)
             i = 0u;
 #if !CH_HAVE_BANK                        /* (a bank build has no synthesised breaks: their code stays out) */
-        if (brk_synth_style_len(i, CH_RATE) <= CH_PCM_MAX)
+        if (brk_synth_style_len(i, CH_RATE) <= CH_PCM_MAX) {
             brk_synth_style(pcm_a, CH_RATE, i, &brk0);
+            memset(pcm_a, 0, 2u * brk0.len);   /* (TEUF: the break the clock alone, never heard: brk_silent) */
+        }
 #endif
     }
     set.brk = (uint8_t)i;
@@ -2589,6 +2619,8 @@ void app_init(void)
     brk_fx_delay_buffer(dub_line, CH_DUB_LEN);
     kick_init();
     perc_init();
+    tf_init();                           /* (TEUF: the bass and the acid) */
+    brk_silent(1);                       /* (TEUF: the break the clock alone) */
     ovl_init(ovl_line);
     breaks_count();                      /* the bank's (breaks/breaks.txt), then the player's own (0.9.32) */
     kit_scan();                          /* (0.9.45: the player's drum samples) */
@@ -2711,8 +2743,10 @@ void app_init(void)
             km2_defaults();
         if (plat_store_load(OBJ_KFXM, &kfxm, sizeof kfxm) != (int)sizeof kfxm || kfxm.magic != KFXM_MAGIC)
             kfx_all();                   /* (0.9.26: each kick's FX section; before, the one they shared) */
-        if (fresh)
+        if (fresh) {
             kmem_extras();               /* (0.9.33: KICK 1-20 as they begin, TERROR's and SPINE's whole) */
+            tf_kick_start();
+        }
         dx_old = 0u;
         if (plat_store_load(OBJ_DX, &dx, sizeof dx) != (int)sizeof dx || dx.magic != DX_MAGIC) {
             memset(&dx, 0, sizeof dx);   /* (0.9.30: the drums' bars 3 and 4; a save before them: none) */
@@ -2764,6 +2798,7 @@ void app_init(void)
     brk_set_break(break_load(set.brk));  /* boot: the audio isn't running yet */
     settings_apply();
     pat_apply();
+    tf_boot();                           /* (TEUF: its settings, the music of the seed) */
 }
 
 /* ------------------------------------------------------- MIDI clock, Bluetooth --- */
@@ -2988,6 +3023,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         brk_sends(echo, verb);           /* the slices' throws into the delay and the reverb */
         brk_render(mono, m);
         brk_status(&st);
+        {                                /* TEUF: the bass and the acid on this block's steps, into the break's channel
+                                          * (silent): its fader, KILL BREAK, DUCK (the pump), its filter, the FX chain */
+            uint16_t toff[8];
+            uint8_t tidx[8];
+            uint32_t tne = brk_step_events(toff, tidx, 8u);
+            tf_render(mono, m, toff, tidx, tne, (float)BRK_SR * 15.0f / brk_get_tempo(), st.playing);
+        }
         {                                /* the MIXER's BREAK fader (eased: no zipper), on the break and its throws */
             static float lvl = 1.0f;
             float want = (float)set.brk_level * 0.01f;
@@ -3636,6 +3678,7 @@ void app_panic(void)
 #include "ui/perc.c"
 #include "ui/mixer.c"
 #include "ui/track.c"                 /* (LOAF BREAKER: ENV's TRACKS, PLAY, DROP) */
+#include "ui/teuf.c"                  /* (TEUF: the generator's settings, its life on the bars, the white keys' tweaks) */
 #include "ui/tutor.c"                 /* (LOAF BREAKER: the TUTORIAL) */
 #include "ui/screen.c"
 #if CH_DEMO

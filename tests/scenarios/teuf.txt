@@ -1,0 +1,128 @@
+# TEUF: a new FM-1 plays the seed's music at once (the kick four to the floor, the hats and the clap the generator wrote,
+# the bass and the acid); HOME's knobs, the white keys' tweaks (switches, held ones let go on another page), the
+# GENERATOR's knobs and ALGORITHM, a drop by its key; SAVE and a restart keep the generator's settings.
+#   app/build/host/teuf_host tests/scenarios/teuf.txt app/build/scenarios
+wait 4200
+expect tf_seed 2026
+expect tf_energy 65
+expect tf_clap1 4112
+expect kslot 1
+expect tempo10 1750
+expect skin 10
+expect n_breaks 1
+peakreset
+wav teuf.wav
+tap PLAY
+wait 3000
+expect playing 1
+expect peak_db_min -30
+shot teuf_play.png
+turn K1 -40 10
+wait 1800
+expect tf_energy 0
+expect tf_clap1 0
+turn K1 40 10
+wait 1800
+expect tf_energy 80
+expect tf_clap1 4112
+turn K2 10 10
+expect tf_acid 65
+key w4 down
+key w4 up
+expect tf_flags 1
+key w4 down
+key w4 up
+expect tf_flags 0
+key w6 down
+key w6 up
+expect dmute 2
+key w6 down
+key w6 up
+expect dmute 0
+key w9 down
+wait 300
+expect tf_held 512
+shot teuf_squelch.png
+key w9 up
+expect tf_held 0
+key w8 down
+key w10 down
+wait 300
+expect tf_held 1280
+tap SEQ
+wait 100
+key w8 up
+key w10 up
+wait 50
+expect tf_held 0
+tap HOME
+wait 100
+key w14 down
+wait 100
+expect kickhold 1
+expect tf_held 16384
+key w14 up
+wait 50
+expect kickhold 0
+key w11 down
+key w11 up
+expect tf_root 10
+key w13 down
+key w13 up
+expect tf_flags 4
+key w13 down
+key w13 up
+expect tf_flags 0
+key w1 down
+key w1 up
+expect tf_ta 1
+tap HOME
+wait 200
+expect page 1
+shot teuf_gen.png
+turn K1 -30 10
+expect tf_mut 0
+turn K3 1 10
+expect tf_root 11
+turn K4 -1 10
+expect tf_auto 1
+turn ALGO 1 10
+expect tf_style 1
+turn K2 -60 10
+expect tf_bass 0
+turn K2 60 10
+expect tf_bass 100
+tap HOME
+wait 200
+expect page 0
+key w15 down
+key w15 up
+wait 2000
+expect building 1
+shot teuf_build.png
+wait 6000
+expect building 0
+shot teuf_drop.png
+wavstop
+tap PLAY
+wait 300
+expect playing 0
+key w0 down
+key w0 up
+wait 100
+expect tf_ta 0
+tap SAVE
+wait 100
+reboot
+wait 4200
+expect tf_energy 80
+expect tf_root 11
+expect tf_auto 1
+expect tf_style 1
+expect tf_mut 0
+expect kslot 1
+tap PLAY
+wait 2000
+expect peak_db_min -30
+tap PLAY
+wait 200

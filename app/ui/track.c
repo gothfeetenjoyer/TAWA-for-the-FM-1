@@ -2468,7 +2468,7 @@ static void draw_mset(void)
     brk_status_t st;
     uint32_t band, m, k = mo_of(), lo = mo_base(k), n = k ? mo_len(k) / MO_STEPS : 0u;
     int32_t p;
-    char t[24];
+    char t[32];                          /* (TEUF: "NO MOTION ON THIS PATTERN" is 26 bytes: 24 overran the stack) */
     brk_status(&st);
     p = mo_pos(&st);
     for (band = 0; band < 2u; band++) {
