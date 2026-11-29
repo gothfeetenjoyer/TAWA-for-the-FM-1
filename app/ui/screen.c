@@ -15,8 +15,7 @@ static const char *hdr_brk_name(void)
     if (n_breaks <= 1u) {                /* (TEUF: no break to name: the track, its key and its seed) */
         char n[12];
         t[0] = 0;
-        text_cat(t, set2.tf[TS_CUR] ? TF_STY[(set2.tf[TS_CUR] - 1u) % TFS_N].name : "TAWA");
-        text_cat(t, " ");
+        text_cat(t, "TAWA ");
         text_cat(t, TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
         text_cat(t, " ");
         int_text((int32_t)tf_seed(), n);
