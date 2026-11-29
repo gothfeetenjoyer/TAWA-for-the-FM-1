@@ -30,7 +30,7 @@ boot_pack = true               # the start-up's RAM images stored LZMA-packed: s
 title = "TAWA"                 # the name people see (firmware.json; the site: tools/site_style.py)
 install_app = "site/install_app.js"   # confetti when the install is done
 tagline = "A generative free party techno machine for the FM-1"
-repo = ""                      # (TEUF: its own repository, set when published)
+repo = "https://github.com/gothfeetenjoyer/TAWA-for-the-FM-1"
 licence = "MPL-2.0"
 credits = "Built on LOAF BREAKER by FLEXOR, itself on CHOPPAH by Laurens Profittlich, on fm1-base by Charles Vestal and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments)."
 # firmware.json (required by fm1-base for a --release build: the releases of loaf.yml)
