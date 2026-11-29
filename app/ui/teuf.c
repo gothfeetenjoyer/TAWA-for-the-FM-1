@@ -30,7 +30,12 @@ static struct {
     uint8_t dpat;
     uint8_t kh_was, dub_was;             /* (BREAKDOWN, ECHO pressed: the kicks already quiet (KIL), the DUB already on:
                                           * left so at their release) */
-    uint8_t drop_seen, pat_seen, gen_due, drums_due, sect_sent, ok;
+    uint8_t drop_seen, pat_seen, gen_due, drums_due, sect_sent, ok, autos;
+    struct {                             /* the next track (tf_pick): 0 none, 1 drawn, 2 its patterns sent (tf_take), in
+                                          * on the drop (tf_land) */
+        uint8_t on, e, a, b, m, groove, root, acid_off, kind;
+        uint16_t seed;
+    } nx;
 } tg PLAT_POOL;                          /* (the FM-1's pool: zeroed at the start, its RAM nearly full) */
 
 static void tf_defaults(void)
@@ -48,6 +53,8 @@ static void tf_defaults(void)
     t[TS_SEED1] = 0x07u;
     t[TS_AUTO] = 2u;
     t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
+    t[TS_KIND] = 0u;
+    tg.nx.on = 0u;
 }
 static uint32_t tf_seed(void) { return (uint32_t)set2.tf[TS_SEED0] | (uint32_t)set2.tf[TS_SEED1] << 8; }
 static float tf_pct(uint32_t i) { return (float)(set2.tf[i] > 100u ? 100u : set2.tf[i]) * 0.01f; }
@@ -108,7 +115,7 @@ static void tf_gen(int force)
     float e = tf_pct(TS_ENERGY);
     tf_gen_bass(&tg.base[TF_BASS], s ^ (uint32_t)set2.tf[TS_TB] * 0x9E37u, e, set2.tf[TS_STYLE] % TFB_N);
     tf_gen_acid(&tg.base[TF_ACID], s ^ (uint32_t)set2.tf[TS_TA] * 0x7F4Bu, e);
-    tf_gen_drums(&tg.dbase, s ^ (uint32_t)set2.tf[TS_TD] * 0x3C6Fu, e);
+    tf_gen_drums(&tg.dbase, s ^ (uint32_t)set2.tf[TS_TD] * 0x3C6Fu, e, set2.tf[TS_KIND]);
     tf_pattern(TF_BASS, &tg.base[TF_BASS]);
     tf_pattern(TF_ACID, &tg.base[TF_ACID]);
     tg.drums_due = force ? 2u : 1u;
@@ -120,6 +127,52 @@ static void tf_drums_due(void)
     else
         tf_drums_auto(&tg.dbase);
     tg.drums_due = 0u;
+}
+
+/* the next track: a new seed, and the teuf drawn around it: the acid in or out, the bass's groove, the hats, the snare
+ * and the clap (tf_gen_drums' kind), ENERGY, ACID, BASS, MUTATION, the key */
+static uint32_t tf_in(uint32_t lo, uint32_t hi) { return lo + brk_rand(&tg.rnd) % (hi - lo + 1u); }
+static void tf_pick(void)
+{
+    static const uint8_t ROOTS[6] = {0u, 3u, 5u, 7u, 8u, 10u};   /* (A C D E F G) */
+    static const uint8_t SN[10] = {0u, 0u, 0u, 0u, 1u, 1u, 1u, 2u, 2u, 3u}, CL[10] = {0u, 0u, 0u, 0u, 1u, 2u, 2u, 2u, 3u, 3u};
+    uint32_t s = (tf_seed() * 1103515245u + 12345u + plat_ms()) & 0xFFFFu, sn;
+    tg.nx.seed = (uint16_t)(s ? s : 1u);
+    tg.nx.acid_off = brk_randf(&tg.rnd) < 0.4f;
+    tg.nx.groove = (uint8_t)tf_in(TFB_ROLL, TFB_BOUNCE);
+    tg.nx.e = (uint8_t)tf_in(50u, 85u);
+    tg.nx.a = (uint8_t)tf_in(30u, 80u);
+    tg.nx.b = (uint8_t)tf_in(45u, 70u);
+    tg.nx.m = (uint8_t)tf_in(30u, 60u);
+    tg.nx.root = ROOTS[brk_rand(&tg.rnd) % 6u];
+    sn = SN[brk_rand(&tg.rnd) % 10u];
+    if (tg.nx.acid_off && !sn && brk_randf(&tg.rnd) < 0.5f)   /* (no acid: the drums say more) */
+        sn = 1u;
+    tg.nx.kind = (uint8_t)(brk_rand(&tg.rnd) % 4u | sn << 2 | (uint32_t)CL[brk_rand(&tg.rnd) % 10u] << 4);
+    tg.nx.on = 1u;
+}
+static void tf_take(void)                /* its patterns, in from the next bar line (its drums forced) */
+{
+    uint8_t *t = set2.tf;
+    t[TS_SEED0] = (uint8_t)tg.nx.seed;
+    t[TS_SEED1] = (uint8_t)(tg.nx.seed >> 8);
+    t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
+    t[TS_ENERGY] = tg.nx.e;
+    t[TS_ACID] = tg.nx.a;
+    t[TS_BASS] = tg.nx.b;
+    t[TS_MUT] = tg.nx.m;
+    t[TS_STYLE] = tg.nx.groove;
+    t[TS_KIND] = tg.nx.kind;
+    t[TS_FLAGS] = (uint8_t)((t[TS_FLAGS] & ~TFF_ACID_OFF) | (tg.nx.acid_off ? TFF_ACID_OFF : 0u));
+    tf_gen(1);
+    tg.nx.on = 2u;
+    set_dirty = 1u;
+}
+static void tf_land(void)                /* on the drop (or stopped): its key */
+{
+    set2.tf[TS_ROOT] = tg.nx.root;
+    tg.nx.on = 0u;
+    app_say("NEW TRACK", set2.tf[TS_FLAGS] & TFF_ACID_OFF ? "NO ACID" : "ACID");
 }
 
 /* the sound to the engine, every pass: the knobs, the switches, the tweaks held; the acid's filter drifting slowly
@@ -197,6 +250,11 @@ static void tf_poll(void)
             tf_drums_out(&tg.dbase);
     }
     if (!st.playing) {
+        if (tg.nx.on) {                  /* (stopped: the next track at once) */
+            if (tg.nx.on == 1u)
+                tf_take();
+            tf_land();
+        }
         if (tg.drums_due)
             tf_drums_due();
         tg.bar = ~0u;
@@ -206,9 +264,19 @@ static void tf_poll(void)
     }
     if (drop_n != tg.drop_seen) {        /* the drop: the new section's drums in */
         tg.drop_seen = drop_n;
-        if (tg.sect_sent)
+        if (tg.nx.on == 1u)              /* (a drop with no build's last bar seen: from the next bar line) */
+            tf_take();
+        if (tg.nx.on)
+            tf_land();
+        else if (tg.sect_sent)
             tf_drums_auto(&tg.dbase);
         tg.sect_sent = 0u;
+    }
+    if (build_p >= 0.0f && !tg.sect_sent && tg.nx.on == 1u &&
+        build_p * (float)build_len + 16.5f >= (float)build_len) {   /* the build's last bar: the next track's patterns,
+                                          * in on the drop's bar line */
+        tg.sect_sent = 1u;
+        tf_take();
     }
     if (build_p >= 0.0f && !tg.sect_sent && !(set2.tf[TS_FLAGS] & TFF_LOCK) &&
         build_p * (float)build_len + 16.5f >= (float)build_len) {   /* the build's last bar: a new acid (and bass every
@@ -249,8 +317,11 @@ static void tf_poll(void)
     }
     {                                    /* the autopilot: a build in the bars before every AUTO bars, the drop on it */
         uint32_t n = TF_AUTO_BARS[set2.tf[TS_AUTO] & 3u], bb = DROP_BARS[set.drop_bars % 5u];
-        if (n && bb < n && bar % n == n - bb - 1u && build_p < 0.0f && !build_wait)
+        if (n && bb < n && bar % n == n - bb - 1u && build_p < 0.0f && !build_wait) {
+            if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && !tg.nx.on && !(++tg.autos & 3u))
+                tf_pick();               /* (every fourth drop a new track) */
             build_click();
+        }
     }
 }
 
@@ -276,14 +347,19 @@ static void tf_key(uint32_t i, int down)
         return;
     }
     switch (i) {
-    case TW_NEW: {                       /* a new seed: everything new */
-        uint32_t s = (tf_seed() * 1103515245u + 12345u + plat_ms()) & 0xFFFFu;
-        set2.tf[TS_SEED0] = (uint8_t)(s ? s : 1u);
-        set2.tf[TS_SEED1] = (uint8_t)(s >> 8);
-        set2.tf[TS_TA] = set2.tf[TS_TB] = set2.tf[TS_TD] = 0u;
-        tf_regen("NEW TRACK", 1);
+    case TW_NEW:                         /* a new track: playing, a build into it (in on the drop); stopped, at once */
+        tf_pick();
+        if (!playing_now()) {
+            tf_take();
+            tf_land();
+        } else {
+            if (tg.sect_sent)            /* (the build's last bar already) */
+                tf_take();
+            else if (build_p < 0.0f && !build_wait)
+                build_click();
+            app_say("NEW TRACK", "AT THE DROP");
+        }
         break;
-    }
     case TW_NACID:
         set2.tf[TS_TA]++;
         tf_regen("NEW ACID", 0);

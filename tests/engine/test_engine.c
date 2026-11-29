@@ -3060,16 +3060,17 @@ static void test_teuf(void)
         CHECK(diff <= 4u && (pq.fl[0] & TF_ON), "teuf: acid mutation %u: %u steps", k, diff);
     }
     /* the drums: the open hat on the offbeats, the closed never there, more with the energy */
-    tf_gen_drums(&dr, 3u, 0.0f);
+    tf_gen_drums(&dr, 3u, 0.0f, 0u);
     CHECK(!dr.hat[0] && !dr.clap[0] && !dr.snare[3] && !dr.oh, "teuf: drums at energy 0: the kick alone");
-    tf_gen_drums(&dr, 3u, 1.0f);
+    tf_gen_drums(&dr, 3u, 1.0f, 0u);
     CHECK(dr.oh == 0x4444u && dr.clap[1] == 0x1010u && dr.snare[3] && dr.hat[2], "teuf: drums at energy 1");
     for (k = 0; k < 100u; k++) {
         uint32_t r = k;
-        tf_gen_drums(&dr, k, (float)(k % 11u) * 0.1f);
+        tf_gen_drums(&dr, k, (float)(k % 11u) * 0.1f, k % 64u);
         tf_mutate_drums(&dr, &r, 1.0f);
         for (i = 0; i < 4u; i++)
-            CHECK(!(dr.hat[i] & 0x4444u), "teuf: a closed hat on the open one's offbeat (%u)", k);
+            CHECK(!(dr.hat[i] & dr.oh) && !(dr.snare[i] & 0x0101u), "teuf: a closed hat on the open one's offbeat, a "
+                  "snare on the kick (%u)", k);
     }
     /* the sound: the bass and the acid at 175 BPM, 8 s; present, bounded, finite */
     tf_init();

@@ -107,10 +107,6 @@ wavstop
 tap PLAY
 wait 300
 expect playing 0
-key w0 down
-key w0 up
-wait 100
-expect tf_ta 0
 tap SAVE
 wait 100
 reboot
@@ -121,6 +117,11 @@ expect tf_auto 1
 expect tf_style 1
 expect tf_mut 0
 expect kslot 1
+key w0 down
+key w0 up
+wait 100
+expect tf_ta 0
+expect tf_next 0
 tap PLAY
 wait 2000
 expect peak_db_min -30

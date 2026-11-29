@@ -77,6 +77,33 @@ def meat(h, w, seed):
     return np.clip(img, 0, 255)
 
 
+def pnoise(n, cells, rng):
+    """value noise on an n x n tile that wraps (its grid read modulo cells)"""
+    g = rng.random((cells, cells))
+    t = np.arange(n) * cells / n
+    i, f = t.astype(int), t - t.astype(int)
+    f = f * f * (3 - 2 * f)
+    j = (i + 1) % cells
+    a, b, c, d = g[i][:, i], g[i][:, j], g[j][:, i], g[j][:, j]
+    top = a + (b - a) * f[None, :]
+    bot = c + (d - c) * f[None, :]
+    return top + (bot - top) * f[:, None]
+
+
+def meat_tile(n, seed):
+    """CHAIR's background: raw meat that tiles, dark enough for the screen's words over it"""
+    rng = np.random.default_rng(seed)
+    fb = lambda base, octs: sum(0.5 ** o * pnoise(n, base * 2 ** o, rng) for o in range(octs)) / sum(0.5 ** o for o in range(octs))
+    body, vein, pore = fb(2, 4), fb(4, 3), fb(16, 2)
+    ridge = 1.0 - np.abs(2.0 * vein - 1.0)
+    fat = np.clip((ridge - 0.84) / 0.14, 0, 1)
+    t = np.clip((body - 0.3) / 0.45, 0, 1)[..., None]
+    img = np.array([34, 5, 11.0]) + (np.array([92, 16, 30.0]) - np.array([34, 5, 11.0])) * t
+    img = img + (np.array([120, 84, 90.0]) - img) * fat[..., None]
+    img = img * (1.0 - 0.4 * np.clip((pore - 0.6) / 0.12, 0, 1))[..., None]
+    return np.clip(img, 0, 255)
+
+
 def cells(h, w, seed, count=95):
     """an acrylic pour's cells: round, packed, flesh pinks and plum, each with a dark eye and a rim of acid green; between
     them a dark web, veined acid"""
@@ -237,6 +264,23 @@ def main():
             f.write("    " + ", ".join(f"0x{b:02X}" for b in data[i:i + 16]) + ",\n")
         f.write("};\n")
     print(f"app/face_data.h: FACE {n} x {n}")
+
+    # CHAIR's background (ui/common.c meat_under): 128 x 128, RGB565, tiling
+    m = meat_tile(128, 23)
+    px = [(int(r) >> 3) << 11 | (int(g) >> 2) << 5 | int(b) >> 3 for r, g, b in m.reshape(-1, 3)]
+    with open(ROOT / "app/meat_data.h", "w") as f:
+        f.write("/* SPDX-License-Identifier: MPL-2.0 */\n")
+        f.write("/* TEUF: MEAT, made by tools/make_teuf_art.py: 128 x 128 RGB565 that tiles, CHAIR's background behind "
+                "the screen (ui/common.c). Regenerate it, don't edit it. */\n")
+        f.write("#pragma once\n#include <stdint.h>\n#define MEAT_N 128u\n")
+        f.write(f"static const uint16_t MEAT_PX[{len(px)}] = {{\n")
+        for i in range(0, len(px), 16):
+            f.write("    " + ", ".join(f"0x{v:04X}" for v in px[i:i + 16]) + ",\n")
+        f.write("};\n")
+    if a.preview:
+        from PIL import Image
+        Image.fromarray(np.tile(m, (2, 2, 1)).astype(np.uint8)).save(a.preview / "meat.png")
+    print("app/meat_data.h: MEAT 128 x 128")
 
     if a.preview:
         a.preview.mkdir(parents=True, exist_ok=True)

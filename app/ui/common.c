@@ -167,6 +167,43 @@ static void rows_send(uint32_t x, uint32_t y)
         lcd_blit(x, y + r0, 240u, r1 - r0, cv_px + r0 * 240u);
     }
 }
+/* TEUF: CHAIR's background: raw meat behind the screen (its black pixels), and at every kick a zoom that blurs, from
+ * the screen's middle, gone in 110 ms (main.c redraws the whole screen as it starts and ends: meat_live) */
+#include "../meat_data.h"
+#define SKIN_CHAIR 10u
+static uint32_t skin_idx(void);
+static uint32_t meat_t;                  /* the last kick (plat_ms | 1; 0 none) */
+static int meat_live(uint32_t now)
+{
+    static uint32_t kseen;
+    if (kick_hit_n != kseen) {
+        kseen = kick_hit_n;
+        meat_t = now | 1u;
+    }
+    return skin_idx() == SKIN_CHAIR && meat_t && now - meat_t < 110u ? 2 : 0;
+}
+static void meat_under(uint32_t x0, uint32_t y0)
+{
+    uint32_t dt = meat_t ? plat_ms() - meat_t : 999u, r, i;
+    int32_t k = dt < 110u ? (int32_t)(110u - dt) : 0, s1 = 65536 - k * 60, s2 = s1 - k * 30;
+    for (r = 0; r < cv_h; r++) {         /* (a tile's place, 16.16, around the middle: 4096 keeps it positive) */
+        uint16_t *p = cv_px + r * cv_w;
+        int32_t dy = (int32_t)(y0 + r) - 120, dx = (int32_t)x0 - 120;
+        int32_t v1 = (4096 << 16) + dy * s1, v2 = (4096 << 16) + dy * s2, u1 = (4096 << 16) + dx * s1,
+                u2 = (4096 << 16) + dx * s2;
+        const uint16_t *t1 = MEAT_PX + ((uint32_t)v1 >> 16 & (MEAT_N - 1u)) * MEAT_N,
+                       *t2 = MEAT_PX + ((uint32_t)v2 >> 16 & (MEAT_N - 1u)) * MEAT_N;
+        for (i = 0; i < cv_w; i++, u1 += s1, u2 += s2) {
+            uint16_t c;
+            if (p[i])
+                continue;
+            c = t1[(uint32_t)u1 >> 16 & (MEAT_N - 1u)];
+            if (k)                       /* (the blur: two zooms mixed) */
+                c = (uint16_t)(((c & 0xF7DEu) >> 1) + ((t2[(uint32_t)u2 >> 16 & (MEAT_N - 1u)] & 0xF7DEu) >> 1));
+            p[i] = swap16(c);
+        }
+    }
+}
 static void crt_blit(uint32_t x, uint32_t y)   /* (the effects on, in this order: LOAF RAIN, 8-BIT, GRAIN, CRT, RGB, VHS, SHAKE,
                                           * STROBE) */
 {
@@ -174,6 +211,8 @@ static void crt_blit(uint32_t x, uint32_t y)   /* (the effects on, in this order
     uint32_t sinc_kick = sfx_kick_t ? now - sfx_kick_t : 99999u, sinc_drop = sfx_drop_t ? now - sfx_drop_t : 99999u;
     uint32_t ks = set.sfx_kick > 100u ? 100u : set.sfx_kick, ds = set.sfx_drop > 100u ? 100u : set.sfx_drop;
     int km = ks && sinc_kick < sfx_win(100u), dm = ds && sinc_drop < sfx_win(300u);
+    if (skin_idx() == SKIN_CHAIR)        /* (TEUF: the meat first, the effects over it) */
+        meat_under(x, y);
     if (SFX_ON(SFX_RAIN))            /* (0.9.87: the LOAF LORDS falling, the effects after over them too) */
         for (i = 0; i < RAIN_N; i++)
             if (rain[i].on)

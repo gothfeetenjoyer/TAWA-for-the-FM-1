@@ -23,13 +23,13 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 | **K3 FILTER** | A DJ filter on the bass and the acid (left low-pass, right high-pass) |
 | **K4 DRUM FLT** | The same on the drums |
 | **White key 16** | **DROP**: a build from the next bar (snare roll, the filter rising), then the drop |
-| **White key 1** | **NEW TRACK**: another seed, everything new from the next bar |
+| **White key 1** | **NEW TRACK**: a build, then a new teuf track on the drop (stopped: at once) |
 
 ## The sixteen white keys (on HOME)
 
 | Key | Tweak | |
 | --- | --- | --- |
-| 1 | NEW TRACK | a new seed: bass, acid and drums all new |
+| 1 | NEW TRACK | a new track drawn: acid or none, the bass's groove, hats, snare and clap, the knobs, the key |
 | 2 | NEW ACID | another acid line, the rest kept |
 | 3 | NEW BASS | another bass line |
 | 4 | NEW DRUMS | other hats and claps |
@@ -45,6 +45,13 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 | 14 | LOCK | lit: the music held as it is (no variation, no new section at a drop) |
 | 15 | BREAKDOWN | held: the kick and the bass out, the acid and the hats on |
 | 16 | DROP | the build, then the drop |
+
+**NEW TRACK** draws a whole new teuf track around a new seed: the acid in or out, the bass's groove (rolling,
+offbeat, gallop, bounce), the hats (by the energy, the open one alone, tss-ts, rolling), the snare (fills, tribal 3-3-2,
+the pickups), the clap (none, on 2 and 4, on 4), ENERGY, ACID, BASS, MUTATION and the key. Playing, it starts a build and
+the new track comes in on the drop. The autopilot makes every fourth drop a new track (LOCK: never).
+
+**CHAIR** (the default skin): raw meat behind the screen, zooming and blurring on every kick.
 
 **HOME again: GENERATOR.** K1 **MUTATION** (how much changes every 8 bars, and how far the acid's filter drifts), K2
 **BASS** (its filter and punch), K3 **KEY**, K4 **AUTO DROP** (off, every 32, 64 or 128 bars). **ALGORITHM** on HOME: the
