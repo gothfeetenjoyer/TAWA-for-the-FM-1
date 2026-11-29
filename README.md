@@ -23,13 +23,13 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 | **K3 FILTER** | A DJ filter on the bass and the acid (left low-pass, right high-pass) |
 | **K4 DRUM FLT** | The same on the drums |
 | **White key 16** | **DROP**: a build from the next bar (snare roll, the filter rising), then the drop |
-| **White key 1** | **NEW TRACK**: another seed, everything new from the next bar |
+| **White key 1** | **NEW TRACK**: a build, then a new track on the drop (stopped: at once) |
 
 ## The sixteen white keys (on HOME)
 
 | Key | Tweak | |
 | --- | --- | --- |
-| 1 | NEW TRACK | a new seed: bass, acid and drums all new |
+| 1 | NEW TRACK | a build into a new track (in a style: drawn in it, its tempo gliding there) |
 | 2 | NEW ACID | another acid line, the rest kept |
 | 3 | NEW BASS | another bass line |
 | 4 | NEW DRUMS | other hats and claps |
@@ -47,8 +47,14 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 | 16 | DROP | the build, then the drop |
 
 **HOME again: GENERATOR.** K1 **MUTATION** (how much changes every 8 bars, and how far the acid's filter drifts), K2
-**BASS** (its filter and punch), K3 **KEY**, K4 **AUTO DROP** (off, every 32, 64 or 128 bars). **ALGORITHM** on HOME: the
-bass's groove (AUTO by the energy, ROLL, OFFBEAT, GALLOP, BOUNCE).
+**BASS** (its filter and punch), K3 **KEY**, K4 **AUTO DROP** (off, every 32, 64 or 128 bars). **ALGORITHM** on GENERATOR:
+the bass's groove (AUTO by the energy, ROLL, OFFBEAT, GALLOP, BOUNCE).
+
+**ALGORITHM on HOME: the STYLE.** LIBRE (the knobs as they are), HARDTEK (175-185 BPM), TRIBE (160-170), ACID TECHNO
+(135-145), ACID HARD (148-155), GABBER (180-200, the kick is the bass), TAWA (the free party: another style at every
+new track). In a style, every new track is drawn in it: its tempo, kick, energy, acid, bass, groove and key; it comes
+in on the next drop, the tempo gliding over the build; the autopilot makes every other drop a new track. The header
+shows the track's style.
 
 **The black keys** (LOAF BREAKER's live layout): R8 R16 R32 roll the kick, DUB, two ARP keys (sixteen effects over
 everything, the ARP page), TRI X4 X2 (the kick in triplets, on every 16th, doubled), FLT (a filter thrown on the bass
