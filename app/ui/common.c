@@ -167,13 +167,14 @@ static void rows_send(uint32_t x, uint32_t y)
         lcd_blit(x, y + r0, 240u, r1 - r0, cv_px + r0 * 240u);
     }
 }
-/* TEUF: CHAIR's textures (the inspirations: raw meat, foil, an acrylic pour's cells, glossy flesh): a dark rim round
- * every word, the blocks' ground foil, what sounds (acid green) the pour's cells, the red flesh; and dark glossy flesh
- * behind the screen (its black pixels), at
+/* TEUF: FLESH's textures (the inspirations: foil, an acrylic pour's cells, glossy flesh): the blocks' ground foil,
+ * what sounds (acid green) the pour's cells, the red flesh, dark glossy flesh behind the screen (its black pixels); MEAT:
+ * paper behind, #SWAG in raw meat on it. Both: at
  * every kick a zoom that blurs, from
  * the screen's middle, gone in 110 ms (main.c redraws the whole screen as it starts and ends: meat_live) */
 #include "../meat_data.h"
-#define SKIN_CHAIR 10u
+#define SKIN_CHAIR 10u                  /* (FLESH) */
+#define SKIN_MEAT 24u
 static uint32_t skin_idx(void);
 static uint16_t skin_block, skin_hi;    /* (defined with the skins, below) */
 static uint32_t meat_t;                  /* the last kick (plat_ms | 1; 0 none) */
@@ -184,25 +185,36 @@ static int meat_live(uint32_t now)
         kseen = kick_hit_n;
         meat_t = now | 1u;
     }
-    return skin_idx() == SKIN_CHAIR && meat_t && now - meat_t < 110u ? 2 : 0;
+    return (skin_idx() == SKIN_CHAIR || skin_idx() == SKIN_MEAT) && meat_t && now - meat_t < 110u ? 2 : 0;
+}
+static uint16_t swag_at(int32_t u, int32_t v)   /* MEAT: the paper, or #SWAG's meat (16.16, 4096 + the screen's) */
+{
+    uint32_t x = ((uint32_t)u >> 16) - 4096u, y = ((uint32_t)v >> 16) - 4096u;
+    if (x < 240u && y < 240u && SWAG_BITS[y * 30u + x / 8u] >> (x & 7u) & 1u)
+        return RAW_PX[(y & (MEAT_N - 1u)) * MEAT_N + (x & (MEAT_N - 1u))];
+    return RGB(244, 241, 238);
 }
 static void meat_under(uint32_t x0, uint32_t y0)
 {
     uint32_t dt = meat_t ? plat_ms() - meat_t : 999u, r, i;
     int32_t k = dt < 110u ? (int32_t)(110u - dt) : 0, s1 = 65536 - k * 60, s2 = s1 - k * 30;
     const uint16_t kb = swap16(skin_block), kh = swap16(skin_hi), km = swap16(pal[3]);   /* (pal[3]: C_MID) */
-    const uint16_t out = swap16(RGB(10, 0, 4));
-#define MEAT_INK(v) ((v) && (v) != kb && (v) != kh && (v) != km && (v) != out)
-    for (r = 0; r < cv_h; r++)           /* (first a dark rim round every word and line, readable over the textures) */
-        for (i = 0; i < cv_w; i++) {
-            uint16_t *q = cv_px + r * cv_w + i;
-            if (MEAT_INK(*q) || *q == out)
-                continue;
-            if ((i && MEAT_INK(q[-1])) || (i + 1u < cv_w && MEAT_INK(q[1])) || (r && MEAT_INK(q[-(int32_t)cv_w])) ||
-                (r + 1u < cv_h && MEAT_INK(q[cv_w])))
-                *q = out;
+    if (skin_idx() == SKIN_MEAT) {       /* (MEAT: only the black, #SWAG zoomed round the middle) */
+        for (r = 0; r < cv_h; r++) {
+            uint16_t *p = cv_px + r * cv_w;
+            int32_t dy = (int32_t)(y0 + r) - 120, dx = (int32_t)x0 - 120;
+            int32_t v1 = ((4096 + 120) << 16) + dy * s1, v2 = ((4096 + 120) << 16) + dy * s2,
+                    u1 = ((4096 + 120) << 16) + dx * s1, u2 = ((4096 + 120) << 16) + dx * s2;
+            for (i = 0; i < cv_w; i++, u1 += s1, u2 += s2)
+                if (!p[i]) {
+                    uint16_t c = swag_at(u1, v1);
+                    if (k)
+                        c = (uint16_t)(((c & 0xF7DEu) >> 1) + ((swag_at(u2, v2) & 0xF7DEu) >> 1));
+                    p[i] = swap16(c);
+                }
         }
-#undef MEAT_INK
+        return;
+    }
     for (r = 0; r < cv_h; r++) {         /* (a tile's place, 16.16, around the middle: 4096 keeps it positive) */
         uint16_t *p = cv_px + r * cv_w;
         int32_t dy = (int32_t)(y0 + r) - 120, dx = (int32_t)x0 - 120;
@@ -233,7 +245,7 @@ static void crt_blit(uint32_t x, uint32_t y)   /* (the effects on, in this order
     uint32_t sinc_kick = sfx_kick_t ? now - sfx_kick_t : 99999u, sinc_drop = sfx_drop_t ? now - sfx_drop_t : 99999u;
     uint32_t ks = set.sfx_kick > 100u ? 100u : set.sfx_kick, ds = set.sfx_drop > 100u ? 100u : set.sfx_drop;
     int km = ks && sinc_kick < sfx_win(100u), dm = ds && sinc_drop < sfx_win(300u);
-    if (skin_idx() == SKIN_CHAIR)        /* (TEUF: the meat first, the effects over it) */
+    if (skin_idx() == SKIN_CHAIR || skin_idx() == SKIN_MEAT)   /* (TEUF: the textures first, the effects over them) */
         meat_under(x, y);
     if (SFX_ON(SFX_RAIN))            /* (0.9.87: the LOAF LORDS falling, the effects after over them too) */
         for (i = 0; i < RAIN_N; i++)
@@ -302,13 +314,13 @@ static void scr_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 /* GLOUPI BREAKS: the screen's colours, picked on GLOBAL's MORE page (K1) and saved (set.skin). fm1-base's palette
  * (gfx.c pal[]: rules, dim, labels, secondary, values) and the app's own (a block's ground, the block sounding, the
  * white, TAP TEMPO's unlit segments and metronome) from one table */
-#define NSKINS 24u
+#define NSKINS 25u
 /* LOAF BREAKER (FLEXOR, 11 Nov 2026, 0.237: the 1.0's skins, picked, ordered and named by him on listening-page style
  * checklists from 48 rendered on the simulator; two rows of twelve swatches on SETUP). Saved as SKIN_NEW | its place:
  * an older save's place in the 18 before is mapped (SKIN_OLD) to the nearest kept */
 #define SKIN_NEW 0x80u
 #define SKIN_DEFAULT 10u                 /* (TEUF: CHAIR, in LOAF BREAKER's RED's place) */
-static const char *const SKIN_NAME[NSKINS] = {"CHROME", "FIRE&ICE", "CHOPPAH", "GLOUPI", "TESS", "OUTRUN", "THUNDER", "CYBERPUNK", "MC SALO", "ACID", "CHAIR", "GARRY", "PIP-BOY", "NEON", "BLACKLIGHT", "PATINA", "SYNTHWAVE", "MIAMI", "ELECTRIC", "ARCTIC", "BREADCRUMBZ", "IRIS", "GLUCKSMAN", "MAXENCE"};
+static const char *const SKIN_NAME[NSKINS] = {"CHROME", "FIRE&ICE", "CHOPPAH", "GLOUPI", "TESS", "OUTRUN", "THUNDER", "CYBERPUNK", "MC SALO", "ACID", "FLESH", "GARRY", "PIP-BOY", "NEON", "BLACKLIGHT", "PATINA", "SYNTHWAVE", "MIAMI", "ELECTRIC", "ARCTIC", "BREADCRUMBZ", "IRIS", "GLUCKSMAN", "MAXENCE", "MEAT"};
 static const uint8_t SKIN_OLD[18] = {10u, 2u, 19u, 12u, 21u, 23u, 15u, 20u, 0u, 23u, 16u, 17u, 11u, 17u, 3u, 6u, 3u, 9u};   /* (RED AMBER ICE-BLUE PIP-BOY IRIS
                                           * PINK MINT WHITE BLOOD MAXENCE SYNTHWAVE VAPOR TOXIC MIAMI LAVA GOLD BLAZE ACID) */
 /* each: line, dim, gray, mid (secondary), hi (values), block, white */
@@ -336,7 +348,8 @@ static const uint8_t SKIN_RGB[NSKINS][7][3] = {
     {{34, 34, 40}, {74, 74, 82}, {150, 150, 158}, {196, 196, 202}, {236, 236, 240}, {24, 24, 30}, {255, 255, 255}}   /* BREADCRUMBZ: WHITE until 0.236: white and greys */,
     {{34, 32, 44}, {76, 72, 90}, {152, 148, 166}, {150, 100, 240}, {196, 166, 255}, {24, 22, 34}, {255, 255, 255}}   /* IRIS: iris violet */,
     {{21, 11, 48}, {56, 32, 116}, {170, 155, 208}, {255, 90, 200}, {140, 90, 255}, {11, 5, 24}, {244, 238, 255}}   /* GLUCKSMAN: deep violet and UV pink */,
-    {{60, 12, 48}, {130, 36, 110}, {240, 170, 225}, {255, 0, 170}, {255, 70, 215}, {44, 0, 34}, {255, 232, 250}}   /* MAXENCE: a very loud pink, neon on plum */};
+    {{60, 12, 48}, {130, 36, 110}, {240, 170, 225}, {255, 0, 170}, {255, 70, 215}, {44, 0, 34}, {255, 232, 250}}   /* MAXENCE: a very loud pink, neon on plum */,
+    {{190, 150, 150}, {170, 120, 124}, {90, 50, 56}, {200, 40, 60}, {170, 20, 44}, {232, 222, 220}, {34, 16, 20}}   /* MEAT: TEUF's clean one: paper, #SWAG in raw meat behind (ui/common.c meat_under), dark words, raw red */};
 static uint32_t skin_idx(void) { return (set.skin & 0x7Fu) % NSKINS; }
 static uint32_t skin_old(uint32_t s) { return s < 18u ? SKIN_OLD[s] : SKIN_DEFAULT; }
 static uint16_t skin_block = RGB(24, 24, 30), skin_hi = RGB(255, 132, 112), skin_white = 0xFFFFu;

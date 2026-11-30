@@ -1,0 +1,59 @@
+# TEUF: the saved tracks and BACK on GENERATOR's white keys, PARTY on its K4. Stopped: a tap on an empty key keeps the
+# track there; NEW TRACK, then BACK, the one before; a tap on a kept key plays it (BACK after it: the one before it).
+# PARTY, saved, a restart: the saved tracks still there, a new track at power on.
+#   app/build/host/tawa_host tests/scenarios/teuf_tracks.txt app/build/scenarios
+wait 4200
+expect tf_nh 0
+tap HOME
+wait 200
+expect page 1
+key w0 down
+key w0 up
+wait 100
+expect tf_favs 1
+key w15 down
+key w15 up
+expect tf_nh 0
+tap HOME
+wait 200
+expect page 0
+key w0 down
+key w0 up
+wait 100
+expect tf_nh 1
+tap HOME
+wait 200
+key w15 down
+key w15 up
+wait 100
+expect tf_nh 0
+expect tf_next 0
+key w0 down
+key w0 up
+wait 100
+expect tf_nh 1
+key w3 down
+wait 900
+key w3 up
+wait 100
+expect tf_favs 9
+turn K4 2 10
+expect tf_auto 4
+peakreset
+tap PLAY
+wait 2000
+key w15 down
+key w15 up
+wait 1600
+expect tf_next 0
+expect peak_db_min -30
+tap PLAY
+wait 300
+tap SAVE
+wait 1500
+reboot
+wait 4200
+expect tf_auto 4
+expect tf_nh 1
+expect tf_favs 9
+shot teuf_tracks.png
