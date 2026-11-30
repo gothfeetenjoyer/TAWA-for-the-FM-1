@@ -65,8 +65,12 @@ key w14 up
 wait 50
 expect kickhold 0
 key w11 down
+wait 50
+expect tf_held 2048
 key w11 up
-expect tf_root 10
+wait 50
+expect tf_held 0
+expect tf_root 5
 key w13 down
 key w13 up
 expect tf_flags 4
@@ -83,7 +87,7 @@ shot teuf_gen.png
 turn K1 -30 10
 expect tf_mut 0
 turn K3 1 10
-expect tf_root 11
+expect tf_root 6
 turn K4 -1 10
 expect tf_auto 1
 turn ALGO 1 10
@@ -112,7 +116,7 @@ wait 100
 reboot
 wait 4200
 expect tf_energy 80
-expect tf_root 11
+expect tf_root 6
 expect tf_auto 1
 expect tf_style 1
 expect tf_mut 0

@@ -40,7 +40,7 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 | 9 | ACID +12 | held: the acid an octave up |
 | 10 | SQUELCH | held: the acid's filter wide open, screaming |
 | 11 | SLIDE | held: every acid note slides into the next |
-| 12 | KEY UP | the key a fourth up (round the twelve) |
+| 12 | FILL | held: a snare roll, the hats rolling; let go, the drums as they were |
 | 13 | ECHO | held: the dub echo |
 | 14 | LOCK | lit: the music held as it is (no variation, no new section at a drop) |
 | 15 | BREAKDOWN | held: the kick and the bass out, the acid and the hats on |
