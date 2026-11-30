@@ -1,4 +1,4 @@
-# TEUF: the sampled kicks (SEL + PRESETS on HOME: HARDTEK, TEKNO A, KICKBASS D#, BOUNCE F#, then the synth's 909 DRIVE)
+# TEUF: the sampled kicks (SEL + PRESETS on HOME, KICK's PRESET: HARDTEK, TEKNO A, KICKBASS D#, BOUNCE F#, 909, 909 DRIVE)
 # and basses (SEL + ALGORITHM on HOME: SYNTH, BLADE, WOBBLE, STAB). Each playing: sound, nothing broken.
 #   app/build/host/tawa_host tests/scenarios/teuf_samples.txt app/build/scenarios
 wait 4200
