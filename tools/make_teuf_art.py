@@ -90,20 +90,6 @@ def pnoise(n, cells, rng):
     return top + (bot - top) * f[:, None]
 
 
-def meat_tile(n, seed):
-    """CHAIR's background: raw meat that tiles, dark enough for the screen's words over it"""
-    rng = np.random.default_rng(seed)
-    fb = lambda base, octs: sum(0.5 ** o * pnoise(n, base * 2 ** o, rng) for o in range(octs)) / sum(0.5 ** o for o in range(octs))
-    body, vein, pore = fb(2, 4), fb(4, 3), fb(16, 2)
-    ridge = 1.0 - np.abs(2.0 * vein - 1.0)
-    fat = np.clip((ridge - 0.84) / 0.14, 0, 1)
-    t = np.clip((body - 0.3) / 0.45, 0, 1)[..., None]
-    img = np.array([34, 5, 11.0]) + (np.array([92, 16, 30.0]) - np.array([34, 5, 11.0])) * t
-    img = img + (np.array([120, 84, 90.0]) - img) * fat[..., None]
-    img = img * (1.0 - 0.4 * np.clip((pore - 0.6) / 0.12, 0, 1))[..., None]
-    return np.clip(img, 0, 255)
-
-
 def foil_tile(n, seed):
     """the blocks' ground: crumpled foil, dark (the words over it stay readable), cold, a pink glint"""
     rng = np.random.default_rng(seed)
@@ -304,7 +290,7 @@ def main():
 
     # CHAIR's textures (ui/common.c meat_under): the meat under the black, the foil on the blocks, the pour's cells on
     # what sounds (acid green), glossy flesh on the red
-    m = meat_tile(128, 23)
+    m = cell_tile(128, 23, (92, 12, 32), (14, 1, 6), 17)   # (the background: dark glossy flesh, Caserman's cells)
     tiles = {"foil": foil_tile(64, 5), "cell": cell_tile(64, 9, (150, 235, 40), (40, 96, 14)),
              "flesh": cell_tile(64, 17, (235, 60, 92), (120, 18, 40), 7)}
     with open(ROOT / "app/meat_data.h", "w") as f:
@@ -312,7 +298,7 @@ def main():
         f.write("/* TEUF: CHAIR's textures, made by tools/make_teuf_art.py, RGB565, tiling (ui/common.c). Regenerate them, "
                 "don't edit them. */\n")
         f.write("#pragma once\n#include <stdint.h>\n#define MEAT_N 128u\n#define TEX_N 64u\n")
-        f.write(tile_c("MEAT_PX", m, "the meat, 128 x 128"))
+        f.write(tile_c("MEAT_PX", m, "the background's flesh, 128 x 128"))
         f.write(tile_c("FOIL_PX", tiles["foil"], "the foil, 64 x 64"))
         f.write(tile_c("CELL_PX", tiles["cell"], "the acid pour's cells, 64 x 64"))
         f.write(tile_c("FLESH_PX", tiles["flesh"], "glossy flesh, 64 x 64"))
