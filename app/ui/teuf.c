@@ -7,6 +7,8 @@
 #define TFF_ACID_OFF 1u                  /* set2.tf[TS_FLAGS]: the acid switched off, */
 #define TFF_BASS_OFF 2u                  /* the bass, */
 #define TFF_LOCK 4u                      /* the music held as it is: no variation, no new section at a drop */
+#include "../samples_data.h"           /* (the sampled kicks and basses: tools/make_samples.py) */
+
 /* AUTO DROP: off, every 32, 64, 128 bars; PARTY: every 64, every other drop a new track, a new track at power on */
 #define TF_PARTY 4u
 #define TF_FAV 0xA5u
@@ -40,6 +42,7 @@ static struct {
                                           * waiting to be no double click, key + 1) */
     uint32_t fav_t, tap_t;
     uint8_t hist[4][16];
+    uint32_t ks_seen;                    /* (the sampled kick sent: its number, the key) */
     uint8_t fill;                        /* FILL held: the pattern's snare and hats as they were (fsn, fhat, fpat + 1) */
     uint8_t fpat;
     uint32_t fsn[4], fhat[4], fhash;
@@ -317,7 +320,48 @@ static void tf_push(const brk_status_t *st)
     s.hold = (uint8_t)((tg.held >> TW_OCT & 1u ? TF_HOLD_OCT : 0u) | (tg.held >> TW_SQUELCH & 1u ? TF_HOLD_SQUELCH : 0u) |
                        (tg.held >> TW_SLIDE & 1u ? TF_HOLD_SLIDE : 0u));
     s.rsv = 0u;
+    {                                    /* the sampled bass and kick (TS_SMP: the bass's + 1 high, the kick's + 1 low;
+                                          * 0 the synth's); a kick with a key repitched to the track's, -6..+5 */
+        uint32_t b = set2.tf[TS_SMP] >> 4, k = set2.tf[TS_SMP] & 15u, ks = k | (uint32_t)s.root << 4;
+        const tf_sample_t *y = b && b <= TF_BASSES ? &TF_SMP[TF_KICKS + b - 1u] : 0;
+        s.bpcm = y ? y->pcm : 0;
+        s.blen = y ? y->len : 0u;
+        s.bmidi = y ? y->midi : 0.0f;
+        if (ks != tg.ks_seen) {
+            tg.ks_seen = ks;
+            y = k && k <= TF_KICKS ? &TF_SMP[k - 1u] : 0;
+            if (y)
+                kick_set_sample(y->pcm, y->len, y->key < 0 ? 1.0f : brk_exp2f(
+                    (float)(((int32_t)s.root - y->key + 18) % 12 - 6) * (1.0f / 12.0f)));
+            else
+                kick_set_sample(0, 0u, 1.0f);
+        }
+    }
     tf_set(&s);
+}
+
+/* the kicks (SEL + PRESETS, and PRESETS on the KICK pages): the four sampled ones, then the synth's 909 DRIVE (KICK 2) */
+static void tf_kick_turn(int32_t d)
+{
+    uint32_t k = set2.tf[TS_SMP] & 15u, pos = k && k <= TF_KICKS ? k - 1u : TF_KICKS;
+    pos = (pos + (d > 0 ? 1u : TF_KICKS)) % (TF_KICKS + 1u);
+    set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 0xF0u) | (pos < TF_KICKS ? pos + 1u : 0u));
+    if (pos == TF_KICKS) {
+        if (set.kslot % KICK_MEMS != 1u)
+            kick_mem_go(1u);
+        app_say("KICK", "909 DRIVE");
+    } else
+        app_say("KICK", TF_SMP[pos].name);
+    set_dirty = 1u;
+}
+/* the bass's sound (SEL + ALGORITHM on HOME): the synth's saw, then the sampled ones */
+static void tf_bsnd_turn(int32_t d)
+{
+    uint32_t b = set2.tf[TS_SMP] >> 4;
+    b = (b % (TF_BASSES + 1u) + (d > 0 ? 1u : TF_BASSES)) % (TF_BASSES + 1u);
+    set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 15u) | b << 4);
+    app_say("BASS SOUND", b ? TF_SMP[TF_KICKS + b - 1u].name : "SYNTH");
+    set_dirty = 1u;
 }
 
 /* boot (app_init, after the settings): untagged (a new FM-1, an older save) the defaults; the music of the seed */

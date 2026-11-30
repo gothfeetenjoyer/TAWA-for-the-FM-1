@@ -813,6 +813,8 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
     } else if (k == EN_ALGO) {       /* what the page edits; on HOME, ARP, MIXER (and SEL held: anywhere) the break */
         if (ui.page == PG_FX && btn & 1u << B_FX)
             fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
+        else if (btn & 1u << B_SEL && HOME_PG(ui.page))
+            tf_bsnd_turn(d);         /* (TEUF: SEL + ALGORITHM on HOME, the bass's sound) */
         else if (btn & 1u << B_SEL && sel_bt_page())
             hset_turn(3, d);         /* (0.9.26, FLEXOR: where ALGORITHM alone is the break, SEL + ALGORITHM
                                       * BREAK TIME, right HALF, left NORMAL) */
@@ -880,28 +882,28 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
                                       * PRESETS the kick there) */
             fx_type_turn(d);
         else if (IS_KFX() || (ui.page == PG_KEQ && btn & 1u << B_SEL))
-            kick_mem_turn(d);
+            tf_kick_turn(d);
         else if (ui.page == PG_KEQ)
             ;                        /* (0.9.29, FLEXOR: EQ B, EQ S, PRESETS nothing, SEL + PRESETS the kick) */
         else if (ui.page == PG_KICK && (ui.kpage == KP_KNOBS || ui.kpage == KP_STYLE || ui.kpage == KP_KSET)) {
             if (btn & 1u << B_SEL)   /* (0.9.66, FLEXOR: "dans KNOBS, PRESETS sert à défiler les presets de knobs":
                                       * KNOBS and ASSIGN, PRESETS the knobs' styles and PRESET 1-4, K1-K4 SET that
                                       * knob's function; SEL + PRESETS the kick there, as FX1 and FX2) */
-                kick_mem_turn(d);
+                tf_kick_turn(d);
             else if (ui.kpage == KP_KSET)
                 selk_assign_k(ui.kks, d);
             else
                 kstyle_turn(d);
         } else if (!(btn & 1u << B_SEL))   /* (LOAF BREAKER, 0.9.26, FLEXOR: in the KICK menu, PRESETS the kick on every
                                       * other page) */
-            kick_mem_turn(d);
+            tf_kick_turn(d);
         else
             pattern_pick(d);
         ui.redraw |= RG_FOOT;
     } else if (k == EN_PRESET && btn & 1u << B_SEL &&
                (HOME_PG(ui.page) || ui.page == PG_HSET || ui.page == PG_SEQ || ui.page == PG_MIX ||
                 ui.page == PG_OVL || (ui.page == PG_GLOBAL && ui.gpage != 2u && ui.gpage != 3u))) {
-        kick_mem_turn(d);            /* (LOAF BREAKER, 0.9.26, FLEXOR: on HOME, SEL + PRESETS the kick, KICK 1-20;
+        tf_kick_turn(d);            /* (LOAF BREAKER, 0.9.26, FLEXOR: on HOME, SEL + PRESETS the kick, KICK 1-20;
                                       * PRESETS alone the pattern) */
         ui.redraw |= RG_FOOT;
     } else if (k == EN_PRESET && btn & 1u << B_SEL)
@@ -924,7 +926,7 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
         else if (ui.kpage == KP_STYLE)
             kstyle_turn(d);          /* (KNOBS' STYLE: a style, the four knobs at once) */
         else
-            kick_mem_turn(d);
+            tf_kick_turn(d);
     } else if (k == EN_PRESET && ui.page == PG_TRACK && ui.tpage == 2u) {   /* LOAF BREAKER: DROP's
                                       * BUILD KICK (BEGINNER too, 0.9.22) */
         char t[12];
@@ -4460,8 +4462,8 @@ int app_expect(const char *what, int *got)
                                     "mb_solo", "mb_thr_low", "mb_slot2_thr_low", "trk_on", "trk_pos", "fx_p1", "kfx_fa", "kfx", "knotes", "comp", "knfn", "half_on", "intensity", "kpage", "t_type", "t_screech", "drop_style", "selk1", "selk3_fn", "khits", "trk_cur", "trk_it", "fx_type", "mb_kick", "mb_pre", "fill", "kbass1", "accel", "trk_from", "arp_fx", "arp_amt", "arp_more", "arp_thru", "ovl_rate", "kpreset", "aud_d", "kslot", "dirty", "brk_lvl", "kick_vol", "sfx_on", "sel_lock", "kick_dj", "csub", "kmorph", "kmorph_to", "ktune", "pbig", "playing", "kbar1", "kbar2", "kbar3", "selk1_fn", "selk4_fn", "kdrop", "ter_off", "terror", "mpage", "pgrp", "grp_dirty", "piano", "pcur", "hvn1", "hvn2", "hvn3", "minst", "mel_vol", "einst", "kpre", "kl_mode", "kl_note", "kl_src", "kl_end", "ab", "kview", "ksect", "wstyle", "kfocus", "rst_cool", "tut", "ezoom", "kv_ms", "beat", "lane_mask", "swing", "drop_bars", "ppre", "pfx", "pdirt", "proom", "lane_steps", "fx_scene", "keasy", "subdrv", "seq_brk", "brkview", "bk_pre", "bk_fn", "bk_key", "frz_len", "opage", "auto_save", "bhalf", "wiped", "skin", "bstut", "bgapm", "pads", "padlat", "fthru", "key", "key_n", "klen0", "rdiv0", "n_user", "n_breaks", "brk_dj", "rthru", "drv_off", "sub_off", "tok", "gate", "arp_bits", "bk_arpfx", "kit", "psmp", "kx2on", "selk", "swcat", "swval", "swfx", "building", "wslayer", "klen15", "kdec15", "broll", "stut", "fxwet", "tempo10", "kitsel", "kit0kick", "vthru", "dafter",
                                     "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "homek4", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked",
                                     "tf_energy", "tf_acid", "tf_bass", "tf_mut", "tf_root", "tf_style", "tf_flags",
-                                    "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1", "tf_kind", "tf_next", "tf_nh", "tf_favs"};   /* (TEUF) */
-    int v[286];
+                                    "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1", "tf_kind", "tf_next", "tf_nh", "tf_favs", "tf_smp"};   /* (TEUF) */
+    int v[287];
     uint32_t i;
     v[0] = ui.page;
     v[1] = ui.gpage;
@@ -4796,7 +4798,8 @@ int app_expect(const char *what, int *got)
     v[283] = tg.nx.on;
     v[284] = tg.nh;
     for (i = 0, v[285] = 0; i < 15u; i++)
-        v[285] |= (set2.fav[i][TS_TAG] == TF_FAV) << i;                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
+        v[285] |= (set2.fav[i][TS_TAG] == TF_FAV) << i;
+    v[286] = set2.tf[TS_SMP];                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
     v[161] = set.vinyl & 3u;             /* (0.9.54: VINYL BREAK's THRU, 0 BOTH 1 BREAK 2 KICK) */
     v[140] = kx2_at(set.kslot)->tok;     /* (0.9.45: the kick's TOK level) */
     v[141] = kx2_at(set.kslot)->gate;    /* (its TAIL GATE's division) */

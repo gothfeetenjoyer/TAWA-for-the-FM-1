@@ -496,7 +496,7 @@ typedef struct {
                                           * [TS_TAG] TF_FAV when kept (an older save: none) */
 } set2_t;
 enum { TS_TAG, TS_ENERGY, TS_ACID, TS_BASS, TS_MUT, TS_ROOT, TS_STYLE, TS_FLAGS, TS_SEED0, TS_SEED1, TS_AUTO, TS_TA,
-       TS_TB, TS_TD, TS_KIND, TS_N };            /* (TS_TA, TB, TD: the acid's, the bass's, the drums' takes, NEW ACID ...) */
+       TS_TB, TS_TD, TS_KIND, TS_SMP, TS_N };            /* (TS_TA, TB, TD: the acid's, the bass's, the drums' takes, NEW ACID ...) */
 _Static_assert(TS_N <= 16, "set2.tf");
 _Static_assert(sizeof(set2_t) + 136u <= 3840u, "set2 after the KICK LAB in its store object");
 static set2_t set2;

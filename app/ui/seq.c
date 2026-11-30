@@ -329,13 +329,13 @@ static void midi_ohat(void)             /* (0.9.97: MIDI 46, the hat open: the h
  * place of ROTATE: the kick's DJ filter, HOME's K3's),
  * CLEAR (left) or four on the floor (right), LENGTH (GLOUPI BREAKS, in place of COPY: the kick 16, 32 or 64 steps, the
  * snare 16 or 32) */
-static void kick_mem_turn(int32_t d);    /* (kick.c, perc.c: further on) */
+static void tf_kick_turn(int32_t d);     /* (teuf.c, perc.c: further on) */
 static void perc_mem_turn(uint32_t v, int32_t d);
 static void lane_sound_turn(int32_t d)   /* LOAF BREAKER: SEQ K2 on a drum lane: what it plays */
 {
     uint32_t dr = sl_drum(ui.seq_lane);
     if (dr == DR_KICK)
-        kick_mem_turn(d);
+        tf_kick_turn(d);
     else
         perc_mem_turn(dr - 1u, d);
 }

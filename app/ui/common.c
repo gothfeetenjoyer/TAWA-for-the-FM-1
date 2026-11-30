@@ -191,7 +191,7 @@ static uint16_t swag_at(int32_t u, int32_t v)   /* MEAT: the paper, or #SWAG's m
 {
     uint32_t x = ((uint32_t)u >> 16) - 4096u, y = ((uint32_t)v >> 16) - 4096u;
     if (x < 240u && y < 240u && SWAG_BITS[y * 30u + x / 8u] >> (x & 7u) & 1u)
-        return RAW_PX[(y & (MEAT_N - 1u)) * MEAT_N + (x & (MEAT_N - 1u))];
+        return RAW_PX[(y & (TEX_N - 1u)) * TEX_N + (x & (TEX_N - 1u))];
     return RGB(244, 241, 238);
 }
 static void meat_under(uint32_t x0, uint32_t y0)
