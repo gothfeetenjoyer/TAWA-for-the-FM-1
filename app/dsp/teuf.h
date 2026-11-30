@@ -35,7 +35,7 @@ typedef struct {
     uint32_t blen;                       /* its samples, */
     float bmidi;                         /* its pitch (MIDI) */
 } tf_sound_t;
-extern float tf_ulaw[256];               /* a mu-law byte as -1..1 (tf_init; the sampled kick's too) */
+extern const float tf_ulaw[256];         /* a mu-law byte as -1..1 (the sampled kick's too) */
 
 void tf_init(void);
 void tf_set(const tf_sound_t *s);
