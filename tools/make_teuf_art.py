@@ -90,6 +90,40 @@ def pnoise(n, cells, rng):
     return top + (bot - top) * f[:, None]
 
 
+def meat_tile(n, seed):
+    """MEAT's letters: raw meat that tiles, a raw red marbled with fat, lightened toward the paper (the words over it)"""
+    rng = np.random.default_rng(seed)
+    fb = lambda base, octs: sum(0.5 ** o * pnoise(n, base * 2 ** o, rng) for o in range(octs)) / sum(0.5 ** o for o in range(octs))
+    body, vein = fb(2, 4), fb(6, 3)
+    ridge = 1.0 - np.abs(2.0 * vein - 1.0)
+    fat = np.clip((ridge - 0.8) / 0.16, 0, 1)
+    t = np.clip((body - 0.3) / 0.45, 0, 1)[..., None]
+    img = np.array([150, 28, 40.0]) + (np.array([214, 70, 82.0]) - np.array([150, 28, 40.0])) * t
+    img = img + (np.array([246, 212, 214.0]) - img) * fat[..., None]
+    return np.clip(img + (np.array([244, 241, 238.0]) - img) * 0.12, 0, 255)
+
+
+SWAG = [".#.#. .#### #...# .###. .####", ".#.#. #.... #...# #...# #....", "##### #.... #...# #...# #....",
+        ".#.#. .###. #.#.# ##### #.###", "##### ....# #.#.# #...# #...#", ".#.#. ....# ##.## #...# #...#",
+        ".#.#. ####. #...# #...# .###."]
+
+
+def swag_mask(seed):
+    """MEAT's background: #SWAG, tall pixel letters with ragged pixel edges, 240 x 240, 1 bit"""
+    rng = np.random.default_rng(seed)
+    m = np.zeros((240, 240), bool)
+    cw, ch, x0, y0 = 8, 22, 4, 43
+    for r, row in enumerate(SWAG):
+        for c, v in enumerate(row):
+            if v == "#":
+                m[y0 + r * ch:y0 + (r + 1) * ch, x0 + c * cw:x0 + (c + 1) * cw] = True
+    edge = m ^ np.roll(m, 4, 0) | m ^ np.roll(m, 4, 1)
+    for y, x in zip(*np.nonzero(edge)):
+        if rng.random() < 0.006:
+            m[y & ~3:(y & ~3) + 4, x & ~3:(x & ~3) + 4] = rng.random() < 0.5
+    return m
+
+
 def foil_tile(n, seed):
     """the blocks' ground: crumpled foil, dark (the words over it stay readable), cold, a pink glint"""
     rng = np.random.default_rng(seed)
@@ -302,9 +336,18 @@ def main():
         f.write(tile_c("FOIL_PX", tiles["foil"], "the foil, 64 x 64"))
         f.write(tile_c("CELL_PX", tiles["cell"], "the acid pour's cells, 64 x 64"))
         f.write(tile_c("FLESH_PX", tiles["flesh"], "glossy flesh, 64 x 64"))
+        f.write(tile_c("RAW_PX", meat_tile(128, 31), "MEAT's raw meat, 128 x 128"))
+        bits = np.packbits(swag_mask(7), axis=1, bitorder="little").reshape(-1)
+        f.write(f"/* MEAT's #SWAG, 240 x 240, a bit a pixel (30 bytes a row) */\nstatic const uint8_t SWAG_BITS[{len(bits)}] = {{\n")
+        for i in range(0, len(bits), 24):
+            f.write("    " + ", ".join(f"0x{v:02X}" for v in bits[i:i + 24]) + ",\n")
+        f.write("};\n")
     if a.preview:
         from PIL import Image
         Image.fromarray(np.tile(m, (2, 2, 1)).astype(np.uint8)).save(a.preview / "meat.png")
+        sw = swag_mask(7)[..., None]
+        raw = np.tile(meat_tile(128, 31), (2, 2, 1))[:240, :240]
+        Image.fromarray(np.where(sw, raw, np.array([244, 241, 238.0])).astype(np.uint8)).save(a.preview / "swag.png")
         Image.fromarray(np.concatenate([np.tile(t, (2, 2, 1)) for t in tiles.values()], 1).astype(np.uint8)).save(
             a.preview / "tiles.png")
     print("app/meat_data.h: MEAT 128 x 128")

@@ -7,8 +7,11 @@
 #define TFF_ACID_OFF 1u                  /* set2.tf[TS_FLAGS]: the acid switched off, */
 #define TFF_BASS_OFF 2u                  /* the bass, */
 #define TFF_LOCK 4u                      /* the music held as it is: no variation, no new section at a drop */
-static const uint8_t TF_AUTO_BARS[4] = {0u, 32u, 64u, 128u};
-static const char *const TF_AUTO_NAME[4] = {"OFF", "32 BARS", "64 BARS", "128 BARS"};
+/* AUTO DROP: off, every 32, 64, 128 bars; PARTY: every 64, every other drop a new track, a new track at power on */
+#define TF_PARTY 4u
+#define TF_FAV 0xA5u
+static const uint8_t TF_AUTO_BARS[5] = {0u, 32u, 64u, 128u, 64u};
+static const char *const TF_AUTO_NAME[5] = {"OFF", "32 BARS", "64 BARS", "128 BARS", "PARTY"};
 static const char *const TF_KEY_NAME[12] = {"A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"};
 /* the white keys, left to right: four new takes, four switches, three held, the fill held, the echo, LOCK, the
  * breakdown held, the drop (the key: GENERATOR's K3) */
@@ -31,6 +34,10 @@ static struct {
     uint8_t kh_was, dub_was;             /* (BREAKDOWN, ECHO pressed: the kicks already quiet (KIL), the DUB already on:
                                           * left so at their release) */
     uint8_t drop_seen, pat_seen, gen_due, drums_due, sect_sent, ok, autos;
+    uint8_t nh, fav_k, fav_dirty;        /* (the tracks before, hist[0] the last; GENERATOR's key down + 1; a track
+                                          * saved, to the store once stopped) */
+    uint32_t fav_t;
+    uint8_t hist[4][16];
     uint8_t fill;                        /* FILL held: the pattern's snare and hats as they were (fsn, fhat, fpat + 1) */
     uint8_t fpat;
     uint32_t fsn[4], fhat[4], fhash;
@@ -54,7 +61,7 @@ static void tf_defaults(void)
     t[TS_FLAGS] = 0u;
     t[TS_SEED0] = 0xEAu;                 /* (seed 2026: every new TEUF starts on the same track) */
     t[TS_SEED1] = 0x07u;
-    t[TS_AUTO] = 2u;
+    t[TS_AUTO] = 2u;                     /* (64 BARS; PARTY: K4 once, SAVE) */
     t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
     t[TS_KIND] = 0u;
     tg.nx.on = 0u;
@@ -158,9 +165,17 @@ static void tf_pick(void)
     tg.nx.kind = (uint8_t)(brk_rand(&tg.rnd) % 4u | sn << 2 | (uint32_t)CL[brk_rand(&tg.rnd) % 10u] << 4);
     tg.nx.on = 1u;
 }
+static void tf_hist_push(void)          /* (the track playing, kept for BACK) */
+{
+    memmove(tg.hist[1], tg.hist[0], sizeof tg.hist - sizeof tg.hist[0]);
+    memcpy(tg.hist[0], set2.tf, sizeof tg.hist[0]);
+    if (tg.nh < 4u)
+        tg.nh++;
+}
 static void tf_take(void)                /* its patterns, in from the next bar line (its drums forced) */
 {
     uint8_t *t = set2.tf;
+    tf_hist_push();
     t[TS_SEED0] = (uint8_t)tg.nx.seed;
     t[TS_SEED1] = (uint8_t)(tg.nx.seed >> 8);
     t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
@@ -179,7 +194,59 @@ static void tf_land(void)                /* on the drop (or stopped): its key */
 {
     set2.tf[TS_ROOT] = tg.nx.root;
     tg.nx.on = 0u;
-    app_say("NEW TRACK", set2.tf[TS_FLAGS] & TFF_ACID_OFF ? "NO ACID" : "ACID");
+}
+static void tf_put(const uint8_t *k, int keep)   /* a track back (BACK, a saved one): all of it but AUTO DROP and LOCK,
+                                          * in from the next bar line (keep: the one playing kept for BACK) */
+{
+    uint8_t *t = set2.tf, au = t[TS_AUTO], lock = t[TS_FLAGS] & TFF_LOCK;
+    uint32_t i;
+    if (keep)
+        tf_hist_push();
+    for (i = 1u; i < TS_N; i++)
+        if (i != TS_ROOT)
+            t[i] = k[i];
+    t[TS_AUTO] = au;
+    t[TS_FLAGS] = (uint8_t)((t[TS_FLAGS] & ~TFF_LOCK) | lock);
+    tg.nx.root = k[TS_ROOT];
+    tf_gen(1);
+    tg.nx.on = 2u;                       /* (its key on the bar line, or at once stopped: tf_poll) */
+    set_dirty = 1u;
+}
+static void tf_fav_key(uint32_t i, int down)   /* GENERATOR: white keys 1-15 the saved tracks (a tap: play it, or keep
+                                          * the one playing in an empty one; held 0.7 s: keep it there), 16 BACK */
+{
+    uint8_t *f;
+    if (i >= 15u) {
+        if (down && tg.nh) {
+            uint8_t k[16];
+            memcpy(k, tg.hist[0], sizeof k);
+            memmove(tg.hist[0], tg.hist[1], sizeof tg.hist - sizeof tg.hist[0]);
+            tg.nh--;
+            tf_put(k, 0);
+            app_say("BACK", "THE TRACK BEFORE");
+        } else if (down)
+            app_say("BACK", "NOTHING BEFORE");
+        return;
+    }
+    if (down) {
+        tg.fav_k = (uint8_t)(i + 1u);
+        tg.fav_t = plat_ms();
+        return;
+    }
+    if (tg.fav_k != i + 1u)
+        return;
+    tg.fav_k = 0u;
+    f = set2.fav[i];
+    if (f[TS_TAG] == TF_FAV && plat_ms() - tg.fav_t < 700u) {
+        tf_put(f, 1);
+        app_say("SAVED TRACK", TF_KEY_NAME[f[TS_ROOT] % 12u]);
+    } else {
+        memcpy(f, set2.tf, 16u);
+        f[TS_TAG] = TF_FAV;
+        tg.fav_dirty = 1u;
+        set_dirty = 1u;
+        app_say("TRACK SAVED", "ON THIS KEY");
+    }
 }
 
 /* the sound to the engine, every pass: the knobs, the switches, the tweaks held; the acid's filter drifting slowly
@@ -214,6 +281,8 @@ static void tf_boot(void)
     tf_gen(0);
     tg.drums_due = 0u;
     tg.pat_seen = set.pattern;
+    if (set2.tf[TS_AUTO] % 5u == TF_PARTY)
+        tf_pick();                       /* (PARTY: a new track at power on, in at once: stopped) */
     {                                    /* (a pattern with no drums at all: the seed's written in) */
         const pat_t *p = &pats.p[set.pattern % NPAT];
         uint32_t d, b, any = 0u;
@@ -257,6 +326,10 @@ static void tf_poll(void)
             tf_drums_out(&tg.dbase);
     }
     if (!st.playing) {
+        if (tg.fav_dirty) {              /* (a saved track to the store: stopped, no audio to stall) */
+            tg.fav_dirty = 0u;
+            klab_save();
+        }
         if (tg.nx.on) {                  /* (stopped: the next track at once) */
             if (tg.nx.on == 1u)
                 tf_take();
@@ -325,9 +398,9 @@ static void tf_poll(void)
         }
     }
     {                                    /* the autopilot: a build in the bars before every AUTO bars, the drop on it */
-        uint32_t n = TF_AUTO_BARS[set2.tf[TS_AUTO] & 3u], bb = DROP_BARS[set.drop_bars % 5u];
+        uint32_t n = TF_AUTO_BARS[set2.tf[TS_AUTO] % 5u], bb = DROP_BARS[set.drop_bars % 5u];
         if (n && bb < n && bar % n == n - bb - 1u && build_p < 0.0f && !build_wait) {
-            if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && !tg.nx.on && !(++tg.autos & 3u))
+            if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && !tg.nx.on && !(++tg.autos & (set2.tf[TS_AUTO] % 5u == TF_PARTY ? 1u : 3u)))
                 tf_pick();               /* (every fourth drop a new track) */
             build_click();
         }
@@ -345,6 +418,10 @@ static void tf_key(uint32_t i, int down)
 {
     uint8_t *f = &set2.tf[TS_FLAGS];
     i %= TW_N;
+    if (ui.page == PG_GEN && (down || !(tg.held >> i & 1u))) {   /* (a tweak held from PERFORM: let go as one) */
+        tf_fav_key(i, down);
+        return;
+    }
     if (!down) {                         /* (the held ones let go) */
         if (i == TW_ECHO && !tg.dub_was)
             brk_pad(PAD_DUB, 0);
@@ -373,8 +450,7 @@ static void tf_key(uint32_t i, int down)
         tf_take();
         if (!playing_now())
             tf_land();
-        else
-            app_say("NEW TRACK", build_p >= 0.0f ? "AT THE DROP" : "NEXT BAR");
+        app_say("NEW TRACK", set2.tf[TS_FLAGS] & TFF_ACID_OFF ? "NO ACID" : "ACID");
         break;
     case TW_NACID:
         set2.tf[TS_TA]++;
@@ -453,6 +529,13 @@ static void tf_keys_let_go(void)         /* (leaving the keys' pages with some h
 }
 static uint32_t tf_keys_lit(void)        /* the white keys lit (bit i: key i): the switches on, the keys held */
 {
+    if (ui.page == PG_GEN) {             /* (GENERATOR: the saved tracks, BACK when there's one before) */
+        uint32_t i, m = tg.nh ? 1u << 15 : 0u;
+        for (i = 0; i < 15u; i++)
+            if (set2.fav[i][TS_TAG] == TF_FAV)
+                m |= 1u << i;
+        return m;
+    }
     uint32_t f = set2.tf[TS_FLAGS], m = tg.held;
     if (!(f & TFF_ACID_OFF))
         m |= 1u << TW_ACID;
@@ -496,8 +579,8 @@ static void tf_gen_turn(int k, int32_t d)    /* GENERATOR's K1-K4 */
         set2.tf[TS_ROOT] = (uint8_t)((set2.tf[TS_ROOT] % 12u + 12u + (uint32_t)(d > 0 ? 1 : 11)) % 12u);
         app_say("KEY", TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
     } else {
-        set2.tf[TS_AUTO] = (uint8_t)clamp((int32_t)(set2.tf[TS_AUTO] & 3u) + (d > 0 ? 1 : -1), 0, 3);
-        app_say("AUTO DROP", TF_AUTO_NAME[set2.tf[TS_AUTO] & 3u]);
+        set2.tf[TS_AUTO] = (uint8_t)clamp((int32_t)(set2.tf[TS_AUTO] % 5u) + (d > 0 ? 1 : -1), 0, 4);
+        app_say("AUTO DROP", TF_AUTO_NAME[set2.tf[TS_AUTO] % 5u]);
     }
     set_dirty = 1u;
     foot_dirty = 1u;
@@ -516,7 +599,7 @@ static void tf_value(int pg_gen, int i, char *t)   /* the knob's value as the fo
     if (pg_gen && i == 2)
         text_cat(t, TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
     else if (pg_gen && i == 3)
-        text_cat(t, TF_AUTO_NAME[set2.tf[TS_AUTO] & 3u]);
+        text_cat(t, TF_AUTO_NAME[set2.tf[TS_AUTO] % 5u]);
     else
         pct_text(tf_pct(pg_gen ? (i == 0 ? TS_MUT : TS_BASS) : (i == 0 ? TS_ENERGY : TS_ACID)), t);
 }

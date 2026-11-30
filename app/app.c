@@ -492,10 +492,13 @@ typedef struct {
                                           * connected), 2 OFF; the headphones always play (spk_poll) */
     uint8_t tf[16];                      /* TEUF: the generator's settings, TS_* (ui/teuf.c); untagged: its defaults */
     uint8_t rsv[10];
+    uint8_t fav[15][16];                 /* TEUF: the saved tracks (GENERATOR's white keys 1-15), each a copy of tf,
+                                          * [TS_TAG] TF_FAV when kept (an older save: none) */
 } set2_t;
 enum { TS_TAG, TS_ENERGY, TS_ACID, TS_BASS, TS_MUT, TS_ROOT, TS_STYLE, TS_FLAGS, TS_SEED0, TS_SEED1, TS_AUTO, TS_TA,
        TS_TB, TS_TD, TS_KIND, TS_N };            /* (TS_TA, TB, TD: the acid's, the bass's, the drums' takes, NEW ACID ...) */
 _Static_assert(TS_N <= 16, "set2.tf");
+_Static_assert(sizeof(set2_t) + 136u <= 3840u, "set2 after the KICK LAB in its store object");
 static set2_t set2;
 static void set2_defaults(void)
 {

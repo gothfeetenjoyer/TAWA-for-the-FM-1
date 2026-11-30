@@ -51,7 +51,14 @@ offbeat, gallop, bounce), the hats (by the energy, the open one alone, tss-ts, r
 the pickups), the clap (none, on 2 and 4, on 4), ENERGY, ACID, BASS, MUTATION and the key. Playing, it comes in on the next bar
 line, with no drop of its own (in a build: on its drop). The autopilot makes every fourth drop a new track (LOCK: never).
 
-**CHAIR** (the default skin): raw meat behind the screen, zooming and blurring on every kick.
+**FLESH** (the default skin): dark glossy flesh cells behind the screen, zooming and blurring on every kick, foil on
+the blocks, the acrylic pour's cells on what sounds. **MEAT** (GLOBAL's skins): the clean one, paper with #SWAG in raw
+meat behind, zooming on the kick too.
+
+**GENERATOR's white keys: your tracks.** Keys 1-15: a tap on an empty key keeps the track playing there, a tap on a
+kept one plays it (from the next bar line), held 0.7 s keeps the playing track there over the old one; kept in the
+FM-1 at the next stop. Key 16: **BACK**, the track before (four of them). K4 **PARTY**: a drop every 64 bars, every
+other one a new track, a new track at every power on: press PLAY and let it run.
 
 **HOME again: GENERATOR.** K1 **MUTATION** (how much changes every 8 bars, and how far the acid's filter drifts), K2
 **BASS** (its filter and punch), K3 **KEY**, K4 **AUTO DROP** (off, every 32, 64 or 128 bars). **ALGORITHM** on HOME: the
