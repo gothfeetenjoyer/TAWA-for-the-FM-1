@@ -167,8 +167,9 @@ static void rows_send(uint32_t x, uint32_t y)
         lcd_blit(x, y + r0, 240u, r1 - r0, cv_px + r0 * 240u);
     }
 }
-/* TEUF: CHAIR's textures (the inspirations: raw meat, foil, an acrylic pour's cells, glossy flesh): the blocks' ground
- * foil, what sounds (acid green) the pour's cells, the red flesh; and the meat behind the screen (its black pixels), at
+/* TEUF: CHAIR's textures (the inspirations: raw meat, foil, an acrylic pour's cells, glossy flesh): a dark rim round
+ * every word, the blocks' ground foil, what sounds (acid green) the pour's cells, the red flesh; and dark glossy flesh
+ * behind the screen (its black pixels), at
  * every kick a zoom that blurs, from
  * the screen's middle, gone in 110 ms (main.c redraws the whole screen as it starts and ends: meat_live) */
 #include "../meat_data.h"
@@ -190,6 +191,18 @@ static void meat_under(uint32_t x0, uint32_t y0)
     uint32_t dt = meat_t ? plat_ms() - meat_t : 999u, r, i;
     int32_t k = dt < 110u ? (int32_t)(110u - dt) : 0, s1 = 65536 - k * 60, s2 = s1 - k * 30;
     const uint16_t kb = swap16(skin_block), kh = swap16(skin_hi), km = swap16(pal[3]);   /* (pal[3]: C_MID) */
+    const uint16_t out = swap16(RGB(10, 0, 4));
+#define MEAT_INK(v) ((v) && (v) != kb && (v) != kh && (v) != km && (v) != out)
+    for (r = 0; r < cv_h; r++)           /* (first a dark rim round every word and line, readable over the textures) */
+        for (i = 0; i < cv_w; i++) {
+            uint16_t *q = cv_px + r * cv_w + i;
+            if (MEAT_INK(*q) || *q == out)
+                continue;
+            if ((i && MEAT_INK(q[-1])) || (i + 1u < cv_w && MEAT_INK(q[1])) || (r && MEAT_INK(q[-(int32_t)cv_w])) ||
+                (r + 1u < cv_h && MEAT_INK(q[cv_w])))
+                *q = out;
+        }
+#undef MEAT_INK
     for (r = 0; r < cv_h; r++) {         /* (a tile's place, 16.16, around the middle: 4096 keeps it positive) */
         uint16_t *p = cv_px + r * cv_w;
         int32_t dy = (int32_t)(y0 + r) - 120, dx = (int32_t)x0 - 120;
