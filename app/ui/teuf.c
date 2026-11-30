@@ -167,7 +167,9 @@ static void tf_pick(void)
 }
 static void tf_hist_push(void)          /* (the track playing, kept for BACK) */
 {
-    memmove(tg.hist[1], tg.hist[0], sizeof tg.hist - sizeof tg.hist[0]);
+    uint32_t h;
+    for (h = 3u; h; h--)                 /* (no memmove on the device) */
+        memcpy(tg.hist[h], tg.hist[h - 1u], sizeof tg.hist[0]);
     memcpy(tg.hist[0], set2.tf, sizeof tg.hist[0]);
     if (tg.nh < 4u)
         tg.nh++;
@@ -220,7 +222,9 @@ static void tf_fav_key(uint32_t i, int down)   /* GENERATOR: white keys 1-15 the
         if (down && tg.nh) {
             uint8_t k[16];
             memcpy(k, tg.hist[0], sizeof k);
-            memmove(tg.hist[0], tg.hist[1], sizeof tg.hist - sizeof tg.hist[0]);
+            uint32_t h;
+            for (h = 0; h < 3u; h++)
+                memcpy(tg.hist[h], tg.hist[h + 1u], sizeof tg.hist[0]);
             tg.nh--;
             tf_put(k, 0);
             app_say("BACK", "THE TRACK BEFORE");
