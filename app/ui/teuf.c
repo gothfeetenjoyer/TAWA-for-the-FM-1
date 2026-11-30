@@ -36,7 +36,9 @@ static struct {
     uint8_t drop_seen, pat_seen, gen_due, drums_due, sect_sent, ok, autos;
     uint8_t nh, fav_k, fav_dirty;        /* (the tracks before, hist[0] the last; GENERATOR's key down + 1; a track
                                           * saved, to the store once stopped) */
-    uint32_t fav_t;
+    uint8_t fav_done, fav_skip, tap_k;   /* (its 2 s hold done; a double click's second release to pass; a click
+                                          * waiting to be no double click, key + 1) */
+    uint32_t fav_t, tap_t;
     uint8_t hist[4][16];
     uint8_t fill;                        /* FILL held: the pattern's snare and hats as they were (fsn, fhat, fpat + 1) */
     uint8_t fpat;
@@ -214,15 +216,30 @@ static void tf_put(const uint8_t *k, int keep)   /* a track back (BACK, a saved 
     tg.nx.on = 2u;                       /* (its key on the bar line, or at once stopped: tf_poll) */
     set_dirty = 1u;
 }
-static void tf_fav_key(uint32_t i, int down)   /* GENERATOR: white keys 1-15 the saved tracks (a tap: play it, or keep
-                                          * the one playing in an empty one; held 0.7 s: keep it there), 16 BACK */
+static void tf_fav_click(uint32_t i)      /* (a click, no double: a kept track played, else the one playing kept) */
 {
-    uint8_t *f;
+    uint8_t *f = set2.fav[i % 15u];
+    if (f[TS_TAG] == TF_FAV) {
+        tf_put(f, 1);
+        app_say("SAVED TRACK", TF_KEY_NAME[f[TS_ROOT] % 12u]);
+        return;
+    }
+    memcpy(f, set2.tf, 16u);
+    f[TS_TAG] = TF_FAV;
+    tg.fav_dirty = 1u;
+    set_dirty = 1u;
+    app_say("TRACK SAVED", "ON THIS KEY");
+}
+static void tf_fav_key(uint32_t i, int down)   /* GENERATOR: white keys 1-15 the saved tracks (a click: play it, or
+                                          * keep the one playing on an empty key; held 2 s: the one playing over it;
+                                          * a double click: deleted), 16 BACK */
+{
+    uint32_t now = plat_ms();
     if (i >= 15u) {
         if (down && tg.nh) {
             uint8_t k[16];
-            memcpy(k, tg.hist[0], sizeof k);
             uint32_t h;
+            memcpy(k, tg.hist[0], sizeof k);
             for (h = 0; h < 3u; h++)
                 memcpy(tg.hist[h], tg.hist[h + 1u], sizeof tg.hist[0]);
             tg.nh--;
@@ -233,23 +250,52 @@ static void tf_fav_key(uint32_t i, int down)   /* GENERATOR: white keys 1-15 the
         return;
     }
     if (down) {
+        if (tg.tap_k == i + 1u && now - tg.tap_t < 350u) {   /* (the second click: deleted) */
+            tg.tap_k = 0u;
+            tg.fav_skip = (uint8_t)(i + 1u);
+            if (set2.fav[i][TS_TAG] == TF_FAV) {
+                set2.fav[i][TS_TAG] = 0u;
+                tg.fav_dirty = 1u;
+                set_dirty = 1u;
+            }
+            app_say("TRACK DELETED", "KEY FREE");
+            return;
+        }
+        if (tg.tap_k) {                  /* (another key's click waiting: now) */
+            tf_fav_click(tg.tap_k - 1u);
+            tg.tap_k = 0u;
+        }
         tg.fav_k = (uint8_t)(i + 1u);
-        tg.fav_t = plat_ms();
+        tg.fav_t = now;
+        tg.fav_done = 0u;
+        return;
+    }
+    if (tg.fav_skip == i + 1u) {
+        tg.fav_skip = 0u;
         return;
     }
     if (tg.fav_k != i + 1u)
         return;
     tg.fav_k = 0u;
-    f = set2.fav[i];
-    if (f[TS_TAG] == TF_FAV && plat_ms() - tg.fav_t < 700u) {
-        tf_put(f, 1);
-        app_say("SAVED TRACK", TF_KEY_NAME[f[TS_ROOT] % 12u]);
-    } else {
+    if (!tg.fav_done) {                  /* (a click: once it's sure no second one comes, tf_poll) */
+        tg.tap_k = (uint8_t)(i + 1u);
+        tg.tap_t = now;
+    }
+}
+static void tf_fav_poll(uint32_t now)    /* (the 2 s hold, the click let wait) */
+{
+    if (tg.fav_k && !tg.fav_done && now - tg.fav_t >= 2000u) {
+        uint8_t *f = set2.fav[(tg.fav_k - 1u) % 15u];
         memcpy(f, set2.tf, 16u);
         f[TS_TAG] = TF_FAV;
+        tg.fav_done = 1u;
         tg.fav_dirty = 1u;
         set_dirty = 1u;
-        app_say("TRACK SAVED", "ON THIS KEY");
+        app_say("TRACK REPLACED", "THE ONE PLAYING");
+    }
+    if (tg.tap_k && now - tg.tap_t >= 350u) {
+        tf_fav_click(tg.tap_k - 1u);
+        tg.tap_k = 0u;
     }
 }
 
@@ -315,6 +361,7 @@ static void tf_poll(void)
         return;
     brk_status(&st);
     tf_push(&st);
+    tf_fav_poll(now);
     if (tg.gen_due && now - tg.gen_t > 350u) {   /* (a knob turned: the music again once it rests) */
         tg.gen_due = 0u;
         tf_gen(0);
