@@ -167,11 +167,14 @@ static void rows_send(uint32_t x, uint32_t y)
         lcd_blit(x, y + r0, 240u, r1 - r0, cv_px + r0 * 240u);
     }
 }
-/* TEUF: CHAIR's background: raw meat behind the screen (its black pixels), and at every kick a zoom that blurs, from
+/* TEUF: CHAIR's textures (the inspirations: raw meat, foil, an acrylic pour's cells, glossy flesh): the blocks' ground
+ * foil, what sounds (acid green) the pour's cells, the red flesh; and the meat behind the screen (its black pixels), at
+ * every kick a zoom that blurs, from
  * the screen's middle, gone in 110 ms (main.c redraws the whole screen as it starts and ends: meat_live) */
 #include "../meat_data.h"
 #define SKIN_CHAIR 10u
 static uint32_t skin_idx(void);
+static uint16_t skin_block, skin_hi;    /* (defined with the skins, below) */
 static uint32_t meat_t;                  /* the last kick (plat_ms | 1; 0 none) */
 static int meat_live(uint32_t now)
 {
@@ -186,6 +189,7 @@ static void meat_under(uint32_t x0, uint32_t y0)
 {
     uint32_t dt = meat_t ? plat_ms() - meat_t : 999u, r, i;
     int32_t k = dt < 110u ? (int32_t)(110u - dt) : 0, s1 = 65536 - k * 60, s2 = s1 - k * 30;
+    const uint16_t kb = swap16(skin_block), kh = swap16(skin_hi), km = swap16(pal[3]);   /* (pal[3]: C_MID) */
     for (r = 0; r < cv_h; r++) {         /* (a tile's place, 16.16, around the middle: 4096 keeps it positive) */
         uint16_t *p = cv_px + r * cv_w;
         int32_t dy = (int32_t)(y0 + r) - 120, dx = (int32_t)x0 - 120;
@@ -193,10 +197,15 @@ static void meat_under(uint32_t x0, uint32_t y0)
                 u2 = (4096 << 16) + dx * s2;
         const uint16_t *t1 = MEAT_PX + ((uint32_t)v1 >> 16 & (MEAT_N - 1u)) * MEAT_N,
                        *t2 = MEAT_PX + ((uint32_t)v2 >> 16 & (MEAT_N - 1u)) * MEAT_N;
+        const uint32_t ty = (y0 + r) % TEX_N * TEX_N;
         for (i = 0; i < cv_w; i++, u1 += s1, u2 += s2) {
             uint16_t c;
-            if (p[i])
+            if (p[i]) {                  /* (the blocks' ground foil, what sounds the pour's cells, the red flesh) */
+                const uint16_t *t = p[i] == kb ? FOIL_PX : p[i] == kh ? CELL_PX : p[i] == km ? FLESH_PX : 0;
+                if (t)
+                    p[i] = swap16(t[ty + (x0 + i) % TEX_N]);
                 continue;
+            }
             c = t1[(uint32_t)u1 >> 16 & (MEAT_N - 1u)];
             if (k)                       /* (the blur: two zooms mixed) */
                 c = (uint16_t)(((c & 0xF7DEu) >> 1) + ((t2[(uint32_t)u2 >> 16 & (MEAT_N - 1u)] & 0xF7DEu) >> 1));

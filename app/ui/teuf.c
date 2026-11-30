@@ -10,12 +10,12 @@
 static const uint8_t TF_AUTO_BARS[4] = {0u, 32u, 64u, 128u};
 static const char *const TF_AUTO_NAME[4] = {"OFF", "32 BARS", "64 BARS", "128 BARS"};
 static const char *const TF_KEY_NAME[12] = {"A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"};
-/* the white keys, left to right: four new takes, four switches, three held, the key, the echo, LOCK, the breakdown
- * held, the drop */
+/* the white keys, left to right: four new takes, four switches, three held, the fill held, the echo, LOCK, the
+ * breakdown held, the drop (the key: GENERATOR's K3) */
 enum { TW_NEW, TW_NACID, TW_NBASS, TW_NDRUMS, TW_ACID, TW_BASS, TW_HATS, TW_CLAP, TW_OCT, TW_SQUELCH, TW_SLIDE,
-       TW_KEY, TW_ECHO, TW_LOCK, TW_BREAK, TW_DROP, TW_N };
+       TW_FILL, TW_ECHO, TW_LOCK, TW_BREAK, TW_DROP, TW_N };
 static const char *const TW_NAME[TW_N] = {"NEW TRACK", "NEW ACID", "NEW BASS", "NEW DRUMS", "ACID", "BASS", "HATS",
-                                          "CLAP", "ACID +12", "SQUELCH", "SLIDE", "KEY UP", "ECHO", "LOCK",
+                                          "CLAP", "ACID +12", "SQUELCH", "SLIDE", "FILL", "ECHO", "LOCK",
                                           "BREAKDOWN", "DROP"};
 
 static struct {
@@ -31,6 +31,9 @@ static struct {
     uint8_t kh_was, dub_was;             /* (BREAKDOWN, ECHO pressed: the kicks already quiet (KIL), the DUB already on:
                                           * left so at their release) */
     uint8_t drop_seen, pat_seen, gen_due, drums_due, sect_sent, ok, autos;
+    uint8_t fill;                        /* FILL held: the pattern's snare and hats as they were (fsn, fhat, fpat + 1) */
+    uint8_t fpat;
+    uint32_t fsn[4], fhat[4], fhash;
     struct {                             /* the next track (tf_pick): 0 none, 1 drawn, 2 its patterns sent (tf_take), in
                                           * on the drop (tf_land) */
         uint8_t on, e, a, b, m, groove, root, acid_off, kind;
@@ -102,6 +105,10 @@ static void tf_drums_out(const tf_drums_t *d)
 }
 static void tf_drums_auto(const tf_drums_t *d)   /* (the generator's own changes: only into its own drums) */
 {
+    if (tg.fill) {                       /* (FILL held: after it) */
+        tg.drums_due |= 1u;
+        return;
+    }
     if (tf_drums_mine())
         tf_drums_out(d);
 }
@@ -255,7 +262,7 @@ static void tf_poll(void)
                 tf_take();
             tf_land();
         }
-        if (tg.drums_due)
+        if (tg.drums_due && !tg.fill)
             tf_drums_due();
         tg.bar = ~0u;
         tg.sect_sent = 0u;
@@ -294,7 +301,7 @@ static void tf_poll(void)
     if (bar == tg.bar)
         return;
     tg.bar = bar;
-    if (tg.drums_due)                    /* (just past a bar line) */
+    if (tg.drums_due && !tg.fill)        /* (just past a bar line) */
         tf_drums_due();
     if (tg.nx.on == 2u && build_p < 0.0f && !build_wait)   /* (NEW TRACK: its key with its patterns, on the bar line) */
         tf_land();
@@ -341,6 +348,17 @@ static void tf_key(uint32_t i, int down)
     if (!down) {                         /* (the held ones let go) */
         if (i == TW_ECHO && !tg.dub_was)
             brk_pad(PAD_DUB, 0);
+        if (i == TW_FILL && tg.fill) {   /* (the snare and hats back as they were) */
+            pat_t *p = &pats.p[(tg.fpat - 1u) % NPAT];
+            uint32_t b;
+            for (b = 0; b < 4u; b++) {
+                drum_bar_set(p, DR_SNARE, b, tg.fsn[b]);
+                drum_bar_set(p, DR_HAT, b, tg.fhat[b]);
+            }
+            pat_lanes_out();
+            tg.dhash = tg.fhash;
+            tg.fill = 0u;
+        }
         if (i == TW_BREAK && kick_hold && !tg.kh_was) {
             kick_hold = 0u;
             kil_back_flt();              /* (the kicks back, as KIL's: KICK SWITCH's filter) */
@@ -386,10 +404,22 @@ static void tf_key(uint32_t i, int down)
         app_say(TW_NAME[i], drum_mute & m ? "OFF" : "ON");
         break;
     }
-    case TW_KEY:
-        set2.tf[TS_ROOT] = (uint8_t)((set2.tf[TS_ROOT] + 5u) % 12u);   /* (a fourth up: round the twelve keys) */
-        app_say("KEY", TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
-        set_dirty = 1u;
+    case TW_FILL:                        /* held: a snare roll on every off-16th, the hats rolling (open ones stay) */
+        if (!tg.fill) {
+            pat_t *p = &pats.p[set.pattern % NPAT];
+            uint32_t b;
+            tg.fpat = (uint8_t)(set.pattern % NPAT + 1u);
+            tg.fhash = tg.dhash;
+            for (b = 0; b < 4u; b++) {
+                tg.fsn[b] = drum_bar(p, DR_SNARE, b);
+                tg.fhat[b] = drum_bar(p, DR_HAT, b);
+                drum_bar_set(p, DR_SNARE, b, b == 3u ? 0xFAAAu : 0xAAAAu);
+                drum_bar_set(p, DR_HAT, b, tg.fhat[b] | 0xBBBBu);
+            }
+            pat_lanes_out();
+            tg.fill = 1u;
+        }
+        app_say("FILL", "HOLD");
         break;
     case TW_ECHO: {
         brk_status_t st;
@@ -411,7 +441,7 @@ static void tf_key(uint32_t i, int down)
         app_say(TW_NAME[i], "HOLD");
         break;
     }
-    if (i == TW_OCT || i == TW_SQUELCH || i == TW_SLIDE || i == TW_ECHO || i == TW_BREAK)
+    if (i == TW_OCT || i == TW_SQUELCH || i == TW_SLIDE || i == TW_FILL || i == TW_ECHO || i == TW_BREAK)
         tg.held |= (uint16_t)(1u << i);
 }
 static void tf_keys_let_go(void)         /* (leaving the keys' pages with some held) */

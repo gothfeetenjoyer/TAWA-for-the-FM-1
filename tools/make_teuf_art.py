@@ -104,6 +104,43 @@ def meat_tile(n, seed):
     return np.clip(img, 0, 255)
 
 
+def foil_tile(n, seed):
+    """the blocks' ground: crumpled foil, dark (the words over it stay readable), cold, a pink glint"""
+    rng = np.random.default_rng(seed)
+    h = sum(0.6 ** o * pnoise(n, 4 * 2 ** o, rng) for o in range(4))
+    gy, gx = np.gradient(np.tile(h, (3, 3)))
+    gy, gx = gy[n:2 * n, n:2 * n], gx[n:2 * n, n:2 * n]
+    lit = np.clip(0.5 + 9.0 * (gx * 0.7 - gy * 0.7), 0, 1) ** 1.6
+    img = np.array([18, 16, 20.0]) + np.array([30, 30, 36.0]) * lit[..., None]
+    glint = np.clip((lit - 0.88) / 0.12, 0, 1)[..., None]
+    return np.clip(img + glint * np.array([22, 20, 24.0]), 0, 255)
+
+
+def cell_tile(n, seed, inside, wall, count=11):
+    """the acrylic pour's cells, tiling: each cell's middle bright, its wall darker, a gloss on it"""
+    rng = np.random.default_rng(seed)
+    pts = rng.random((count, 2)) * n
+    y, x = np.mgrid[0:n, 0:n].astype(float)
+    d = []
+    for py, px in pts:
+        dy = np.abs(y - py); dy = np.minimum(dy, n - dy)
+        dx = np.abs(x - px); dx = np.minimum(dx, n - dx)
+        d.append(np.hypot(dy, dx))
+    d = np.sort(np.stack(d), axis=0)
+    edge = np.clip((d[1] - d[0]) / 5.0, 0, 1)[..., None]
+    gloss = np.clip(1.0 - d[0] / (0.35 * n / np.sqrt(count)), 0, 1)[..., None] ** 3
+    img = np.array(wall, float) + (np.array(inside, float) - np.array(wall, float)) * edge
+    return np.clip(img + gloss * 60.0, 0, 255)
+
+
+def tile_c(name, m, what):
+    px = [(int(r) >> 3) << 11 | (int(g) >> 2) << 5 | int(b) >> 3 for r, g, b in m.reshape(-1, 3)]
+    out = f"/* {what} */\nstatic const uint16_t {name}[{len(px)}] = {{\n"
+    for i in range(0, len(px), 16):
+        out += "    " + ", ".join(f"0x{v:04X}" for v in px[i:i + 16]) + ",\n"
+    return out + "};\n"
+
+
 def cells(h, w, seed, count=95):
     """an acrylic pour's cells: round, packed, flesh pinks and plum, each with a dark eye and a rim of acid green; between
     them a dark web, veined acid"""
@@ -265,21 +302,25 @@ def main():
         f.write("};\n")
     print(f"app/face_data.h: FACE {n} x {n}")
 
-    # CHAIR's background (ui/common.c meat_under): 128 x 128, RGB565, tiling
+    # CHAIR's textures (ui/common.c meat_under): the meat under the black, the foil on the blocks, the pour's cells on
+    # what sounds (acid green), glossy flesh on the red
     m = meat_tile(128, 23)
-    px = [(int(r) >> 3) << 11 | (int(g) >> 2) << 5 | int(b) >> 3 for r, g, b in m.reshape(-1, 3)]
+    tiles = {"foil": foil_tile(64, 5), "cell": cell_tile(64, 9, (150, 235, 40), (40, 96, 14)),
+             "flesh": cell_tile(64, 17, (235, 60, 92), (120, 18, 40), 7)}
     with open(ROOT / "app/meat_data.h", "w") as f:
         f.write("/* SPDX-License-Identifier: MPL-2.0 */\n")
-        f.write("/* TEUF: MEAT, made by tools/make_teuf_art.py: 128 x 128 RGB565 that tiles, CHAIR's background behind "
-                "the screen (ui/common.c). Regenerate it, don't edit it. */\n")
-        f.write("#pragma once\n#include <stdint.h>\n#define MEAT_N 128u\n")
-        f.write(f"static const uint16_t MEAT_PX[{len(px)}] = {{\n")
-        for i in range(0, len(px), 16):
-            f.write("    " + ", ".join(f"0x{v:04X}" for v in px[i:i + 16]) + ",\n")
-        f.write("};\n")
+        f.write("/* TEUF: CHAIR's textures, made by tools/make_teuf_art.py, RGB565, tiling (ui/common.c). Regenerate them, "
+                "don't edit them. */\n")
+        f.write("#pragma once\n#include <stdint.h>\n#define MEAT_N 128u\n#define TEX_N 64u\n")
+        f.write(tile_c("MEAT_PX", m, "the meat, 128 x 128"))
+        f.write(tile_c("FOIL_PX", tiles["foil"], "the foil, 64 x 64"))
+        f.write(tile_c("CELL_PX", tiles["cell"], "the acid pour's cells, 64 x 64"))
+        f.write(tile_c("FLESH_PX", tiles["flesh"], "glossy flesh, 64 x 64"))
     if a.preview:
         from PIL import Image
         Image.fromarray(np.tile(m, (2, 2, 1)).astype(np.uint8)).save(a.preview / "meat.png")
+        Image.fromarray(np.concatenate([np.tile(t, (2, 2, 1)) for t in tiles.values()], 1).astype(np.uint8)).save(
+            a.preview / "tiles.png")
     print("app/meat_data.h: MEAT 128 x 128")
 
     if a.preview:

@@ -34,7 +34,7 @@ below.
 - **Controls**: HOME › PERFORM K1 ENERGY, K2 ACID, K3 FILTER (bass and acid), K4 DRUM FLT; HOME › GENERATOR K1
   MUTATION, K2 BASS, K3 KEY, K4 AUTO DROP; ALGORITHM on HOME the bass's groove. The white keys on the play pages are
   sixteen tweaks (`tf_key`, `TW_*`): NEW TRACK, NEW ACID, NEW BASS, NEW DRUMS, ACID, BASS, HATS, CLAP (switches),
-  ACID +12, SQUELCH, SLIDE (held), KEY UP, ECHO (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
+  ACID +12, SQUELCH, SLIDE (held), FILL (held: the snare and hats saved, put back), ECHO (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
 - **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909
