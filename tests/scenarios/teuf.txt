@@ -91,7 +91,9 @@ expect tf_root 6
 turn K4 -1 10
 expect tf_auto 1
 turn ALGO 1 10
-expect tf_style 1
+expect tf_smp 16
+turn ALGO -1 10
+expect tf_smp 0
 turn K2 -60 10
 expect tf_bass 0
 turn K2 60 10
@@ -118,7 +120,7 @@ wait 4200
 expect tf_energy 80
 expect tf_root 6
 expect tf_auto 1
-expect tf_style 1
+expect tf_style 0
 expect tf_mut 0
 expect kslot 1
 key w0 down

@@ -872,6 +872,8 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
             ui.redraw |= RG_BLOCKS | RG_FOOT;
         } else if (ui.page == PG_FX)
             fx_part_turn(d);         /* (0.9.2: the slot's parts; SELECT the slots) */
+        else if (ui.page == PG_GEN)
+            tf_bsnd_turn(d);         /* (TEUF: GENERATOR's ALGORITHM, the bass's sound) */
         else if (HOME_PG(ui.page))
             tf_style_turn(d);        /* (TEUF: HOME's ALGORITHM, the bass's groove) */
         else {                     /* the next or previous break */

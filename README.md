@@ -55,9 +55,9 @@ line, with no drop of its own (in a build: on its drop). The autopilot makes eve
 the blocks, the acrylic pour's cells on what sounds. **MEAT** (GLOBAL's skins): the clean one, paper with #SWAG in raw
 meat behind, zooming on the kick too.
 
-**Sampled kicks and basses.** SEL + PRESETS on HOME: the kick, HARDTEK, TEKNO A, KICKBASS D#, BOUNCE F# (the kicks
-with a key follow the track's), then the synth's 909 DRIVE. SEL + ALGORITHM on HOME: the bass's sound, SYNTH, BLADE,
-WOBBLE, STAB (played at every note of the bass line, through BASS's filter). A saved track keeps its kick and bass.
+**Sampled kicks and basses.** The kicks, in KICK's PRESET (and SEL + PRESETS on HOME): HARDTEK, TEKNO A, KICKBASS
+D#, BOUNCE F# (the kicks with a key follow the track's), then the synth's 909 and 909 DRIVE. ALGORITHM on GENERATOR
+(and SEL + ALGORITHM on HOME): the bass's sound, SYNTH, BLADE, WOBBLE, STAB (played at every note of the bass line, through BASS's filter). A saved track keeps its kick and bass.
 (`tools/make_samples.py` makes `app/samples_data.h` from the WAV files.)
 
 **GENERATOR's white keys: your tracks.** Keys 1-15: a click on an empty key keeps the track playing there, a click

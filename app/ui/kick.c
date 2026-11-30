@@ -164,34 +164,61 @@ static void kpre_extra(uint32_t p)
     if (kt_extra(p, set.ksyn, &klab.cur, set.keq))
         changed_fx();
 }
-/* LOAF BREAKER: OUT's K4 PRESET: the built-in kicks (KICK_PRESET_ORD's round, 0.9.39), then COPY KICK 1..20: that
- * memory's kick, its SYNTH and its knobs (KNOBS, CLEAN SUB, BASS, MORPH) onto the kick selected, its volume kept.
- * ui.kpreset: a built-in's table index (< KICK_PRESETS: what kick_lab_t.pre stores, + 1), or KICK_PRESETS + n, COPY K n */
-#define KPRE_N (KICK_PRESETS_ON + KICK_MEMS)   /* (the round's length) */
-static uint32_t kpre_pos(uint32_t v)     /* (ui.kpreset's place in the round; DISTORTO, out of it: INDUSTRIAL's) */
+/* TEUF: OUT's K4 PRESET (and SEL + PRESETS, SEQ's K2 on the kick: tf_kick_turn): the four sampled kicks, then the
+ * synth's 909 and 909 DRIVE; the other built-ins and COPY KICK gone. ui.kpreset: a built-in's table index
+ * (< KICK_PRESETS), or KPRE_SMP + n, the sampled kick n (set2.tf[TS_SMP]'s low nibble n + 1 while it plays) */
+#define KPRE_SMP (KICK_PRESETS + KICK_MEMS)
+#define KPRE_N (TF_KICKS + 2u)
+static uint32_t kpre_pos(uint32_t v)     /* (the kick playing's place in the round; another built-in: 909's) */
 {
-    uint32_t j;
-    if (v >= KICK_PRESETS)
-        return KICK_PRESETS_ON + (v - KICK_PRESETS) % KICK_MEMS;
-    for (j = 0; j < KICK_PRESETS_ON; j++)
-        if (KICK_PRESET_ORD[j] == (v == KICK_PRESET_DISTORTO ? 4u : v))
-            return j;
-    return 0;
+    uint32_t s = set2.tf[TS_SMP] & 15u;
+    if (s && s <= TF_KICKS)
+        return s - 1u;
+    return v == 8u ? TF_KICKS + 1u : TF_KICKS;
 }
 static uint32_t kpre_at(uint32_t pos)
 {
     pos %= KPRE_N;
-    return pos < KICK_PRESETS_ON ? KICK_PRESET_ORD[pos] : KICK_PRESETS + pos - KICK_PRESETS_ON;
+    return pos < TF_KICKS ? KPRE_SMP + pos : pos == TF_KICKS ? 0u : 8u;
 }
 static void kpre_text(char *t)
 {
-    uint32_t p = ui.kpreset;
-    if (p < KICK_PRESETS) {
-        text_cat(t, KICK_PRESET_NAME[p]);
-        return;
-    }
-    text_cat(t, "COPY K");
-    int_text((int32_t)((p - KICK_PRESETS) % KICK_MEMS) + 1, t + 6);
+    uint32_t s = set2.tf[TS_SMP] & 15u;
+    text_cat(t, s && s <= TF_KICKS ? TF_SMP[s - 1u].name : KICK_PRESET_NAME[ui.kpreset % KICK_PRESETS]);
+}
+static void kick_pre_apply(uint32_t p)   /* a built-in onto the kick playing: every layer, its effects, INTENSITY,
+                                          * its SYNTH, LAB, TOK, PRE EQ off (the volume and the steps kept); the
+                                          * sampled kick off */
+{
+    kick_t *k = &set.kick;
+    uint32_t j;
+    set2.tf[TS_SMP] &= 0xF0u;
+    ui.kpreset = (uint8_t)(p % KICK_PRESETS);
+    kick_preset(k, ui.kpreset);
+    tut_kpre++;                          /* (the TUTORIAL's count) */
+    for (j = 0; j < KS_N; j++)
+        set.ksyn[j] = 0;
+    memset(&klab.cur, 0, sizeof klab.cur);
+    memset(kx2_at(set.kslot), 0, sizeof(kick_x2_t));
+    memset(kpx_at(set.kslot), 0, sizeof(kick_px_t));
+    klab.cur.pre = (uint8_t)(ui.kpreset + 1u);
+    kpre_extra(ui.kpreset);
+    if (KICK_TERROR(k))                  /* (0.9.40, FLEXOR: a preset made with its DISTO sounds with it) */
+        set.selk_hi &= (uint8_t)~16u;
+    if (k->intensity > 0.005f)           /* (0.9.43: and with its DRIVE: DRV on again) */
+        set.selk_hi &= (uint8_t)~32u;
+    if (k->l[KL_SUB].fx != KFX_OFF)      /* (0.9.43: and with its SUB FX: SUB on again) */
+        set.selk_hi &= (uint8_t)~64u;
+    changed_kick();
+}
+static void kick_pre_go(uint32_t v)      /* the round's kick v (kpre_at) on */
+{
+    if (v >= KPRE_SMP) {
+        set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 0xF0u) | ((v - KPRE_SMP) % TF_KICKS + 1u));
+        ui.kpreset = (uint8_t)v;
+        set_dirty = 1u;
+    } else
+        kick_pre_apply(v);
 }
 static void kick_copy_from(uint32_t n)    /* (0.9.26: kick memory n's everything onto the kick playing, its volume kept: COPY
                                           * K n, SEL + ARP's paste) */
@@ -1045,50 +1072,7 @@ static void kick_knob_turn(int i, int32_t d)
     }
     if (kick_preset_knob(i)) {           /* the whole kick: every layer, its effects, INTENSITY (the kick selected,
                                           * KICK 1-10: its memory takes it); the volume and the steps kept */
-        uint32_t pos = kpre_pos(ui.kpreset);
-        if (ui.kpreset == KICK_PRESET_DISTORTO && d < 0)   /* (a kick saved from DISTORTO: back to INDUSTRIAL) */
-            pos++;
-        ui.kpreset = (uint8_t)kpre_at(pos + (d > 0 ? 1u : KPRE_N - 1u));
-        if (ui.kpreset < KICK_PRESETS) {
-            uint32_t j;
-            kick_preset(k, ui.kpreset);
-            tut_kpre++;                  /* (the TUTORIAL's count) */
-            for (j = 0; j < KS_N; j++)   /* (LOAF BREAKER: its SYNTH back to as it always was too) */
-                set.ksyn[j] = 0;
-            memset(&klab.cur, 0, sizeof klab.cur);   /* (and its KICK LAB off) */
-            memset(kx2_at(set.kslot), 0, sizeof(kick_x2_t));   /* (0.9.45: its TOK and TAIL GATE off, as the LAB) */
-            memset(kpx_at(set.kslot), 0, sizeof(kick_px_t));   /* (0.9.82: its PRE EQ and SUB SPLIT off) */
-            klab.cur.pre = (uint8_t)(ui.kpreset + 1u);   /* (the PRESET it shows, as its memory's, 0.9.2) */
-            kpre_extra(ui.kpreset);
-            if (KICK_TERROR(k))          /* (0.9.40, FLEXOR: a preset made with its DISTO sounds with it: the DST
-                                          * switch on again; its SUB DRIVE, the SUB layer's effect, is the preset's) */
-                set.selk_hi &= (uint8_t)~16u;
-            if (k->intensity > 0.005f)   /* (0.9.43: and with its DRIVE: DRV on again) */
-                set.selk_hi &= (uint8_t)~32u;
-            if (k->l[KL_SUB].fx != KFX_OFF)   /* (0.9.43: and with its SUB FX: SUB on again) */
-                set.selk_hi &= (uint8_t)~64u;
-        } else {                         /* (COPY KICK n: that memory's, if it is another) */
-            uint32_t n = (ui.kpreset - KICK_PRESETS) % KICK_MEMS, j;
-            float vol = k->volume;
-            kick_value(i, t);
-            if (n == set.kslot % KICK_MEMS) {
-                app_say(t, "(THIS ONE)");
-                ui.redraw |= RG_FOOT;
-                return;
-            }
-            *k = (*kmem_at(n));
-            k->volume = vol;
-            for (j = 0; j < KS_N; j++)
-                set.ksyn[j] = ksmem_at(n)[j];
-            kx_get(n);
-            kfx_get(n);                  /* (0.9.26: its FX section too) */
-            changed_fx();
-            klab.cur = (*klmem_at(n));      /* (LOAF BREAKER: its KICK LAB too) */
-            app_say(t, "ON THIS KICK");
-            ui.redraw |= RG_BLOCKS | RG_FOOT;
-            changed_kick();
-            return;
-        }
+        kick_pre_go(kpre_at(kpre_pos(ui.kpreset) + (d > 0 ? 1u : KPRE_N - 1u)));
         kick_value(i, t);
         app_say("KICK PRESET", t);
         ui.redraw |= RG_BLOCKS | RG_FOOT;

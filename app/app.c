@@ -16,6 +16,7 @@
 #include "brk_math.h"
 #include "brk_synth.h"
 #include "kick.h"
+#include "samples_data.h"               /* TEUF: the sampled kicks and basses (tools/make_samples.py) */
 #include "ovl.h"
 #include "perc.h"
 #include "teuf.h"

@@ -7,8 +7,6 @@
 #define TFF_ACID_OFF 1u                  /* set2.tf[TS_FLAGS]: the acid switched off, */
 #define TFF_BASS_OFF 2u                  /* the bass, */
 #define TFF_LOCK 4u                      /* the music held as it is: no variation, no new section at a drop */
-#include "../samples_data.h"           /* (the sampled kicks and basses: tools/make_samples.py) */
-
 /* AUTO DROP: off, every 32, 64, 128 bars; PARTY: every 64, every other drop a new track, a new track at power on */
 #define TF_PARTY 4u
 #define TF_FAV 0xA5u
@@ -340,19 +338,15 @@ static void tf_push(const brk_status_t *st)
     tf_set(&s);
 }
 
-/* the kicks (SEL + PRESETS, and PRESETS on the KICK pages): the four sampled ones, then the synth's 909 DRIVE (KICK 2) */
+/* the kicks (SEL + PRESETS, SEQ's K2 on the kick lane): OUT's PRESET round (ui/kick.c: the four sampled ones, 909,
+ * 909 DRIVE) */
 static void tf_kick_turn(int32_t d)
 {
-    uint32_t k = set2.tf[TS_SMP] & 15u, pos = k && k <= TF_KICKS ? k - 1u : TF_KICKS;
-    pos = (pos + (d > 0 ? 1u : TF_KICKS)) % (TF_KICKS + 1u);
-    set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 0xF0u) | (pos < TF_KICKS ? pos + 1u : 0u));
-    if (pos == TF_KICKS) {
-        if (set.kslot % KICK_MEMS != 1u)
-            kick_mem_go(1u);
-        app_say("KICK", "909 DRIVE");
-    } else
-        app_say("KICK", TF_SMP[pos].name);
-    set_dirty = 1u;
+    uint32_t s;
+    kick_pre_go(kpre_at(kpre_pos(ui.kpreset) + (d > 0 ? 1u : KPRE_N - 1u)));
+    s = set2.tf[TS_SMP] & 15u;
+    app_say("KICK", s && s <= TF_KICKS ? TF_SMP[s - 1u].name : KICK_PRESET_NAME[ui.kpreset % KICK_PRESETS]);
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 /* the bass's sound (SEL + ALGORITHM on HOME): the synth's saw, then the sampled ones */
 static void tf_bsnd_turn(int32_t d)
