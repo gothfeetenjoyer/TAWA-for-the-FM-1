@@ -36,6 +36,9 @@ below.
   sixteen tweaks (`tf_key`, `TW_*`): NEW TRACK, NEW ACID, NEW BASS, NEW DRUMS, ACID, BASS, HATS, CLAP (switches),
   ACID +12, SQUELCH, SLIDE (held), FILL (held: the snare and hats saved, put back), ECHO (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
+- **Samples** (`app/samples_data.h`, `tools/make_samples.py`, mu-law 44.1 kHz): four kicks (`kick_set_sample`: the
+  kick engine plays the sample from each hit, its synth idle) and three basses (`tf_sound_t.bpcm`: the bass voice reads
+  it in place of its saw, through its filter), chosen in `set2.tf[TS_SMP]` (kick low nibble, bass high, 0 the synth).
 - **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909
   DRIVE, `tf_kick_start`), 175 BPM, skin CHAIR (index 10). The art: `tools/make_teuf_art.py` (procedural, no photo).

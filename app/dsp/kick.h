@@ -191,6 +191,9 @@ void kick_set_beat(float spb);           /* render, each block: samples a beat (
 void kick_set_clean_sub(float amount);
 /* render: n samples into out (overwritten); hits at the sample offsets at[0..nat-1] (rising) */
 void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat);
+/* TEUF: a sampled kick (mu-law, 44.1 kHz; teuf.h's tf_ulaw) played from every hit at rate (1: as recorded), at the
+ * kick's volume, the synth idle; 0: the synth. Main loop */
+void kick_set_sample(const uint8_t *pcm, uint32_t len, float rate);
 /* LOAF BREAKER: the next render's speed, a sample each (0..1: the VINYL BREAK slowing the kick like a record), or 0
  * (as it is). Set from the render, before kick_render */
 void kick_speed(const float *sp);

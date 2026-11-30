@@ -31,7 +31,11 @@ typedef struct {
     uint8_t mute;                        /* bit v: voice v faded out */
     uint8_t hold;                        /* TF_HOLD_* */
     uint8_t rsv;
+    const uint8_t *bpcm;                 /* a sampled bass (mu-law, 44.1 kHz) played at every note, 0: the saw; */
+    uint32_t blen;                       /* its samples, */
+    float bmidi;                         /* its pitch (MIDI) */
 } tf_sound_t;
+extern float tf_ulaw[256];               /* a mu-law byte as -1..1 (tf_init; the sampled kick's too) */
 
 void tf_init(void);
 void tf_set(const tf_sound_t *s);

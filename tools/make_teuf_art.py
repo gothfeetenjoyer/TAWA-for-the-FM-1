@@ -336,7 +336,7 @@ def main():
         f.write(tile_c("FOIL_PX", tiles["foil"], "the foil, 64 x 64"))
         f.write(tile_c("CELL_PX", tiles["cell"], "the acid pour's cells, 64 x 64"))
         f.write(tile_c("FLESH_PX", tiles["flesh"], "glossy flesh, 64 x 64"))
-        f.write(tile_c("RAW_PX", meat_tile(128, 31), "MEAT's raw meat, 128 x 128"))
+        f.write(tile_c("RAW_PX", meat_tile(64, 31), "MEAT's raw meat, 64 x 64"))
         bits = np.packbits(swag_mask(7), axis=1, bitorder="little").reshape(-1)
         f.write(f"/* MEAT's #SWAG, 240 x 240, a bit a pixel (30 bytes a row) */\nstatic const uint8_t SWAG_BITS[{len(bits)}] = {{\n")
         for i in range(0, len(bits), 24):
@@ -346,7 +346,7 @@ def main():
         from PIL import Image
         Image.fromarray(np.tile(m, (2, 2, 1)).astype(np.uint8)).save(a.preview / "meat.png")
         sw = swag_mask(7)[..., None]
-        raw = np.tile(meat_tile(128, 31), (2, 2, 1))[:240, :240]
+        raw = np.tile(meat_tile(64, 31), (4, 4, 1))[:240, :240]
         Image.fromarray(np.where(sw, raw, np.array([244, 241, 238.0])).astype(np.uint8)).save(a.preview / "swag.png")
         Image.fromarray(np.concatenate([np.tile(t, (2, 2, 1)) for t in tiles.values()], 1).astype(np.uint8)).save(
             a.preview / "tiles.png")

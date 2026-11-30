@@ -5,6 +5,7 @@
 #include "kick.h"
 #include "brk.h"
 #include "brk_math.h"
+#include "teuf.h"
 
 const char *const KICK_LAYER_NAME[KICK_LAYERS] = {"SUB", "PUNCH", "GRIT", "CLICK"};
 const char *const KICK_FX_NAME[KICK_FX] = {"OFF", "DRIVE", "CRUNCH", "FILTER", "RING MOD"};
@@ -840,6 +841,17 @@ BRK_COLD void kick_init(void)
 
 BRK_COLD void kick_set(const kick_t *k) { *(kick_t *)&p_k = *k; }
 void kick_hit(void) { p_hits++; }
+static const uint8_t *volatile p_pcm;   /* TEUF: the sampled kick, 0 none; its length, its rate; where it plays */
+static volatile uint32_t p_plen;
+static volatile float p_prate;
+static float sph = 1e9f;
+void kick_set_sample(const uint8_t *pcm, uint32_t len, float rate)
+{
+    p_pcm = 0;                           /* (the render: the synth for a block, never half of it) */
+    p_plen = len;
+    p_prate = rate;
+    p_pcm = pcm;
+}
 void kick_speed(const float *sp) { ks_sp = sp; }
 static const float *ks_pm;               /* (crossbreed) the next render's hits' pitches (kick_pitches), 0 none */
 void kick_pitches(const float *pm) { ks_pm = pm; }
@@ -866,6 +878,31 @@ void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
     kick_lab_t lab = *(const kick_lab_t *)&p_lab;
     kc_t c, c2;
     uint32_t i, j = 0;
+    if (p_pcm) {                         /* TEUF: the sampled kick, from every hit */
+        const uint8_t *pcm = p_pcm;
+        uint32_t len = p_plen;
+        float r = p_prate, vol = k.volume;
+        if (p_hits != hits_seen) {
+            hits_seen = p_hits;
+            sph = 0.0f;
+        }
+        for (i = 0; i < n; i++) {
+            uint32_t q;
+            while (j < nat && at[j] <= i) {
+                sph = 0.0f;
+                j++;
+            }
+            q = (uint32_t)sph;
+            if (q + 1u < len) {
+                float a = tf_ulaw[pcm[q]];
+                out[i] = vol * (a + (sph - (float)q) * (tf_ulaw[pcm[q + 1u]] - a));
+                sph += r;
+            } else
+                out[i] = 0.0f;
+        }
+        kv.last = ks_last = 0.0f;
+        return;
+    }
     st_on = p_aon && lab.src;
     if (p_hits != hits_seen) {           /* a MIDI note: now */
         hits_seen = p_hits;
