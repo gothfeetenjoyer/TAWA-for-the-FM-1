@@ -1,6 +1,7 @@
 # TEUF: the saved tracks and BACK on GENERATOR's white keys, PARTY on its K4. Stopped: a click on an empty key keeps
 # the track there, held 2 s the one playing over it, a double click deletes it; NEW TRACK, then BACK, the one before; a tap on a kept key plays it (BACK after it: the one before it).
-# PARTY, saved, a restart: the saved tracks still there, a new track at power on.
+# PARTY, saved, a restart: the saved tracks still there, a new track at power on. The composition (WAITING FOR YOU)
+# on key 15 from the first power on: played, its tempo and its kick; deleted, it doesn't come back.
 #   app/build/host/tawa_host tests/scenarios/teuf_tracks.txt app/build/scenarios
 wait 4200
 expect tf_nh 0
@@ -10,7 +11,7 @@ expect page 1
 key w0 down
 key w0 up
 wait 500
-expect tf_favs 1
+expect tf_favs 16385
 key w15 down
 key w15 up
 expect tf_nh 0
@@ -36,10 +37,10 @@ key w3 down
 wait 900
 key w3 up
 wait 500
-expect tf_favs 9
+expect tf_favs 16393
 key w3 down
 wait 2100
-expect tf_favs 9
+expect tf_favs 16393
 key w3 up
 wait 500
 expect tf_nh 1
@@ -49,12 +50,12 @@ wait 100
 key w3 down
 key w3 up
 wait 500
-expect tf_favs 1
+expect tf_favs 16385
 expect tf_nh 1
 key w3 down
 key w3 up
 wait 500
-expect tf_favs 9
+expect tf_favs 16393
 turn K4 2 10
 expect tf_auto 4
 peakreset
@@ -73,5 +74,27 @@ reboot
 wait 4200
 expect tf_auto 4
 expect tf_nh 1
-expect tf_favs 9
+expect tf_favs 16393
 shot teuf_tracks.png
+expect page 1
+key w14 down
+key w14 up
+wait 500
+expect tf_kind 64
+expect tempo10 1500
+tap PLAY
+wait 3000
+expect peak_db_min -30
+tap PLAY
+wait 300
+key w14 down
+key w14 up
+wait 100
+key w14 down
+key w14 up
+wait 500
+expect tf_favs 9
+wait 1000
+reboot
+wait 4200
+expect tf_favs 9

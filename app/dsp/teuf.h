@@ -31,6 +31,7 @@ typedef struct {
     uint8_t mute;                        /* bit v: voice v faded out */
     uint8_t hold;                        /* TF_HOLD_* */
     uint8_t rsv;
+    int8_t prog[4];                      /* the bass transposed bar by bar over the four (a composition's chords) */
     const uint8_t *bpcm;                 /* a sampled bass (mu-law, 44.1 kHz) played at every note, 0: the saw; */
     uint32_t blen;                       /* its samples, */
     float bmidi;                         /* its pitch (MIDI) */

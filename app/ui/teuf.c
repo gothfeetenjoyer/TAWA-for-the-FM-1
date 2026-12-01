@@ -41,6 +41,7 @@ static struct {
     uint32_t fav_t, tap_t;
     uint8_t hist[4][16];
     uint32_t ks_seen;                    /* (the sampled kick sent: its number, the key) */
+    uint8_t ckick;                       /* (a composition's kick in the pattern) */
     uint8_t fill;                        /* FILL held: the pattern's snare and hats as they were (fsn, fhat, fpat + 1) */
     uint8_t fpat;
     uint32_t fsn[4], fhat[4], fhash;
@@ -85,6 +86,49 @@ static uint32_t tf_dhash(void)
     return h;
 }
 /* the drums playing are the generator's, as it left them (not programmed, not changed in SEQ since) */
+/* the compositions: a player's track written note by note (TS_KIND's bits 6-7: composition + 1), its bass, acid and
+ * drums (a NEW BASS, ACID or DRUMS: that part generated instead, TS_TB / TA / TD), its kick over four bars, its bass's
+ * chords bar by bar, its tempo (on its recall) */
+typedef struct {
+    const char *name;
+    uint16_t bpm10;
+    int8_t prog[4];
+    uint16_t kick[4];
+    tf_pat_t bass, acid;
+    tf_drums_t drums;
+} tf_comp_t;
+#define TF_O TF_ON
+static const tf_comp_t TF_COMP[1] = {
+    /* WAITING FOR YOU (strudel.cc, its author's, 150 BPM): the saw bass in octaves on the eighths, C Bb F Eb bar by
+     * bar; the kick and the clap together, four to the floor then pushed (beats 3's last 16th, 4's "and"); the acid a
+     * sawtooth's 16ths, its filter shut and screaming. Left out: its vocal sample (alexg:2), its arrangement (the
+     * player's: BREAKDOWN, BASS, CLAP, ACID) */
+    {"WAITING FOR YOU", 1500u, {0, -2, 5, 3}, {0x1111u, 0x4911u, 0x4911u, 0x1111u},
+     {{0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0},
+      {TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0}, 16u},
+     {{0}, {TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O}, 16u},
+     {{0u, 0u, 0u, 0u}, {0x1111u, 0x4911u, 0x4911u, 0x1111u}, {0u, 0u, 0u, 0u}, 0u}},
+};
+#define TF_NCOMP (sizeof TF_COMP / sizeof TF_COMP[0])
+static const tf_comp_t *tf_comp_of(const uint8_t *t)
+{
+    uint32_t c = t[TS_KIND] >> 6;
+    return c && c <= TF_NCOMP ? &TF_COMP[c - 1u] : 0;
+}
+static void tf_comp_fav(uint8_t *f, uint32_t c)   /* (composition c as a saved track: its knobs, its key) */
+{
+    memset(f, 0, 16u);
+    f[TS_TAG] = TF_FAV;
+    f[TS_SEED0] = (uint8_t)(c + 1u);
+    f[TS_ENERGY] = 70u;
+    f[TS_ACID] = 75u;
+    f[TS_BASS] = 60u;
+    f[TS_MUT] = 15u;
+    f[TS_ROOT] = 3u;                     /* (C) */
+    f[TS_AUTO] = 2u;
+    f[TS_KIND] = (uint8_t)((c + 1u) << 6);
+}
+
 static int tf_drums_mine(void) { return tg.dpat == set.pattern % NPAT + 1u && tg.dhash == tf_dhash(); }
 
 /* the drums d into the pattern playing: the hat (open on its offbeats), the clap and the snare over four bars; the kick
@@ -96,10 +140,19 @@ static void tf_drums_out(const tf_drums_t *d)
     for (b = 0; b < 4u; b++)
         kick |= kick_bar(p, b);
     PAT_LEN(p) = (uint8_t)(PAT_LEN(p) | LEN64[DR_SNARE] | LEN64[DR_HAT] | LEN64[DR_CLAP]);
-    if (!kick) {
-        PAT_LEN(p) = (uint8_t)((PAT_LEN(p) & ~PAT_KICK16) | PAT_KICK32);
-        for (b = 0; b < 4u; b++)
-            kick_bar_set(p, b, 0x1111u);
+    {
+        const tf_comp_t *c = tf_comp_of(set2.tf);
+        if (c && !set2.tf[TS_TD]) {      /* (a composition's kick, its four bars; let go: four to the floor again) */
+            PAT_LEN(p) = (uint8_t)(PAT_LEN(p) & ~(PAT_KICK16 | PAT_KICK32));
+            for (b = 0; b < 4u; b++)
+                kick_bar_set(p, b, c->kick[b]);
+            tg.ckick = 1u;
+        } else if (!kick || tg.ckick) {
+            PAT_LEN(p) = (uint8_t)((PAT_LEN(p) & ~PAT_KICK16) | PAT_KICK32);
+            for (b = 0; b < 4u; b++)
+                kick_bar_set(p, b, 0x1111u);
+            tg.ckick = 0u;
+        }
     }
     for (b = 0; b < 4u; b++) {
         drum_bar_set(p, DR_HAT, b, (uint32_t)d->hat[b] | d->oh);
@@ -130,9 +183,19 @@ static void tf_gen(int force)
 {
     uint32_t s = tf_seed();
     float e = tf_pct(TS_ENERGY);
-    tf_gen_bass(&tg.base[TF_BASS], s ^ (uint32_t)set2.tf[TS_TB] * 0x9E37u, e, set2.tf[TS_STYLE] % TFB_N);
-    tf_gen_acid(&tg.base[TF_ACID], s ^ (uint32_t)set2.tf[TS_TA] * 0x7F4Bu, e);
-    tf_gen_drums(&tg.dbase, s ^ (uint32_t)set2.tf[TS_TD] * 0x3C6Fu, e, set2.tf[TS_KIND]);
+    const tf_comp_t *c = tf_comp_of(set2.tf);
+    if (c && !set2.tf[TS_TB])
+        tg.base[TF_BASS] = c->bass;
+    else
+        tf_gen_bass(&tg.base[TF_BASS], s ^ (uint32_t)set2.tf[TS_TB] * 0x9E37u, e, set2.tf[TS_STYLE] % TFB_N);
+    if (c && !set2.tf[TS_TA])
+        tg.base[TF_ACID] = c->acid;
+    else
+        tf_gen_acid(&tg.base[TF_ACID], s ^ (uint32_t)set2.tf[TS_TA] * 0x7F4Bu, e);
+    if (c && !set2.tf[TS_TD])
+        tg.dbase = c->drums;
+    else
+        tf_gen_drums(&tg.dbase, s ^ (uint32_t)set2.tf[TS_TD] * 0x3C6Fu, e, set2.tf[TS_KIND] & 63u);
     tf_pattern(TF_BASS, &tg.base[TF_BASS]);
     tf_pattern(TF_ACID, &tg.base[TF_ACID]);
     tg.drums_due = force ? 2u : 1u;
@@ -213,6 +276,10 @@ static void tf_put(const uint8_t *k, int keep)   /* a track back (BACK, a saved 
     t[TS_AUTO] = au;
     t[TS_FLAGS] = (uint8_t)((t[TS_FLAGS] & ~TFF_LOCK) | lock);
     tg.nx.root = k[TS_ROOT];
+    if (tf_comp_of(t) && !ext_active()) {   /* (a composition: its tempo) */
+        set.tempo_x10 = tf_comp_of(t)->bpm10;
+        changed();
+    }
     tf_gen(1);
     tg.nx.on = 2u;                       /* (its key on the bar line, or at once stopped: tf_poll) */
     set_dirty = 1u;
@@ -222,7 +289,7 @@ static void tf_fav_click(uint32_t i)      /* (a click, no double: a kept track p
     uint8_t *f = set2.fav[i % 15u];
     if (f[TS_TAG] == TF_FAV) {
         tf_put(f, 1);
-        app_say("SAVED TRACK", TF_KEY_NAME[f[TS_ROOT] % 12u]);
+        app_say("SAVED TRACK", tf_comp_of(f) ? tf_comp_of(f)->name : TF_KEY_NAME[f[TS_ROOT] % 12u]);
         return;
     }
     memcpy(f, set2.tf, 16u);
@@ -318,6 +385,12 @@ static void tf_push(const brk_status_t *st)
     s.hold = (uint8_t)((tg.held >> TW_OCT & 1u ? TF_HOLD_OCT : 0u) | (tg.held >> TW_SQUELCH & 1u ? TF_HOLD_SQUELCH : 0u) |
                        (tg.held >> TW_SLIDE & 1u ? TF_HOLD_SLIDE : 0u));
     s.rsv = 0u;
+    {
+        const tf_comp_t *c = tf_comp_of(set2.tf);
+        uint32_t i;
+        for (i = 0; i < 4u; i++)
+            s.prog[i] = (int8_t)(c && !set2.tf[TS_TB] ? c->prog[i] : 0);
+    }
     {                                    /* the sampled bass and kick (TS_SMP: the bass's + 1 high, the kick's + 1 low;
                                           * 0 the synth's); a kick with a key repitched to the track's, -6..+5 */
         uint32_t b = set2.tf[TS_SMP] >> 4, k = set2.tf[TS_SMP] & 15u, ks = k | (uint32_t)s.root << 4;
@@ -361,8 +434,18 @@ static void tf_bsnd_turn(int32_t d)
 /* boot (app_init, after the settings): untagged (a new FM-1, an older save) the defaults; the music of the seed */
 static void tf_boot(void)
 {
+    uint32_t c, i;
     if (set2.tf[TS_TAG] != TFS_TAG)
         tf_defaults();
+    for (c = 0; c < TF_NCOMP; c++)      /* (a composition not given yet: on the last free key of GENERATOR's, once) */
+        if (!(set2.gift >> c & 1u))
+            for (i = 15u; i--;)
+                if (set2.fav[i][TS_TAG] != TF_FAV) {
+                    tf_comp_fav(set2.fav[i], c);
+                    set2.gift |= (uint8_t)(1u << c);
+                    tg.fav_dirty = 1u;
+                    break;
+                }
     tg.rnd = tf_seed() * 2654435761u + 1u;
     tg.bar = ~0u;
     tg.drop_seen = drop_n;
