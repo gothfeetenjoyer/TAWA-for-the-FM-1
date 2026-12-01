@@ -88,10 +88,10 @@ static void mix_picture(int32_t top)
 #else
 #define MX_K4 "SPEAKER"                  /* (0.9.98) */
 #endif
-    static const char *const NAME[5][4] = {{"BREAK", "KICK", "PERC", MX_K4}, {"FX", "DRUMS", "DUCKS", "ROLL"},
+    static const char *const NAME[5][4] = {{"SYNTH", "KICK", "PERC", MX_K4}, {"FX", "DRUMS", "DUCKS", "ROLL"},
                                            {"COMP", "RATIO", "DUCK", "MAX OUT"},
                                            {"C ATTACK", "C RELEASE", "D RELEASE", "DUCKS"},
-                                           {"BREAK FLT", "DRUM FLT", "RESO", "KICK SW"}};
+                                           {"SYNTH FLT", "DRUM FLT", "RESO", "KICK SW"}};
     uint32_t c;
     cv_oy = -top;                        /* (this strip's rows of the picture) */
     for (c = 0; c < 4u; c++) {
@@ -152,7 +152,7 @@ static void mix_picture(int32_t top)
             cv_text(70, 67, &FONT_XS, "AROUND", thru ? C_GRAY : C_BLACK);
         }
         {                                /* (0.9.64, FLEXOR: what DUCK ducks, the one taken lit; DUCK itself off: dim) */
-            static const char *const DN[3] = {"BREAK", "PERC", "BOTH"};
+            static const char *const DN[3] = {"SYNTH", "PERC", "BOTH"};
             static const uint8_t DC[3] = {0u, 2u, 1u};
             uint32_t j;
             for (j = 0; j < 3u; j++) {

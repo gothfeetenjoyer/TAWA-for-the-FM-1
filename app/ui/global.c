@@ -753,7 +753,7 @@ static void global_part(uint32_t g)      /* GLO (again: the next part) and ALGOR
 /* LOAF BREAKER (0.9.2, FLEXOR): HOME's SETTINGS, the waveform's settings where it is played: K1 VIEW (the waveform or
  * the slices; HOME held still flips it), K2 WAVE TYPE (REKORDBOX, SERATO; SYSTEM EFFECTS' K3 until 0.9.24), K3 WAVE ZOOM (SYSTEM
  * SETUP's K2 until 0.9.1), K4 BREAK TIME (SYSTEM MIDI's K4 until 0.9.1). VIEW saved in bkeys.bk[BK_VIEW] */
-static const char *const HSET_NAME[4] = {"VIEW", "WAVE TYPE", "WAVE ZOOM", "BREAK TIME"};
+static const char *const HSET_NAME[4] = {"", "WAVE TYPE", "WAVE ZOOM", ""};   /* (TEUF: VIEW, BREAK TIME gone) */
 static void hset_value(int i, char *t)
 {
     t[0] = 0;
@@ -763,6 +763,8 @@ static void hset_value(int i, char *t)
 static void hset_turn(int i, int32_t d)
 {
     char t[16];
+    if (i == 0 || i == 3)                /* (TEUF: VIEW's slices, BREAK TIME: the break's, gone) */
+        return;
     if (i == 0) {
         ui.blocks = d > 0 ? 1u : 0u;     /* (right the slices, left the waveform) */
         set.bkeys.bk[BK_VIEW] = ui.blocks;
@@ -1073,6 +1075,8 @@ static void draw_hset(void)
     for (i = 0; i < 4u; i++) {
         int32_t x = 2 + (int32_t)i * 60;
         cv_rect(x, 0, 56, 50, C_BLOCK);
+        if (!HSET_NAME[i][0])            /* (TEUF: a knob gone, its card empty) */
+            continue;
         {                                /* (the name a word a line: the card's width) */
             const char *n = HSET_NAME[i];
             uint32_t j = 0u;

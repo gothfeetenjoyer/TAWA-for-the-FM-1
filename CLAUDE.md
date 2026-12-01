@@ -38,7 +38,12 @@ below.
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
 - **Samples** (`app/samples_data.h`, `tools/make_samples.py`, mu-law 44.1 kHz): four kicks (`kick_set_sample`: the
   kick engine plays the sample from each hit, its synth idle) and three basses (`tf_sound_t.bpcm`: the bass voice reads
-  it in place of its saw, through its filter), chosen in `set2.tf[TS_SMP]` (kick low nibble, bass high, 0 the synth).
+  it in place of its saw, through its filter), chosen in `set2.tf[TS_SMP]` (kick low nibble, bass high, 0 the synth). EDIT on a sampled kick: `kick_render`'s sample path
+  reads DRIVE (`intensity`), DISTO (`KICK_TERROR`), TAIL (the SUB's decay: its length) and P DROP (`KS_DROP`: its pitch);
+  `kick_pre_go` sets them neutral when one is picked.
+- **Gone** (LOAF BREAKER's, the break's): HOME's SPLIT and CHAOS (SELECT: PERFORM, GENERATOR), HOME held's SLICES view
+  (the waveform always), SEL + EDIT's BREAK page (KICK, DRUMS), GLO SETTINGS' VIEW and BREAK TIME, the TUTORIAL and the
+  first question (`ui/tutor.c` stubs), the DEMO. The break's channel, which carries TEUF's synths, is named SYNTH.
 - **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909
   DRIVE, `tf_kick_start`), 175 BPM, skin CHAIR (index 10). The art: `tools/make_teuf_art.py` (procedural, no photo).

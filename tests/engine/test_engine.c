@@ -3021,6 +3021,46 @@ static void tf_sound_def(tf_sound_t *s)
     s->bass = 0.5f;
     s->level[TF_BASS] = s->level[TF_ACID] = 1.0f;
 }
+static void test_kick_sample(void)       /* TEUF: a sampled kick, EDIT's knobs at their ends: sounds, bounded, TAIL shorter */
+{
+    static uint8_t pcm[8000];
+    kick_t k;
+    int8_t syn[KS_N] = {0};
+    uint32_t i, last = 0u, last0;
+    float pk;
+    for (i = 0; i < 8000u; i++)          /* (a decaying 60 Hz sine, mu-law-ish around 128) */
+        pcm[i] = (uint8_t)(128.0f + 120.0f * sinf(6.2831853f * 60.0f * (float)i / 44100.0f) * (1.0f - (float)i / 8000.0f));
+    kick_preset(&k, 0u);
+    k.volume = 1.0f;
+    k.intensity = 0.0f;
+    k.l[KL_SUB].decay = 1.0f;
+    kick_set_synth(syn);
+    kick_set_sample(pcm, 8000u, 1.0f);
+    pk = kick_run(&k, 12000u, 100u);
+    for (i = 0; i < 12000u; i++)
+        if (kick_buf[i] != 0.0f)
+            last = i;
+    last0 = last;
+    CHECK(pk > 0.3f && pk <= 1.0f, "kick sample: plain, peak %.3f", (double)pk);
+    k.intensity = 1.0f;
+    k.l[KL_SUB].decay = 0.0f;
+    k.l[KL_SUB].rsv[0] = 100u;           /* (DISTO) */
+    syn[KS_DROP] = 50;
+    kick_set_synth(syn);
+    pk = kick_run(&k, 12000u, 100u);
+    last = 0u;
+    for (i = 0; i < 12000u; i++) {
+        CHECK(kick_buf[i] == kick_buf[i], "kick sample: NaN at %u", i);
+        if (kick_buf[i] != 0.0f)
+            last = i;
+    }
+    CHECK(pk > 0.3f && pk <= 1.0f && last < last0 / 2u, "kick sample: driven, short, up: peak %.3f, end %u of %u",
+          (double)pk, last, last0);
+    kick_set_sample(0, 0u, 1.0f);
+    syn[KS_DROP] = 0;
+    kick_set_synth(syn);
+}
+
 static void test_teuf(void)
 {
     tf_sound_t s;
@@ -3254,6 +3294,7 @@ int main(int argc, char **argv)
 {
     if (argc > 1)
         outdir = argv[1];
+    test_kick_sample();
     test_teuf();
     test_straight();
     test_tempo_accuracy();

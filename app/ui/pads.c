@@ -4,8 +4,8 @@
 
 /* -------------------------------------------------- the pads' own settings --- */
 static void ovl_push(void);              /* (ovl.c) */
-static const char *const THRU_NAME[4] = {"BOTH", "BREAK", "KICK", "BOTH"};   /* VINYL's THRU */
-static const char *const ARP_THRU[4] = {"THRU", "BREAK", "KICK", "THRU"};   /* (0.9.29, FLEXOR: what the ARP's effects take,
+static const char *const THRU_NAME[4] = {"BOTH", "SYNTH", "KICK", "BOTH"};   /* VINYL's THRU */
+static const char *const ARP_THRU[4] = {"THRU", "SYNTH", "KICK", "THRU"};   /* (0.9.29, FLEXOR: what the ARP's effects take,
                                           * ovl_pad 6-7: 0 the whole mix, 1 the break, 2 the kick; also LFO's LEVELS K4, SENDS K3) */
 static void arp_thru_turn(uint32_t e, int32_t d)   /* BREAK, KICK, THRU in that order (FLEXOR); 0.9.50, FLEXOR: each
                                           * effect its own (app.c arp_route), saved */
@@ -95,7 +95,7 @@ static int ovl_pad_on(void);
 /* LOAF BREAKER: the three roll pads' THRU (MIX › SENDS K4 since 0.9.40, FLEXOR: their K2 the break's filter, to roll
  * and filter at once; K2 0.245-0.9.39; set.pads.rsv[0]): 0 BREAK (the roll as ever), 1 KICK (the kick rolled
  * at the pad's rate, the break left alone), 2 BOTH. kroll: the pad rolling the kick (app.c's render) */
-static const char *const ROLL_THRU_NAME[3] = {"BREAK", "KICK", "BOTH"};
+static const char *const ROLL_THRU_NAME[3] = {"SYNTH", "KICK", "BOTH"};
 static uint8_t roll_held = 0xFFu;        /* the roll pad held (0xFF none) */
 static uint8_t roll_sel;                 /* (pressed with SEL held: the kick alone, whatever THRU says) */
 static void roll_thru_now(void)          /* (THRU turned while a roll pad is held: at once) */
@@ -143,7 +143,7 @@ static uint32_t bk_fn_shown(uint32_t j)
 }
 static uint8_t half_lat;                 /* LOAF BREAKER: HALF SPEED latched on (its LATCH: K3) */
 static uint16_t pad_latched;             /* (0.9.26: REVERSE, FREEZE, GATE, RANDOM latched on, bit by pad) */
-static const char *const FTHRU_NAME[3] = {"BREAK", "DRUMS", "BOTH"};
+static const char *const FTHRU_NAME[3] = {"SYNTH", "DRUMS", "BOTH"};
 /* what K1-K4 tune while a pad is held, by pad (brk.h PAD_*); 0: that knob does nothing for it */
 static const char *const PAD_KNOB[BKF_N][4] = {   /* (LOAF BREAKER: by function, app.c BKF_*) */
     {"RATE", "BRK FLT", "DRUM FLT", "DECAY"}, {"RATE", "BRK FLT", "DRUM FLT", "DECAY"}, {"RATE", "BRK FLT", "DRUM FLT", "DECAY"},
@@ -172,7 +172,7 @@ static const char *const PAD_KNOB[BKF_N][4] = {   /* (LOAF BREAKER: by function,
 static const char *const PAD_TITLE[BKF_N] = {"ROLL", "ROLL", "ROLL", "REVERSE", "FREEZE", "HALF SPEED",
                                               "VINYL BREAK", "GATE", "RANDOM", "FILTER", "DUB", "OVERLAY", "KICKS OFF",
                                               "DISTO", "SUB FX", "DRIVE", "KICKS X2", "KICKS X4", "KICK TRIPLETS",
-                                              "SUB DRIVE", "KILL BREAK", "CHAOS", "SPLIT", "KICK", "SNARE", "HAT",
+                                              "SUB DRIVE", "KILL SYNTH", "CHAOS", "SPLIT", "KICK", "SNARE", "HAT",
                                               "CLAP", "SUB SPLIT", "MOTION", "PRE EQ", "KILL DRUMS", "KILL SNARE",
                                               "KILL HAT", "KILL CLAP"};
 static const char *const FRZ_LEN_NAME[4] = {"SLICE", "1/2", "1/4", "1/8"};
@@ -746,7 +746,7 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
         break;
     }
     case BKF_KBR: {                      /* (0.9.58: KILL BREAK: its shape, the break's level falling as its MODE says) */
-        static const char *const KD[KB_N] = {"THE BREAK FADES OUT", "THE BREAK CUT AT ONCE", "OUT AT THE BAR'S END,",
+        static const char *const KD[KB_N] = {"THE SYNTHS FADE OUT", "THE SYNTHS CUT AT ONCE", "OUT AT THE BAR'S END,",
                                              "TO ITS LOOP'S END, THEN FADES OUT"};
         uint32_t mo = kb_mode();
         for (i = 0; i < 200; i++) {      /* (its level over time: down the ramp, the step, or at the bar's end) */

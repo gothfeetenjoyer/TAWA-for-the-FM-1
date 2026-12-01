@@ -459,12 +459,12 @@ enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_KICK, PG_MIX, PG_SEQ, PG_PERC, PG_T
                                           * TRACKS, PLAY, DROP where TAP TEMPO was) */
 /* LOAF BREAKER (11 Nov 2026): the black keys' functions' names (app.c BKF_*), as the strip shows them */
 static const char *const BKF_NAME[BKF_N] = {"R8", "R16", "R32", "REV", "FRZ", "HLF", "VNL", "GAT", "RND", "FLT", "DUB",
-                                            "ARP", "KIL", "DST", "SUB", "DRV", "X2", "X4", "TRI", "SDR", "KBR", "CHS", "SPL",
+                                            "ARP", "KIL", "DST", "SUB", "DRV", "X2", "X4", "TRI", "SDR", "KSY", "CHS", "SPL",
                                             "KCK", "SNR", "HAT", "CLP", "XSB", "MOT", "PEQ", "KDR", "KSN", "KHH", "KCP"};
 static const char *const BKF_LONG[BKF_N] = {"ROLL 1/8", "ROLL 1/16", "ROLL 1/32", "REVERSE", "FREEZE", "HALF SPEED",
                                             "VINYL BREAK", "GATE", "RANDOM", "FILTER", "DUB", "ARP (OVERLAY)",
                                             "KICKS OFF", "DISTO", "SUB FX", "DRIVE", "KICKS X2",
-                                            "KICKS X4", "KICK TRIPLETS", "SUB DRIVE", "KILL BREAK", "CHAOS", "SPLIT",
+                                            "KICKS X4", "KICK TRIPLETS", "SUB DRIVE", "KILL SYNTH", "CHAOS", "SPLIT",
                                             "KICK", "SNARE", "HAT", "CLAP", "SUB SPLIT", "MOTION", "PRE EQ",
                                             "KILL DRUMS", "KILL SNARE", "KILL HAT", "KILL CLAP"};
 static const char *const BKP_NAME[BKP_N] = {"CHOPPAH", "FLEXOR LAYOUT", "CUSTOM"};

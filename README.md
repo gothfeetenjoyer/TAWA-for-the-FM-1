@@ -62,7 +62,8 @@ or DRUMS swap that part for a generated one; deleted, it doesn't come back.
 
 **Sampled kicks and basses.** The kicks, in KICK's PRESET (and SEL + PRESETS on HOME): HARDTEK, TEKNO A, KICKBASS
 D#, BOUNCE F# (the kicks with a key follow the track's), then the synth's 909 and 909 DRIVE. ALGORITHM on GENERATOR
-(and SEL + ALGORITHM on HOME): the bass's sound, SYNTH, BLADE, WOBBLE, STAB (played at every note of the bass line, through BASS's filter). A saved track keeps its kick and bass.
+(and SEL + ALGORITHM on HOME): the bass's sound, SYNTH, BLADE, WOBBLE, STAB (played at every note of the bass line, through BASS's filter). A saved track keeps its kick and bass. EDIT on a sampled kick: DRIVE (a soft clip), DISTO (a hard one), TAIL (its length,
+all of it from the knob's middle up), P DROP (its pitch, an octave either way); picked, they start neutral.
 (`tools/make_samples.py` makes `app/samples_data.h` from the WAV files.)
 
 **GENERATOR's white keys: your tracks.** Keys 1-15: a click on an empty key keeps the track playing there, a click

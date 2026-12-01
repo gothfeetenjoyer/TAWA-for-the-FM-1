@@ -878,10 +878,15 @@ void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
     kick_lab_t lab = *(const kick_lab_t *)&p_lab;
     kc_t c, c2;
     uint32_t i, j = 0;
-    if (p_pcm) {                         /* TEUF: the sampled kick, from every hit */
+    if (p_pcm) {                         /* TEUF: the sampled kick, from every hit; EDIT's knobs on it: P DROP its
+                                          * pitch (+-12 semitones), TAIL its length (from half the knob up, all of it),
+                                          * DRIVE a soft clip, DISTO a hard one */
         const uint8_t *pcm = p_pcm;
-        uint32_t len = p_plen;
-        float r = p_prate, vol = k.volume;
+        float r = p_prate * brk_exp2f(brk_clampf((float)p_syn[KS_DROP], -50.0f, 50.0f) * (1.0f / 50.0f)),
+              tl = brk_clampf(0.2f + 1.6f * k.l[KL_SUB].decay, 0.2f, 1.0f),
+              g = 1.0f + 7.0f * brk_clampf(k.intensity, 0.0f, 1.0f), gn = 1.0f / brk_soft(g),
+              ds = 1.0f + 0.09f * (float)(KICK_TERROR(&k) > 100u ? 100u : KICK_TERROR(&k)), vol = k.volume;
+        uint32_t len = (uint32_t)((float)p_plen * tl), fade = len / 8u + 1u;
         if (p_hits != hits_seen) {
             hits_seen = p_hits;
             sph = 0.0f;
@@ -894,8 +899,14 @@ void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
             }
             q = (uint32_t)sph;
             if (q + 1u < len) {
-                float a = tf_ulaw[pcm[q]];
-                out[i] = vol * (a + (sph - (float)q) * (tf_ulaw[pcm[q + 1u]] - a));
+                float a = tf_ulaw[pcm[q]], y = a + (sph - (float)q) * (tf_ulaw[pcm[q + 1u]] - a);
+                if (g > 1.01f)
+                    y = brk_soft(g * y) * gn;
+                if (ds > 1.01f)
+                    y = brk_clampf(ds * y, -1.0f, 1.0f);
+                if (q + fade > len)      /* (its end faded: TAIL's cut never clicks) */
+                    y *= (float)(len - q) / (float)fade;
+                out[i] = vol * y;
                 sph += r;
             } else
                 out[i] = 0.0f;

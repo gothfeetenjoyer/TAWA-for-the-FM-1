@@ -213,9 +213,16 @@ static void kick_pre_apply(uint32_t p)   /* a built-in onto the kick playing: ev
 }
 static void kick_pre_go(uint32_t v)      /* the round's kick v (kpre_at) on */
 {
-    if (v >= KPRE_SMP) {
+    if (v >= KPRE_SMP) {                 /* (a sampled kick: EDIT's knobs on it from neutral: DRIVE, DISTO 0, TAIL all
+                                          * of it, P DROP its own pitch) */
+        kick_t *k = &set.kick;
         set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 0xF0u) | ((v - KPRE_SMP) % TF_KICKS + 1u));
         ui.kpreset = (uint8_t)v;
+        k->intensity = 0.0f;
+        KICK_TERROR(k) = 0u;
+        k->l[KL_SUB].decay = 1.0f;
+        set.ksyn[KS_DROP] = 0;
+        changed_kick();
         set_dirty = 1u;
     } else
         kick_pre_apply(v);
