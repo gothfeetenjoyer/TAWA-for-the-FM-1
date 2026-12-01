@@ -55,6 +55,22 @@ def pitch(x):
     return SR / lag
 
 
+def speaker_level(x):
+    n = int(0.25 * SR)
+    X = np.fft.rfft(x[:n], n)
+    return float(np.sqrt((np.fft.irfft(X * (np.fft.rfftfreq(n, 1 / SR) >= 150), n) ** 2).mean()))
+
+
+def speaker_match(x, target=0.22):
+    """x (peak 1) bent by tanh(g x) / tanh(g), g found so its level over 150 Hz is target (or as near as g allows)"""
+    lo, hi = 0.05, 12.0
+    for _ in range(30):
+        g = (lo + hi) / 2
+        y = np.tanh(g * x) / np.tanh(g)
+        lo, hi = (g, hi) if speaker_level(y) < target else (lo, g)
+    return np.tanh(g * x) / np.tanh(g)
+
+
 def mulaw(x):
     x = np.clip(x, -1, 1)
     return np.round((np.sign(x) * np.log1p(255 * np.abs(x)) / np.log(256) + 1) * 127.5).astype(np.uint8)
@@ -67,7 +83,10 @@ def main():
         x = load((kd if kind == "K" else bd) / Path(f).name)
         s = attack(x) if start is None else int(start * SR)
         x = x[s:s + int(sec * SR)]
-        x = x / max(1e-6, np.abs(x).max()) * 0.95
+        x = x / max(1e-6, np.abs(x).max())
+        if kind == "K":                  # (as loud on the FM-1's small speaker: its part over 150 Hz, the first 250 ms,
+            x = speaker_match(x)         # to one level, a sub-heavy kick saturated till it gets there)
+        x = x * 0.95
         fade = int(0.02 * SR)
         x[-fade:] *= np.linspace(1, 0, fade)
         midi = 69 + 12 * np.log2(pitch(x) / 440.0)
@@ -84,7 +103,8 @@ def main():
         out.append("};\n")
         k = -1 if key is None else key
         table.append(f'    {{"{name}", {c}, {len(x)}u, {midi:.2f}f, {k}}},   /* {kind}, {f} */\n')
-        print(f"{name:12} {kind} {len(x) / SR:.2f} s  pitch {440 * 2 ** ((midi - 69) / 12):6.1f} Hz (MIDI {midi:.1f})")
+        print(f"{name:12} {kind} {len(x) / SR:.2f} s  pitch {440 * 2 ** ((midi - 69) / 12):6.1f} Hz (MIDI {midi:.1f})"
+              f"  over 150 Hz {speaker_level(x):.3f}")
     with open(ROOT / "app/samples_data.h", "w") as h:
         h.write("/* SPDX-License-Identifier: MPL-2.0 */\n/* TEUF: the sampled kicks and basses, made by "
                 "tools/make_samples.py: mu-law, 8 bits, 44.1 kHz mono. Regenerate it, don't edit it. */\n"

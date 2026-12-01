@@ -92,22 +92,35 @@ static uint32_t tf_dhash(void)
 typedef struct {
     const char *name;
     uint16_t bpm10;
+    uint8_t root, e, a, b, smp;          /* its key (over A), ENERGY, ACID, BASS, its sampled kick and bass (TS_SMP) */
     int8_t prog[4];
     uint16_t kick[4];
     tf_pat_t bass, acid;
     tf_drums_t drums;
 } tf_comp_t;
 #define TF_O TF_ON
-static const tf_comp_t TF_COMP[1] = {
+static const tf_comp_t TF_COMP[2] = {
     /* WAITING FOR YOU (strudel.cc, its author's, 150 BPM): the saw bass in octaves on the eighths, C Bb F Eb bar by
      * bar; the kick and the clap together, four to the floor then pushed (beats 3's last 16th, 4's "and"); the acid a
      * sawtooth's 16ths, its filter shut and screaming. Left out: its vocal sample (alexg:2), its arrangement (the
      * player's: BREAKDOWN, BASS, CLAP, ACID) */
-    {"WAITING FOR YOU", 1500u, {0, -2, 5, 3}, {0x1111u, 0x4911u, 0x4911u, 0x1111u},
+    {"WAITING FOR YOU", 1500u, 3u, 70u, 75u, 60u, 0u, {0, -2, 5, 3}, {0x1111u, 0x4911u, 0x4911u, 0x1111u},
      {{0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0},
       {TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0, TF_O, 0}, 16u},
      {{0}, {TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O, TF_O}, 16u},
      {{0u, 0u, 0u, 0u}, {0x1111u, 0x4911u, 0x4911u, 0x1111u}, {0u, 0u, 0u, 0u}, 0u}},
+    /* AKUSTISCHE INTOXIKATION (strudel.cc, Massette pointerolle, CC BY-NC 4.0, 155 BPM, F#): the hardbounce kick
+     * (BOUNCE F#) its first pattern, a beat's last 16th pushed every other bar; the rim with it (TAWA's snare); the
+     * bass on the kick's hits, F# then G or E; the lead (the acid) F# G F# E F# taken on its own pushed pattern. Left
+     * out: its vocals (hardbounce_kit:1, :2) and its wavetable sounds (TAWA's bass and acid play them), its
+     * arrangement (the player's) */
+    {"AKUSTISCHE INTOXIKATION", 1550u, 9u, 75u, 50u, 55u, 4u, {0, 0, 0, 0}, {0x4111u, 0x1111u, 0x4111u, 0x1111u},
+     {{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, 0, 0, 0},
+      {TF_O, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, TF_O, 0, TF_O, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, TF_O, 0, 0, 0}, 32u},
+     {{0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, -2, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -2, 0, 0, 0, 0, 0},
+      {TF_O, 0, 0, 0, TF_O, 0, 0, 0, TF_O, 0, 0, TF_O, TF_O, 0, 0, 0, 0, 0, 0, 0, TF_O, 0, 0, 0, 0, TF_O, TF_O, 0, TF_O, 0,
+       0, 0}, 32u},
+     {{0u, 0u, 0u, 0u}, {0u, 0u, 0u, 0u}, {0x1311u, 0x1311u, 0x1311u, 0x1311u}, 0u}},
 };
 #define TF_NCOMP (sizeof TF_COMP / sizeof TF_COMP[0])
 static const tf_comp_t *tf_comp_of(const uint8_t *t)
@@ -120,11 +133,12 @@ static void tf_comp_fav(uint8_t *f, uint32_t c)   /* (composition c as a saved t
     memset(f, 0, 16u);
     f[TS_TAG] = TF_FAV;
     f[TS_SEED0] = (uint8_t)(c + 1u);
-    f[TS_ENERGY] = 70u;
-    f[TS_ACID] = 75u;
-    f[TS_BASS] = 60u;
+    f[TS_ENERGY] = TF_COMP[c % TF_NCOMP].e;
+    f[TS_ACID] = TF_COMP[c % TF_NCOMP].a;
+    f[TS_BASS] = TF_COMP[c % TF_NCOMP].b;
     f[TS_MUT] = 15u;
-    f[TS_ROOT] = 3u;                     /* (C) */
+    f[TS_ROOT] = TF_COMP[c % TF_NCOMP].root;
+    f[TS_SMP] = TF_COMP[c % TF_NCOMP].smp;
     f[TS_AUTO] = 2u;
     f[TS_KIND] = (uint8_t)((c + 1u) << 6);
 }
