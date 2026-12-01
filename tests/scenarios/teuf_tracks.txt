@@ -1,7 +1,7 @@
 # TEUF: the saved tracks and BACK on GENERATOR's white keys, PARTY on its K4. Stopped: a click on an empty key keeps
 # the track there, held 2 s the one playing over it, a double click deletes it; NEW TRACK, then BACK, the one before; a tap on a kept key plays it (BACK after it: the one before it).
 # PARTY, saved, a restart: the saved tracks still there, a new track at power on. The composition (WAITING FOR YOU)
-# on key 15 from the first power on: played, its tempo and its kick; deleted, it doesn't come back.
+# on key 15 from the first power on, AKUSTISCHE INTOXIKATION on key 14: played, its tempo and its kick; deleted, it doesn't come back.
 #   app/build/host/tawa_host tests/scenarios/teuf_tracks.txt app/build/scenarios
 wait 4200
 expect tf_nh 0
@@ -11,7 +11,7 @@ expect page 1
 key w0 down
 key w0 up
 wait 500
-expect tf_favs 16385
+expect tf_favs 24577
 key w15 down
 key w15 up
 expect tf_nh 0
@@ -37,10 +37,10 @@ key w3 down
 wait 900
 key w3 up
 wait 500
-expect tf_favs 16393
+expect tf_favs 24585
 key w3 down
 wait 2100
-expect tf_favs 16393
+expect tf_favs 24585
 key w3 up
 wait 500
 expect tf_nh 1
@@ -50,12 +50,12 @@ wait 100
 key w3 down
 key w3 up
 wait 500
-expect tf_favs 16385
+expect tf_favs 24577
 expect tf_nh 1
 key w3 down
 key w3 up
 wait 500
-expect tf_favs 16393
+expect tf_favs 24585
 turn K4 2 10
 expect tf_auto 4
 peakreset
@@ -74,7 +74,7 @@ reboot
 wait 4200
 expect tf_auto 4
 expect tf_nh 1
-expect tf_favs 16393
+expect tf_favs 24585
 shot teuf_tracks.png
 expect page 1
 key w14 down
@@ -93,8 +93,18 @@ wait 100
 key w14 down
 key w14 up
 wait 500
-expect tf_favs 9
+expect tf_favs 8201
+key w13 down
+key w13 up
+wait 500
+expect tf_kind 128
+expect tempo10 1550
+expect tf_smp 4
+tap PLAY
+wait 3000
+expect peak_db_min -30
+tap PLAY
 wait 1000
 reboot
 wait 4200
-expect tf_favs 9
+expect tf_favs 8201
