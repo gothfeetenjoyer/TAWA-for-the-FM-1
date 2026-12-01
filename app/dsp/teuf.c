@@ -151,7 +151,7 @@ static void voice_step(uint32_t v, uint32_t q, const tf_sound_t *s, float step_l
         return;
     }
     nt = nt < -24 ? -24 : nt > 24 ? 24 : nt;
-    m = (float)((v == TF_BASS ? BASS_MIDI : ACID_MIDI) + (s->root % 12) + nt +
+    m = (float)((v == TF_BASS ? BASS_MIDI + (s->prog[(q >> 4) & 3u] < -12 ? -12 : s->prog[(q >> 4) & 3u] > 12 ? 12 : s->prog[(q >> 4) & 3u]) : ACID_MIDI) + (s->root % 12) + nt +
                 (v == TF_ACID && s->hold & TF_HOLD_OCT ? 12 : 0));
     if (o->gated && o->slide) {          /* slid into: the note glides there, no new envelope */
         o->target = m;

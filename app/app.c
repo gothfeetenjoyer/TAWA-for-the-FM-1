@@ -492,7 +492,8 @@ typedef struct {
     uint8_t spk;                         /* MIX › LEVELS K4 SPEAKER (0.9.98): 0 ON, 1 USB OFF (off while a computer is
                                           * connected), 2 OFF; the headphones always play (spk_poll) */
     uint8_t tf[16];                      /* TEUF: the generator's settings, TS_* (ui/teuf.c); untagged: its defaults */
-    uint8_t rsv[10];
+    uint8_t gift;                        /* TEUF: bit c, composition c put once in the saved tracks (tf_boot) */
+    uint8_t rsv[9];
     uint8_t fav[15][16];                 /* TEUF: the saved tracks (GENERATOR's white keys 1-15), each a copy of tf,
                                           * [TS_TAG] TF_FAV when kept (an older save: none) */
 } set2_t;

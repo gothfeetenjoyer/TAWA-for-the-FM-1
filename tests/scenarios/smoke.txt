@@ -25,7 +25,8 @@ wait 300
 wavstop
 tap SAVE
 wait 50
-expect store_writes 11
+# (12: TEUF's composition put in the saved tracks at the first stop, once)
+expect store_writes 12
 reboot
 wait 600
 shot reboot.png

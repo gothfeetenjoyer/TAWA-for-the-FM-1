@@ -55,6 +55,10 @@ line, with no drop of its own (in a build: on its drop). The autopilot makes eve
 the blocks, the acrylic pour's cells on what sounds. **MEAT** (GLOBAL's skins): the clean one, paper with #SWAG in raw
 meat behind, zooming on the kick too.
 
+**Compositions.** WAITING FOR YOU (a strudel.cc track, 150 BPM) comes on GENERATOR's key 15 (the last free one) at the
+first power on: its saw bass in octaves on C Bb F Eb, its pushed kick with the clap, its screaming acid. NEW BASS, ACID
+or DRUMS swap that part for a generated one; deleted, it doesn't come back.
+
 **Sampled kicks and basses.** The kicks, in KICK's PRESET (and SEL + PRESETS on HOME): HARDTEK, TEKNO A, KICKBASS
 D#, BOUNCE F# (the kicks with a key follow the track's), then the synth's 909 and 909 DRIVE. ALGORITHM on GENERATOR
 (and SEL + ALGORITHM on HOME): the bass's sound, SYNTH, BLADE, WOBBLE, STAB (played at every note of the bass line, through BASS's filter). A saved track keeps its kick and bass.
