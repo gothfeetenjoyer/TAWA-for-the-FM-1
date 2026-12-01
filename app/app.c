@@ -3686,15 +3686,12 @@ void app_panic(void)
 #include "ui/teuf.c"                  /* (TEUF: the generator's settings, its life on the bars, the white keys' tweaks) */
 #include "ui/tutor.c"                 /* (LOAF BREAKER: the TUTORIAL) */
 #include "ui/screen.c"
-#if CH_DEMO
-#include "ui/demo.c"
-#else                                    /* GLOUPI BREAKS: no demo (ui/demo.c left out): what main.c calls of it, empty */
+/* (no demo: CHOPPAH's, the break's scenes; what main.c calls of it, empty) */
 static const struct { uint8_t on; } demo = {0u};
 static void demo_start(uint32_t now) { (void)now; }
 static void demo_end(void) {}
 static void demo_frame(uint32_t now) { (void)now; }
 static void demo_leds(uint32_t now) { (void)now; }
-#endif
 #include "ui/cdj.c"                   /* (LOAF BREAKER: HOME held: the break scrolling, as on a CDJ) */
 #include "ui/main.c"
 #undef C_WHITE                           /* (gfx.c's white again after the UI: skins, common.c) */

@@ -242,7 +242,7 @@ static void knob_turn(int k, int32_t d)
                                           * K4 KICK SWITCH (K2 and K4 SYSTEM › SCREEN FX's until 0.9.96) */
             if (k == EN_K1) {
                 set2.bft = (uint8_t)clamp((int32_t)(set2.bft % BRK_DFTS) + (d > 0 ? 1 : -1), 0, BRK_DFTS - 1);
-                app_say("BREAK FILTER", set2.bft == BRK_DFT_SOFT ? "SOFT (6 DB)" : DFT_NAME[set2.bft]);
+                app_say("SYNTH FILTER", set2.bft == BRK_DFT_SOFT ? "SOFT (6 DB)" : DFT_NAME[set2.bft]);
             } else if (k == EN_K2) {
                 set.click_gone = (uint8_t)(0x60u | (uint32_t)clamp((int32_t)dft_kind() + (d > 0 ? 1 : -1), 0, BRK_DFTS - 1));
                 app_say("DRUM FILTER", dft_kind() == BRK_DFT_SOFT ? "SOFT (6 DB)" : DFT_NAME[dft_kind()]);
@@ -285,7 +285,7 @@ static void knob_turn(int k, int32_t d)
                 roll_thru_turn(d);       /* (0.9.40, FLEXOR: K4 the three rolls' THRU, their K2 the break's filter) */
         } else if (k == EN_K1) {
             set.brk_level = (uint8_t)clamp((int32_t)set.brk_level + d * (int32_t)(lvl_step(d) * 100.0f + 0.5f), 0, 100);
-            say_int("BREAK", set.brk_level, "%");
+            say_int("SYNTH", set.brk_level, "%");
         } else if (k == EN_K2) {
             set.kick.volume = knob_f(set.kick.volume, d, lvl_step(d), 0.0f, 1.0f);
             pct_text(set.kick.volume, t);
@@ -778,20 +778,9 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
     if (k == EN_SELECT && HOME_PG(ui.page)) {   /* (the VST, 24 Nov 2026, FLEXOR: "certaines commandes ... montent
                                       * le BPM": its tabs and arrows turn SELECT; HOME's tabs then, never the tempo,
                                       * which has its own control in the VST's header: lb_tempo) */
-        static const uint8_t HP[5] = { PG_HOME, PG_GEN, PG_SPLIT, PG_CHAOS, PG_CHAOS };   /* (0.9.95: CHAOS, CHAOS+) */
-        uint32_t i, n = 5u, at = 0u;
-        for (i = 0; i < 5u; i++)
-            if (HP[i] == ui.page)
-                at = i + (ui.page == PG_CHAOS && ui.chpg ? 1u : 0u);
-        if (set.novice)              /* (BEGINNER: no SPLIT, as the tabs drawn) */
-            at = at >= 3u ? at - 1u : at, n = 4u;
-        at = (at + (d > 0 ? 1u : n - 1u)) % n;
-        if (set.novice && at >= 2u)
-            at++;
-        ui.page = HP[at];
-        ui.chpg = (uint8_t)(at == 4u);
-        if (tut_on() && ui.page == PG_CHAOS)
-            ui.page = PG_HOME;       /* (as HOME does while the TUTORIAL runs) */
+        ui.page = ui.page == PG_HOME ? PG_GEN : PG_HOME;   /* (TEUF: PERFORM and GENERATOR; SPLIT, CHAOS, the
+                                          * break's, gone) */
+        ui.chpg = 0u;
         ui.redraw |= RG_HEAD | RG_FOOT | RG_BLOCKS;
         page_say();
         return;
@@ -1100,21 +1089,6 @@ static void input(void)
         ui.keys = keys;
         ui.btn = btn;
         return;
-    }
-    if (set.tut == TUT_ASK) {            /* LOAF BREAKER (0.229): the mode asked first (tutor.c): nothing else meanwhile */
-        int32_t d = 0;
-        for (k = 0; k < NE; k++)
-            d += plat_enc(k);
-        if (!ui.intro)
-            ask_input(kdn, bdn, d);
-        ui.keys = keys;
-        ui.btn = btn;
-        return;
-    }
-    if (tut_on() && (bdn & TUT_NAV & ~tut_btn_ok())) {   /* LOAF BREAKER (0.249): the TUTORIAL, a page button the
-                                          * step doesn't ask for: held back (GLO quits) */
-        bdn &= ~(TUT_NAV & ~tut_btn_ok());
-        app_say("TUTORIAL", "FOLLOW THE STEP");
     }
     raw = keys;
     for (i = 0; i < 16u; i++)            /* (0.9.56, FLEXOR: SEL + a white key: the key as without SEL, and SEL let go
@@ -1437,11 +1411,11 @@ static void input(void)
         kbrk_hold = kb_latch() ? (uint8_t)!kbrk_hold : 1u;
         ui.pad_focus = (int8_t)BKF_KBR;
         ui.pad_since = plat_ms();
-        app_say("KILL BREAK", kbrk_hold ? (kb_mode() == KB_BAR ? "AT THE BAR'S END" : kb_mode() == KB_ENDF ? "AT THE LOOP'S END" : "OUT") : "BACK");
+        app_say("KILL SYNTH", kbrk_hold ? (kb_mode() == KB_BAR ? "AT THE BAR'S END" : kb_mode() == KB_ENDF ? "AT THE LOOP'S END" : "OUT") : "BACK");
         ui.redraw |= RG_FOOT;
     } else if (!(keys & PAD_BIT(BKF_KBR)) && kbrk_hold && !kb_latch()) {
         kbrk_hold = 0u;                  /* (let go, no LATCH: back) */
-        app_say("KILL BREAK", "BACK");
+        app_say("KILL SYNTH", "BACK");
         ui.redraw |= RG_FOOT;
     }
     if (kdn & PAD_BIT(BKF_DST)) {        /* LOAF BREAKER: DST, a switch: the kick's DISTO used or not, its amount never
@@ -1590,9 +1564,10 @@ static void input(void)
             if (kickp) {
                 ui.einst = DR_SNARE;
                 edit_open();
-            } else if (ui.page == PG_PERC)
-                global_part(GP_BREAK);
-            else if (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK) {
+            } else if (ui.page == PG_PERC) {   /* (TEUF: DRUMS, then the KICK: the BREAK's page gone) */
+                ui.einst = 0u;
+                kick_open();
+            } else if (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK) {
                 ui.einst = 0u;
                 kick_open();
             } else {
@@ -1604,8 +1579,7 @@ static void input(void)
         else if (kickp || ui.page == PG_PERC) {
             ui.edit_hold = 1u;           /* (at its release: the next section, the next drum; held: the other view) */
             ui.edit_t = now;
-        } else if (ui.page == PG_SEQ && ui.seq_lane >= SL_KICK && sl_drum(ui.seq_lane) &&
-                   !(tut_on() && TUT[set.tut - 1u].cond == TC_EDIT)) {   /* (LOAF BREAKER, 0.252: the TUTORIAL's
+        } else if (ui.page == PG_SEQ && ui.seq_lane >= SL_KICK && sl_drum(ui.seq_lane)) {   /* (LOAF BREAKER, 0.252: the TUTORIAL's
                                           * "PRESS EDIT: THE KICK", from SEQ's snare lane: the kick) */
             ui.einst = (uint8_t)sl_drum(ui.seq_lane);   /* (from SEQ, the drum of the lane shown) */
             edit_open();
@@ -2390,7 +2364,7 @@ static void draw_help(void)
     /* LOAF BREAKER TEST: above, SEL's combinations on any page; below, this page's own ("+": with SEL; on HOME and the
      * pages with no shortcuts of their own: SEL + K1..K4, the functions EDIT KICK's KNOBS gave them) */
     static const char *const G[8][2] = {{"+EDIT", "NEXT SOURCE"}, {"+SEQ", "COPY / PASTE"}, {"+ENV", "BUILD / DROP"},
-                                        {"+ARP", "GROOVE"}, {"+REC", "CLEAR"}, {"+SAVE", "UNDO"}, {"+ALGO", "BREAK"},
+                                        {"+ARP", "GROOVE"}, {"+REC", "CLEAR"}, {"+SAVE", "UNDO"}, {"+ALGO", "BASS SOUND"},
                                         {"+SELECT", "DRUM FILTER"}};   /* (LOAF BREAKER 0.201: SEL + a button, one
                                           * table: its domain's second function) */
     static const char *const P[10][4][2] = {
@@ -2403,7 +2377,7 @@ static void draw_help(void)
         {{"+ FX", "BYPASS SLOT"}, {"FX + ALGO", "MOVE SLOT"}, {"+ REC", "RESET EFFECT"}, {"PRESETS", "EFFECT TYPE"}},
         {{"+ PLAY", "START ITEM (TRACKS)"}, {"PLAY", "PLAY THE TRACK"}, {"PRESETS", "THE TRACK"},
          {"WHITE KEYS", "PATTERNS / TRACKS"}},
-        {{"LFO + K1", "BREAK LEVEL"}, {"LFO + K2", "KICK LEVEL"}, {"LFO + K3", "DRUMS LEVEL"}, {"LFO + K", "LEVELS ANYWHERE"}},
+        {{"LFO + K1", "SYNTH LEVEL"}, {"LFO + K2", "KICK LEVEL"}, {"LFO + K3", "DRUMS LEVEL"}, {"LFO + K", "LEVELS ANYWHERE"}},
         {{"SETUP: K1", "BEGINNER / EXPERT"}, {"RESET", "ONE PART AT A TIME"}, {"RESET: ALL", "EVERYTHING, 15 TURNS"},
          {"SEL x2", "SEL LOCKED, LIT"}},
         {{"+ K1", ""}, {"+ K2", ""}, {"+ K3", ""}, {"+ K4", ""}},
@@ -2487,7 +2461,7 @@ static const char *knob_name(int i)
                                               {"CLOCK IN", "CLOCK OUT", "", "BPM FINE"},   /* (0.9.81: BPM FINE TUNE, the foot too narrow for it) */
                                               {"", "", "", ""},
 #if LB_BIG
-                                              {"BREAK", "KICK", "PERC", ""},
+                                              {"SYNTH", "KICK", "PERC", ""},
 #else
                                               {"BREAK", "KICK", "PERC", "SPEAKER"},   /* (0.9.98) */
 #endif
@@ -2812,11 +2786,6 @@ void app_frame(void)
             return;
         }
     }
-    if (set.tut == TUT_ASK && !ui.lobo_t) {   /* LOAF BREAKER (0.229): the mode asked, after the start screen (0.236:
-                                          * and after RESET ALL's own screen) */
-        ask_draw();
-        return;
-    }
     if ((ui.page == PG_TRACK) != (ui.drawn_page == PG_TRACK)) {   /* into or out of ENV: the whole screen again */
         lcd_fill(0, 44, 240, 148, C_BLACK);
         ui.redraw = RG_ALL;
@@ -2896,15 +2865,6 @@ void app_frame(void)
             ui.lobo_t = 0u;
             lcd_fill(0, 0, 240, 240, C_BLACK);
             ui.redraw = RG_ALL;
-            if (set.tut == TUT_ASK) {    /* (LOAF BREAKER, 0.236, FLEXOR: RESET ALL as a first start: the screen state as
-                                          * at power-on, the start screen, then the mode asked) */
-                memset(&ui, 0, sizeof ui);
-                keasy_pg = 0u;
-                ask_sel = 1u;
-                ask_drawn = 0xFFu;
-                app_ui_init();
-                return;
-            }
         } else {
             ui.touched = 0u;
             return;
@@ -2969,16 +2929,7 @@ void app_frame(void)
         int home = ui.page == PG_HOME || ui.page == PG_GEN;
         if (!(ui.btn & 1u << B_HOME))
             ui.cdj_skip = 0u;
-        if (!ui.cdj_skip && home && ui.btn & 1u << B_HOME && now - ui.home_t >= 350u) {
-            ui.blocks ^= 1u;
-            set.bkeys.bk[BK_VIEW] = ui.blocks;   /* (0.9.2: HOME's SETTINGS' VIEW, kept) */
-            set_dirty = 1u;
-            ui.cdj_skip = 1u;
-            ui.home_combo = 1u;
-            ui.panel_drawn = 0u;
-            ui.redraw |= RG_BLOCKS;
-            app_say("HOME", ui.blocks ? "SLICES" : "WAVEFORM");
-        }
+        ui.blocks = 0u;                  /* (TEUF: the waveform always; HOME held's SLICES, the break's, gone) */
         ui.cdj = (uint8_t)(home && ui.page != PG_HSET && !ui.blocks);
         if (ui.cdj && now - ui.panel_drawn >= 33u) {   /* (about 30 times a second: 0.178-0.253 20, FLEXOR 0.254: 30
                                           * again, smoother) */
