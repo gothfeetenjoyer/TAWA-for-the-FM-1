@@ -1,5 +1,5 @@
-<h1 align="center">TAWA</h1>
-<p align="center"><b>A generative free party techno machine for the M-VAVE FM-1.</b><br>HARDTEK · TRIBE · TEKNO · ACID</p>
+<h1 align="center">TAWA for Massette et Pointerolle -> [soundcloud]</h1>
+<p align="center"><b>A generative free party techno machine for the M-VAVE FM-1.</b><br>LIVE MUSIC · TEUF · TEKNO · ACID</p>
 
 Press PLAY and it plays: a hard kick four to the floor, a **rolling bass** written against it, a **303 acid line**,
 hats and claps, all of it from a seed, and all of it moving on its own: every 8 bars a few notes change, the acid's
@@ -56,8 +56,8 @@ the blocks, the acrylic pour's cells on what sounds. **MEAT** (GLOBAL's skins): 
 meat behind, zooming on the kick too.
 
 **Compositions.** AKUSTISCHE INTOXIKATION (Massette pointerolle, CC BY-NC 4.0, 155 BPM, the BOUNCE F# kick) and
-WAITING FOR YOU (a strudel.cc track, 150 BPM) come on GENERATOR's last free keys (15, 14) at the first power on. WAITING
-FOR YOU: its saw bass in octaves on C Bb F Eb, its pushed kick with the clap, its screaming acid. NEW BASS, ACID
+Candy from the lost and found (Massette pointerolle, CC BY-NC 4.0 a strudel.cc track, 150 BPM) come on GENERATOR's last free keys (15, 14) at the first power on. 
+WAITING FOR YOU(Candy from the lost and found): its saw bass in octaves on C Bb F Eb, its pushed kick with the clap, its screaming acid. NEW BASS, ACID
 or DRUMS swap that part for a generated one; deleted, it doesn't come back.
 
 **Sampled kicks and basses.** The kicks, in KICK's PRESET (and SEL + PRESETS on HOME): HARDTEK, TEKNO A, KICKBASS
@@ -91,7 +91,7 @@ pattern that has none.
 ## Install
 
 Take `tawa-X.Y.Z.fwsc` from the latest release (or the artifact of the last CI run) and install it with fm1-base's
-web installer (Chrome or Edge, the FM-1 plugged in), or:
+web installer ([Chrome or Edge, the FM-1 plugged in] https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/ ), or:
 
 ```
 python3 base/tools/fm1_install.py tawa-X.Y.Z.fwsc
