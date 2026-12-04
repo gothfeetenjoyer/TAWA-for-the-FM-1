@@ -206,28 +206,24 @@ static void acid_ctl(tf_voice_t *o, const tf_sound_t *s, float kglide)
     o->k = 3.75f * brk_clampf(res, 0.0f, 0.99f);
 }
 
-static inline float bass_tick(tf_voice_t *o, float kdec, float kfd, float drv, float dnorm, const uint8_t *pcm,
-                              uint32_t len, float kb)
+static inline float bass_tick(tf_voice_t *o, float kdec, float kfd, float drv, float dnorm, uint32_t model)
 {
     float x, v1, v2, v3, y;
     o->amp += (o->ampt - o->amp) * (o->ampt > o->amp ? 0.05f : 0.0028f);
     o->ampt *= kdec;
     o->fenv *= kfd;
     o->blip *= 0.994f;
-    if (pcm) {                           /* a sampled bass: from its start at every note (ph the sample), its pitch
-                                          * the note's (kb: the sample's rate over its pitch) */
-        uint32_t i = (uint32_t)o->ph;
-        if (i + 1u < len) {
-            float a = tf_ulaw[pcm[i]];
-            x = a + (o->ph - (float)i) * (tf_ulaw[pcm[i + 1u]] - a);
-            o->ph += o->dt * kb;
-        } else
-            x = 0.0f;
-    } else {
-        if (o->ph >= 1.0f)               /* (from a sample: the saw's phase back in 0..1) */
-            o->ph = 0.0f;
+    if (model == TFM_FM) {               /* (a sine its own modulator, the index on the filter's envelope) */
+        float t = o->ph;
+        (void)saw(o);
+        x = brk_sin_turns(t + (0.08f + 0.35f * o->fenv) * brk_sin_turns(t));
+    } else if (model == TFM_REESE) {     /* (a second saw 1.2 % up: the beating; s3 its phase, free in the bass) */
+        x = 0.5f * (saw(o) + 2.0f * o->s3 - 1.0f);
+        o->s3 += o->dt * 1.012f;
+        if (o->s3 >= 1.0f)
+            o->s3 -= 1.0f;
+    } else
         x = saw(o);
-    }
     v3 = x - o->s2;                      /* (the SVF, Zavalishin's: stable at any cutoff) */
     v1 = o->a1 * o->s1 + o->a2 * v3;
     v2 = o->s2 + o->a2 * o->s1 + o->a3 * v3;
@@ -236,7 +232,27 @@ static inline float bass_tick(tf_voice_t *o, float kdec, float kfd, float drv, f
     y = v2 * o->amp;
     return brk_soft(y * drv) * dnorm;
 }
-static inline float acid_tick(tf_voice_t *o, float kdec, float kfd, float kad, float drv, float dnorm)
+static inline float acid_osc(tf_voice_t *o, uint32_t model)   /* (the acid's oscillator, before its ladder) */
+{
+    float t = o->ph, x = saw(o);
+    if (model == TFA_FOLD) {             /* (a triangle folded: deeper on the envelope and the accents) */
+        float tri = 1.0f - 4.0f * brk_absf(t - 0.5f);
+        return brk_sin_turns(0.25f * (1.0f + 2.5f * o->fenv + 1.5f * o->accv) * tri);
+    }
+    if (model == TFA_FM)                 /* (a sine, its modulator an octave up) */
+        return brk_sin_turns(t + (0.1f + 0.3f * o->fenv) * brk_sin_turns(2.0f * t));
+    if (model == TFA_SUPER) {            /* (a second saw 0.8 % up; a3 its phase, the SVF's coefficient, free in the
+                                          * acid) */
+        if (!(o->a3 >= 0.0f && o->a3 < 1.0f))
+            o->a3 = 0.0f;
+        x = 0.5f * (x + 2.0f * o->a3 - 1.0f);
+        o->a3 += o->dt * 1.008f;
+        if (o->a3 >= 1.0f)
+            o->a3 -= 1.0f;
+    }
+    return x;
+}
+static inline float acid_tick(tf_voice_t *o, float kdec, float kfd, float kad, float drv, float dnorm, uint32_t model)
 {
     float acc = 0.0f, comp = 1.0f + 0.3f * o->k;
     uint32_t sub;
@@ -245,7 +261,7 @@ static inline float acid_tick(tf_voice_t *o, float kdec, float kfd, float kad, f
     o->fenv *= kfd;
     o->accv *= kad;
     for (sub = 0; sub < 2u; sub++) {     /* (twice a sample: the ladder in tune and stable up high) */
-        float x = saw(o), u = brk_soft(1.4f * (x - o->k * o->s4));   /* (u inside -1..1: the stages, which only
+        float x = acid_osc(o, model), u = brk_soft(1.4f * (x - o->k * o->s4));   /* (u inside -1..1: the stages, which only
                                           * average it, stay inside too, whatever the resonance) */
         o->s1 += o->g * (u - o->s1);
         o->s2 += o->g * (o->s1 - o->s2);
@@ -273,7 +289,6 @@ void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, 
     float e = brk_clampf(s.energy, 0.0f, 1.0f), want[TF_VOICES];
     float bdrv = 1.6f + 3.2f * e, bnorm = 0.55f / brk_soft(bdrv), adrv = 1.3f + 2.4f * e, anorm = 0.6f / brk_soft(adrv);
     float bkdec = tau_k(0.16f + 0.12f * s.bass), bkfd = tau_k(0.045f + 0.05f * s.bass);
-    float bkb = s.bpcm ? SR / mtof(s.bmidi) : 0.0f;
     float akdec = tau_k(0.6f), akfd = tau_k(0.16f + 0.42f * brk_clampf(s.acid, 0.0f, 1.0f)), akad = tau_k(0.3f);
     float kglide = 1.0f - brk_exp2f(-1.442695f * (float)CTL / (0.045f * SR));
     step_len = brk_clampf(step_len, 100.0f, 44100.0f);
@@ -323,9 +338,9 @@ void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, 
             }
         }
         if (b->live)
-            y += bass_tick(b, bkdec, bkfd, bdrv, bnorm, s.bpcm, s.blen, bkb) * b->lvl;
+            y += bass_tick(b, bkdec, bkfd, bdrv, bnorm, s.bmodel % TFM_N) * b->lvl;
         if (a->live)
-            y += acid_tick(a, akdec, akfd, akad, adrv, anorm) * a->lvl;
+            y += acid_tick(a, akdec, akfd, akad, adrv, anorm, s.amodel % TFA_N) * a->lvl;
         out[i] += y;
     }
     for (v = 0; v < TF_VOICES; v++) {

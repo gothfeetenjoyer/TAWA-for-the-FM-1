@@ -11,6 +11,8 @@
 #define TF_ACC 2u                        /* accented: louder, its filter opened further */
 #define TF_SLIDE 4u                      /* held into the next step, which glides in without a new envelope */
 enum { TF_BASS, TF_ACID, TF_VOICES };
+enum { TFM_SAW, TFM_REESE, TFM_FM, TFM_N };
+enum { TFA_SAW, TFA_FOLD, TFA_FM, TFA_SUPER, TFA_N };
 typedef struct {
     int8_t note[TF_STEPS];               /* semitones over the key's root */
     uint8_t fl[TF_STEPS];                /* TF_ON, TF_ACC, TF_SLIDE */
@@ -32,9 +34,9 @@ typedef struct {
     uint8_t hold;                        /* TF_HOLD_* */
     uint8_t rsv;
     int8_t prog[4];                      /* the bass transposed bar by bar over the four (a composition's chords) */
-    const uint8_t *bpcm;                 /* a sampled bass (mu-law, 44.1 kHz) played at every note, 0: the saw; */
-    uint32_t blen;                       /* its samples, */
-    float bmidi;                         /* its pitch (MIDI) */
+    uint8_t bmodel;                      /* the bass's oscillator: TFM_SAW, TFM_REESE (two saws apart), TFM_FM */
+    uint8_t amodel;                      /* the acid's: TFA_SAW (the 303's), TFA_FOLD (a folded triangle, the rave's),
+                                          * TFA_FM (a lead), TFA_SUPER (two saws apart) */
 } tf_sound_t;
 extern const float tf_ulaw[256];         /* a mu-law byte as -1..1 (the sampled kick's too) */
 

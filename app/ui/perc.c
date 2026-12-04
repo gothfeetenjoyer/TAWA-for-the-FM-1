@@ -48,16 +48,26 @@ static const ppre_t PP_SN[] = {
     {"AMEN SNAP", {100, 62, 26, 90, 85, 20}, {20, 8, DIRT_SOFT, 20, 15}, PFX_DRY},
     {"CROSS", {58, 40, 45, 70, 75, 75}, {60, 20, DIRT_HARD, 55, 30}, PFX_DRY},
     {"CROSS FOLD", {64, 42, 40, 80, 72, 65}, {50, 18, DIRT_FOLD, 50, 25}, PFX_DRY},
-    {"CROSS SMASH", {68, 44, 38, 78, 80, 40}, {50, 14, DIRT_HARD, 30, 0}, PFX_SMASH}};
+    {"CROSS SMASH", {68, 44, 38, 78, 80, 40}, {50, 14, DIRT_HARD, 30, 0}, PFX_SMASH},
+    /* (TEUF: the free party's) */
+    {"TEK RIM", {80, 85, 12, 85, 85, 30}, {0, 0, DIRT_HARD, 0, 0}, PFX_DRY},
+    {"TRIBE TOM", {85, 15, 55, 15, 25, 20}, {60, 40, DIRT_SOFT, 20, 0}, PFX_ROOM},
+    {"TEK SMACK", {85, 50, 35, 70, 80, 60}, {30, 15, DIRT_HARD, 30, 0}, PFX_DRY},
+    {"WAREHOUSE", {80, 40, 50, 55, 60, 40}, {20, 20, DIRT_SOFT, 40, 60}, PFX_ROOM}};
 static const ppre_t PP_CP[] = {
     {"BUNKER CLAP", {80, 20, 70, 30, 50, 60}, {0, 0, DIRT_HARD, 70, 0}, PFX_SMASH},
     {"FURNACE CLAP", {80, 30, 60, 35, 60, 45}, {0, 0, DIRT_FOLD, 50, 0}, PFX_SMASH},
     {"DNB CLAP", {73, 52, 30, 70, 30, 30}, {0, 0, DIRT_SOFT, 30, 20}, PFX_DRY},   /* (0.9.99: the Drums Lab) */
-    {"CROSS CLAP", {47, 45, 40, 65, 40, 60}, {0, 0, DIRT_HARD, 50, 30}, PFX_DRY}};
+    {"CROSS CLAP", {47, 45, 40, 65, 40, 60}, {0, 0, DIRT_HARD, 50, 30}, PFX_DRY},
+    {"TEK CLAP", {80, 55, 25, 65, 35, 55}, {0, 0, DIRT_HARD, 30, 0}, PFX_DRY},   /* (TEUF: the free party's) */
+    {"RAVE CLAP", {80, 40, 55, 50, 75, 35}, {0, 0, DIRT_SOFT, 40, 50}, PFX_ROOM},
+    {"FREE CLAP", {85, 30, 40, 40, 55, 75}, {0, 0, DIRT_FOLD, 50, 20}, PFX_SMASH}};
 static const ppre_t PP_HH[] = {          /* (0.9.99: the Drums Lab's hats, the hat's first presets past the four) */
     {"DNB HAT", {83, 80, 12, 85, 82, 10}, {0, 0, DIRT_SOFT, 0, 0}, PFX_DRY},
     {"DNB METAL", {100, 75, 15, 40, 75, 5}, {0, 0, DIRT_SOFT, 0, 0}, PFX_DRY},
-    {"CROSS HAT", {30, 78, 14, 80, 80, 50}, {0, 0, DIRT_HARD, 20, 0}, PFX_DRY}};
+    {"CROSS HAT", {30, 78, 14, 80, 80, 50}, {0, 0, DIRT_HARD, 20, 0}, PFX_DRY},
+    {"TEK HAT", {75, 85, 10, 90, 85, 25}, {0, 0, DIRT_HARD, 0, 0}, PFX_DRY},   /* (TEUF: the free party's) */
+    {"TRIBE SHAKER", {65, 60, 20, 50, 40, 10}, {0, 0, DIRT_SOFT, 20, 0}, PFX_DRY}};
 #define N_SN (sizeof PP_SN / sizeof PP_SN[0])
 #define N_CP (sizeof PP_CP / sizeof PP_CP[0])
 #define N_HH (sizeof PP_HH / sizeof PP_HH[0])

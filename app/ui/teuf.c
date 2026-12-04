@@ -405,13 +405,13 @@ static void tf_push(const brk_status_t *st)
         for (i = 0; i < 4u; i++)
             s.prog[i] = (int8_t)(c && !set2.tf[TS_TB] ? c->prog[i] : 0);
     }
-    {                                    /* the sampled bass and kick (TS_SMP: the bass's + 1 high, the kick's + 1 low;
-                                          * 0 the synth's); a kick with a key repitched to the track's, -6..+5 */
-        uint32_t b = set2.tf[TS_SMP] >> 4, k = set2.tf[TS_SMP] & 15u, ks = k | (uint32_t)s.root << 4;
-        const tf_sample_t *y = b && b <= TF_BASSES ? &TF_SMP[TF_KICKS + b - 1u] : 0;
-        s.bpcm = y ? y->pcm : 0;
-        s.blen = y ? y->len : 0u;
-        s.bmidi = y ? y->midi : 0.0f;
+    {                                    /* the sounds (TS_SMP: the sampled kick + 1 in bits 0-3, 0 the synth's; the
+                                          * bass's oscillator in 4-5, the acid's in 6-7); a kick with a key repitched to
+                                          * the track's, -6..+5 */
+        uint32_t k = set2.tf[TS_SMP] & 15u, ks = k | (uint32_t)s.root << 4;
+        const tf_sample_t *y;
+        s.bmodel = (uint8_t)((set2.tf[TS_SMP] >> 4 & 3u) % TFM_N);
+        s.amodel = (uint8_t)(set2.tf[TS_SMP] >> 6);
         if (ks != tg.ks_seen) {
             tg.ks_seen = ks;
             y = k && k <= TF_KICKS ? &TF_SMP[k - 1u] : 0;
@@ -435,13 +435,23 @@ static void tf_kick_turn(int32_t d)
     app_say("KICK", s && s <= TF_KICKS ? TF_SMP[s - 1u].name : KICK_PRESET_NAME[ui.kpreset % KICK_PRESETS]);
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
-/* the bass's sound (SEL + ALGORITHM on HOME): the synth's saw, then the sampled ones */
+/* the bass's sound (GENERATOR's ALGORITHM) and the acid's (SEL + ALGORITHM on HOME): their oscillators */
 static void tf_bsnd_turn(int32_t d)
 {
-    uint32_t b = set2.tf[TS_SMP] >> 4;
-    b = (b % (TF_BASSES + 1u) + (d > 0 ? 1u : TF_BASSES)) % (TF_BASSES + 1u);
-    set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 15u) | b << 4);
-    app_say("BASS SOUND", b ? TF_SMP[TF_KICKS + b - 1u].name : "SYNTH");
+    static const char *const N[TFM_N] = {"SYNTH", "REESE", "FM BASS"};
+    uint32_t b = (set2.tf[TS_SMP] >> 4 & 3u) % TFM_N;
+    b = (b + (d > 0 ? 1u : TFM_N - 1u)) % TFM_N;
+    set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 0xCFu) | b << 4);
+    app_say("BASS SOUND", N[b]);
+    set_dirty = 1u;
+}
+static void tf_asnd_turn(int32_t d)
+{
+    static const char *const N[TFA_N] = {"303", "RAVE FOLD", "FM LEAD", "SUPERSAW"};
+    uint32_t a = set2.tf[TS_SMP] >> 6;
+    a = (a + (d > 0 ? 1u : TFA_N - 1u)) % TFA_N;
+    set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 0x3Fu) | a << 6);
+    app_say("ACID SOUND", N[a]);
     set_dirty = 1u;
 }
 

@@ -37,13 +37,14 @@ below.
   ACID +12, SQUELCH, SLIDE (held), FILL (held: the snare and hats saved, put back), ECHO (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
 - **Samples** (`app/samples_data.h`, `tools/make_samples.py`, mu-law 44.1 kHz): four kicks (`kick_set_sample`: the
-  kick engine plays the sample from each hit, its synth idle) and three basses (`tf_sound_t.bpcm`: the bass voice reads
-  it in place of its saw, through its filter), chosen in `set2.tf[TS_SMP]` (kick low nibble, bass high, 0 the synth). EDIT on a sampled kick: `kick_render`'s sample path
+  kick engine plays the sample from each hit, its synth idle). **Oscillators** (`tf_sound_t.bmodel`, `amodel`): the
+  bass SAW, REESE (a second saw in `s3`), FM; the acid SAW, FOLD, FM, SUPER (a second saw in `a3`). `set2.tf[TS_SMP]`:
+  the kick bits 0-3 (0 the synth), the bass 4-5, the acid 6-7. EDIT on a sampled kick: `kick_render`'s sample path
   reads DRIVE (`intensity`), DISTO (`KICK_TERROR`), TAIL (the SUB's decay: its length) and P DROP (`KS_DROP`: its pitch);
   `kick_pre_go` sets them neutral when one is picked.
 - **Gone** (LOAF BREAKER's, the break's): HOME's SPLIT and CHAOS (SELECT: PERFORM, GENERATOR), HOME held's SLICES view
   (the waveform always), SEL + EDIT's BREAK page (KICK, DRUMS), GLO SETTINGS' VIEW and BREAK TIME, the TUTORIAL and the
-  first question (`ui/tutor.c` stubs), the DEMO. The break's channel, which carries TEUF's synths, is named SYNTH.
+  first question, the DEMO; their code too (SPLIT, CHAOS, the TUTORIAL: 4 Dec), the BREAK part's few branches left. The break's channel, which carries TEUF's synths, is named SYNTH.
 - **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909
   DRIVE, `tf_kick_start`), 175 BPM, skin CHAIR (index 10). The art: `tools/make_teuf_art.py` (procedural, no photo).

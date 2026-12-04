@@ -1,5 +1,5 @@
 # TEUF: the sampled kicks (SEL + PRESETS on HOME, KICK's PRESET: HARDTEK, TEKNO A, KICKBASS D#, BOUNCE F#, 909, 909 DRIVE)
-# and basses (SEL + ALGORITHM on HOME: SYNTH, BLADE, WOBBLE, STAB). Each playing: sound, nothing broken.
+# and the acid's sound (SEL + ALGORITHM on HOME: 303, RAVE FOLD, FM LEAD, SUPERSAW). Each playing: sound, nothing broken.
 #   app/build/host/tawa_host tests/scenarios/teuf_samples.txt app/build/scenarios
 wait 4200
 expect tf_smp 0
@@ -17,7 +17,7 @@ press SEL
 turn ALGO 1 10
 release SEL
 wait 100
-expect tf_smp 17
+expect tf_smp 65
 peakreset
 wait 1500
 expect peak_db_min -30
@@ -26,7 +26,7 @@ turn PRESET 1 10
 turn ALGO 1 10
 release SEL
 wait 100
-expect tf_smp 34
+expect tf_smp 130
 peakreset
 wait 1500
 expect peak_db_min -30
@@ -35,7 +35,7 @@ turn PRESET 1 10
 turn ALGO 1 10
 release SEL
 wait 100
-expect tf_smp 51
+expect tf_smp 195
 peakreset
 wait 1500
 expect peak_db_min -30
@@ -50,7 +50,7 @@ press SEL
 turn PRESET 1 10
 release SEL
 wait 100
-expect tf_smp 52
+expect tf_smp 196
 peakreset
 wait 1500
 expect peak_db_min -30

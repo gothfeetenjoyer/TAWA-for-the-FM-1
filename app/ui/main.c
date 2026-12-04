@@ -791,7 +791,7 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
         if (ui.page == PG_FX && btn & 1u << B_FX)
             fx_algo(d, 1u);          /* FX held: the slot moves along the chain */
         else if (btn & 1u << B_SEL && HOME_PG(ui.page))
-            tf_bsnd_turn(d);         /* (TEUF: SEL + ALGORITHM on HOME, the bass's sound) */
+            tf_asnd_turn(d);         /* (TEUF: SEL + ALGORITHM on HOME, the acid's sound) */
         else if (btn & 1u << B_SEL && sel_bt_page())
             hset_turn(3, d);         /* (0.9.26, FLEXOR: where ALGORITHM alone is the break, SEL + ALGORITHM
                                       * BREAK TIME, right HALF, left NORMAL) */
