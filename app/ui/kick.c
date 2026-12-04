@@ -195,7 +195,6 @@ static void kick_pre_apply(uint32_t p)   /* a built-in onto the kick playing: ev
     set2.tf[TS_SMP] &= 0xF0u;
     ui.kpreset = (uint8_t)(p % KICK_PRESETS);
     kick_preset(k, ui.kpreset);
-    tut_kpre++;                          /* (the TUTORIAL's count) */
     for (j = 0; j < KS_N; j++)
         set.ksyn[j] = 0;
     memset(&klab.cur, 0, sizeof klab.cur);

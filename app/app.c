@@ -3684,7 +3684,6 @@ void app_panic(void)
 #include "ui/mixer.c"
 #include "ui/track.c"                 /* (LOAF BREAKER: ENV's TRACKS, PLAY, DROP) */
 #include "ui/teuf.c"                  /* (TEUF: the generator's settings, its life on the bars, the white keys' tweaks) */
-#include "ui/tutor.c"                 /* (LOAF BREAKER: the TUTORIAL) */
 #include "ui/screen.c"
 /* (no demo: CHOPPAH's, the break's scenes; what main.c calls of it, empty) */
 static const struct { uint8_t on; } demo = {0u};

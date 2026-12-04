@@ -55,7 +55,7 @@ extern volatile unsigned char app_spk_cut;
 #define APP_BACKUP_OBJS {OBJ_SETTINGS, OBJ_PAT, OBJ_STEP, OBJ_PG0, OBJ_PG0 + 1, OBJ_PG0 + 2, OBJ_PG0 + 3, \
                          OBJ_KG0, OBJ_KG0 + 1, OBJ_KG0 + 2, OBJ_KG0 + 3, OBJ_SG0, OBJ_SG0 + 1, OBJ_SG0 + 2, \
                          OBJ_SG0 + 3, OBJ_NG0, OBJ_NG0 + 1, OBJ_NG0 + 2, OBJ_NG0 + 3, OBJ_KLAB}
-#define APP_BACKUP_MAGIC 0x4B52424Cu     /* "LBRK" */
+#define APP_BACKUP_MAGIC 0x41574154u     /* "TAWA" (TEUF: its own, LOAF BREAKER's "LBRK" not restored here) */
 #define APP_BACKUP_VERSION 1u
 #define APP_BACKUP_WHAT "KICKS, PATTERNS, SONG..."
 #define APP_BACKUP_BUF lb_bu_buf         /* (app.c: 3840 B of RAM; the pool has no room for backup.c's own) */

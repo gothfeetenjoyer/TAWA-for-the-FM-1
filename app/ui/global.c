@@ -36,9 +36,6 @@ static uint32_t glo_next(int32_t d)      /* SYSTEM's next or previous part (from
             return GLO_ORD[(i + (d > 0 ? 1u : NGLO - 1u)) % NGLO];
     return 0u;
 }
-static int tut_on(void);                 /* (LOAF BREAKER: the TUTORIAL, tutor.c: further on) */
-static void tut_start(void);
-static void tut_quit(void);
 /* LOAF BREAKER (0.9.57, FLEXOR): SYSTEM › LIGHTS: K1 GLOW (the lights at rest), K2 PULSE (on the tempo while PLAY
  * runs: OFF, each KICK, 1/8, 1/4, 1/2, a BAR), K3 PULSE ON (which lights), K4 STYLE; set.leds, app.c led_cfg */
 static const char *const LP_NAME[LP_N] = {"OFF", "KICK", "1/8", "1/4", "1/2", "BAR"};
@@ -106,7 +103,7 @@ static void global_value(int i, char *t)
         else if (i == 1)                 /* (0.9.57, FLEXOR: KICK EQ, EXPERT's; WAVE ZOOM until 0.9.1) */
             text_cat(t, keq_flat ? "OFF (FLAT)" : "ON");
         else if (i == 2)                 /* (TUTORIAL, left of BEGINNER) */
-            text_cat(t, tut_on() ? "TUTORIAL" : set.novice ? "BEGINNER" : "EXPERT");
+            text_cat(t, set.novice ? "BEGINNER" : "EXPERT");
         else
             text_cat(t, set.auto_save ? "ON" : "OFF");
         return;
@@ -256,12 +253,8 @@ static void global_turn(int i, int32_t d)
             app_say("KICK EQ", keq_flat ? "OFF (FLAT, ALL KICKS)" : "ON");
             ui.redraw |= RG_BLOCKS | RG_FOOT;
             return;
-        } else if (i == 2) {             /* K3 MODE: right EXPERT, left BEGINNER (TEUF: no TUTORIAL, LOAF BREAKER's
-                                          * teaches the breaks; one running from an older save: right, BEGINNER) */
-            if (d > 0 && tut_on()) {
-                tut_quit();
-                app_say("MODE", "BEGINNER");
-            } else {
+        } else if (i == 2) {             /* K3 MODE: right EXPERT, left BEGINNER (TEUF: no TUTORIAL) */
+            {
                 set.novice = d > 0 ? 0u : 1u;
                 if (set.novice) {
                     ui.meter_on = 0u;    /* (the METER: EXPERT's) */
@@ -633,7 +626,7 @@ static void draw_global(const brk_status_t *st)
         cv_text(96, 2, &FONT_T, keq_flat ? "OFF (FLAT)" : "ON", keq_flat ? C_AMB : C_HI);
         cv_text(96, 14, &FONT_XS, "ALL KICKS, ON AT START", C_DIM);
         cv_text(6, 38, &FONT_T, "K3 MODE", C_GRAY);
-        cv_text(96, 38, &FONT_T, tut_on() ? "TUTORIAL" : set.novice ? "BEGINNER" : "EXPERT", C_HI);
+        cv_text(96, 38, &FONT_T, set.novice ? "BEGINNER" : "EXPERT", C_HI);
         cv_blit(0, 88);
         cv_begin(240, 52, C_BLACK);
         cv_text(6, 2, &FONT_T, "K4 AUTO SAVE", C_GRAY);
@@ -787,286 +780,7 @@ static void strip_turn(int32_t d)        /* (0.9.70, FLEXOR) SYSTEM › DISPLAY'
     ui.redraw |= RG_ALL;
 }
 static void break_ask(uint32_t i);
-/* LOAF BREAKER (0.9.71, FLEXOR, from CHOPPAH 1.5, PRD S-030 to S-033): the split, HOME's third part (EXPERT): K1 on /
- * off, K2 break B, K3 A's bar, K4 B's bar; a change reloads the break at the next bar, as a break change */
-static void split_value(int i, char *t)
-{
-    t[0] = 0;
-    if (i == 0)
-        text_cat(t, split_on() ? "ON" : "OFF");
-    else if (i == 1)
-        text_cat(t, break_name(split_b_of(set.brk)));
-    else
-        text_cat(t, split_bars_of(set.brk) >> (i - 2) & 1u ? "BAR 2" : "BAR 1");
-}
-static void split_turn(int i, int32_t d)
-{
-    static const char *const SN[4] = {"SPLIT", "BREAK B", "BAR OF A", "BAR OF B"};
-    uint32_t was = sp_get(set.brk), v = was;   /* (0.9.71, FLEXOR: the break playing's own split, kept for it) */
-    char t[16];
-    if (set.novice) {
-        easy_no();
-        return;
-    }
-    if (set.brk >= WK_NB) {
-        app_say("SPLIT", "NOT ON THIS BREAK");
-        return;
-    }
-    if (!(v & SP_BMASK))                 /* (B as shown: the one after A, until one is picked) */
-        v |= split_b_of(set.brk) + 1u;
-    if (i == 0)
-        v = d > 0 ? v | SP_ON : v & ~SP_ON;
-    else if (i == 1)
-        v = (v & ~SP_BMASK) | ((split_b_of(set.brk) + (d > 0 ? 1u : n_breaks - 1u)) % n_breaks + 1u);
-    else if (d > 0)
-        v |= 1u << (SP_BARS + (uint32_t)i - 2u);
-    else
-        v &= ~(1u << (SP_BARS + (uint32_t)i - 2u));
-    if (was != v) {
-        sp_put(set.brk, v);
-        if (!(v & SP_ON))
-            brk_half(-1);
-        if ((v & SP_ON) || i == 0)       /* the break again, at the next bar (break_poll), with the split's own keys
-                                          * or the break's (break_ask's wk_follow) */
-            break_ask(set.brk);
-        set_dirty = 1u;
-    }
-    split_value(i, t);
-    app_say(SN[i & 3], t);               /* (after break_ask's own) */
-    ui.redraw |= RG_BLOCKS | RG_HEAD;
-}
-/* LOAF BREAKER (0.9.71): HOME's SPLIT, the four as cards (the name, the value), then the two breaks and how the keys
- * work */
-static void draw_split(void)
-{
-    const brk_break_t *b = brk_get_break();
-    static const char *const N[4] = {"SPLIT", "BREAK B", "BAR A", "BAR B"};
-    uint32_t i;
-    char t[24];
-    int on = (int)split_on();
-    cv_begin(240, 52, C_BLACK);
-    for (i = 0; i < 4u; i++) {
-        int32_t x = 2 + (int32_t)i * 60;
-        cv_rect(x, 0, 56, 50, C_BLOCK);
-        cv_text(x + 4, 3, &FONT_XS, N[i], C_GRAY);
-        split_value((int)i, t);
-        if (text_w(&FONT_T, t) > 50) {   /* (a break's name: its first word, on the card) */
-            uint32_t j = 0u;
-            while (t[j] && t[j] != ' ')
-                j++;
-            t[j] = 0;
-        }
-        cv_text(x + 4, 32, text_w(&FONT_T, t) > 50 ? &FONT_XS : &FONT_T, t, i == 0 || on ? C_HI : C_DIM);
-    }
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);
-    t[0] = 0;
-    text_cat(t, "A ");
-    text_cat(t, break_name(set.brk));
-    cv_text(6, 2, &FONT_XS, t, on ? C_WHITE : C_DIM);
-    cv_text(130, 2, &FONT_XS, split_bars_of(set.brk) & 1u ? "BAR 2: KEYS 1-8" : "BAR 1: KEYS 1-8", C_DIM);
-    t[0] = 0;
-    text_cat(t, "B ");
-    text_cat(t, break_name(split_b_of(set.brk)));
-    cv_text(6, 13, &FONT_XS, t, on ? C_WHITE : C_DIM);
-    cv_text(130, 13, &FONT_XS, split_bars_of(set.brk) & 2u ? "BAR 2: KEYS 9-16" : "BAR 1: KEYS 9-16", C_DIM);
-    cv_text(6, 26, &FONT_XS, !on ? "K1: ONE BAR OF A, ONE OF B, IN A'S TEMPO" : b && b->split ?
-            "KEYS PLAY THEIR SLICES, THE LOOP A + B" : "ON AT THE NEXT BAR", on ? C_AMB : C_DIM);
-    cv_text(6, 37, &FONT_XS, "A KEY OF EACH HELD: LAYERED", on ? C_WHITE : C_DIM);
-    cv_blit(0, 140);
-}
-/* LOAF BREAKER (0.9.75, FLEXOR: "une fonction un peu mathcore lite ... scramble ... pour rajouter du chaos", the
- * break): HOME › CHAOS, after GENERATOR (and SPLIT in EXPERT). K1 CHAOS (each hit for another of its role: a kick for a
- * kick, a snare for a snare; backwards from 50), K2 MATH (OFF, 3, 5, 7, 11, 13: each bar's first N 16ths round against
- * the bar), K3 ROLLS (snares in three, hats in two), K4 SEED (the variation: the same seed, the same chaos every loop).
- * The roles: CHOPPAH's Slice Map, heard (brk.c brk_auto_roles); in at the next step */
-static const uint8_t CH_MATH[9] = {0u, 3u, 5u, 7u, 11u, 13u, 3u, 5u, 7u};   /* (0.9.95: then SHIFT 3, 5, 7: set2.ch[4]
-                                          * bit 1, the N 16ths round on across the bars) */
-#define CH_SHIFT (set2.ch[4] & 2u)
-static uint32_t chaos_math_idx(void)
-{
-    uint32_t i;
-    for (i = CH_SHIFT ? 6u : 0u; i < 9u; i++)
-        if (kx2.chaos[1] == CH_MATH[i])
-            return i;
-    return 0u;
-}
-/* LOAF BREAKER (0.9.95, FLEXOR: "ok pour les presets de chaos mais pas de mention mathcore"; "ok pour la page CHAOS +"):
- * CHAOS+, the page's second part (ui.chpg 1; HOME again after CHAOS): K1 EVOLVE, K2 TARGET, K3 WHERE, K4 COLOR, its
- * PRESETS PRINT (five detents right within 2 s: the chaos this loop written into the pattern's break steps; SEL + SAVE
- * takes it back). CHAOS's PRESETS: styles, every setting of both at once (set2.ch[5] the one picked last) */
-static const char *const CH2_NAME[4] = {"EVOLVE", "TARGET", "WHERE", "COLOR"};
-static const char *const CH_EVOLVE[5] = {"OFF", "1 LOOP", "2 LOOPS", "4 LOOPS", "8 LOOPS"};
-static const char *const CH_TARGET[4] = {"ALL", "NO KICK", "SNARES", "HATS"};
-static const char *const CH_WHERE[4] = {"ALL", "BAR END", "BAR 2", "1 LOOP/2"};
-static const char *const CH_COLOR[4] = {"OFF", "PITCH", "CUT", "BOTH"};
-static const uint8_t CH2_MAX[4] = {4u, 3u, 3u, 3u};
-#define CH_STYLES 6u
-static const char *const CH_STYLE_NAME[CH_STYLES] = {"LIGHT", "ODD METER", "BREAKCORE", "STUTTER", "GLITCH", "FILLS"};
-/* (each: CHAOS, MATH, ROLLS, SEED, EVOLVE, TARGET, WHERE, COLOR, SHIFT) */
-static const uint8_t CH_STYLE[CH_STYLES][9] = {
-    {24u, 0u, 10u, 7u, 0u, 1u, 0u, 0u, 0u},     /* LIGHT: a few hits swapped, never the kick */
-    {20u, 5u, 0u, 11u, 0u, 0u, 0u, 0u, 1u},     /* ODD METER: five against four, sliding across the bars */
-    {70u, 0u, 60u, 23u, 2u, 0u, 0u, 1u, 0u},    /* BREAKCORE: hard, backwards, big rolls, pitched, a new seed each 2 loops */
-    {30u, 0u, 90u, 5u, 1u, 2u, 0u, 0u, 0u},     /* STUTTER: the snares rolled in 4 and 6 */
-    {60u, 7u, 30u, 42u, 0u, 0u, 0u, 3u, 0u},    /* GLITCH: seven against the bar, pitched and cut */
-    {80u, 3u, 70u, 9u, 1u, 1u, 2u, 1u, 0u}};    /* FILLS: the loop's second bar only, every loop a new one */
-static void chaos_value(int i, char *t)
-{
-    t[0] = 0;
-    if (ui.chpg) {
-        uint32_t v = set2.ch[i & 3] > CH2_MAX[i & 3] ? 0u : set2.ch[i & 3];
-        text_cat(t, i == 0 ? CH_EVOLVE[v] : i == 1 ? CH_TARGET[v] : i == 2 ? CH_WHERE[v] : CH_COLOR[v]);
-        return;
-    }
-    if (i == 1) {
-        if (!kx2.chaos[1])
-            text_cat(t, "OFF");
-        else {
-            char *e = t;
-            if (CH_SHIFT)
-                text_cat(t, "SHIFT ");
-            while (*e)
-                e++;
-            int_text(kx2.chaos[1], e);
-        }
-    } else if ((i == 0 || i == 2) && !kx2.chaos[i])
-        text_cat(t, "OFF");
-    else
-        int_text(kx2.chaos[i & 3], t);
-}
-static void chaos_on(void)               /* (a knob turned here: CHAOS heard again, the CHS key's switch on) */
-{
-    if (kx2.ch_tag != CH_TAG)
-        memset(kx2.chaos, 0, sizeof kx2.chaos);
-    kx2.ch_tag = CH_TAG;
-    kx2.ch_sw = CH_SW;
-}
-static void chaos_turn(int i, int32_t d)
-{
-    static const char *const CN[4] = {"CHAOS", "MATH", "ROLLS", "SEED"};
-    char t[16];
-    chaos_on();
-    if (ui.chpg)
-        set2.ch[i & 3] = (uint8_t)clamp((int32_t)(set2.ch[i & 3] > CH2_MAX[i & 3] ? 0u : set2.ch[i & 3]) + (d > 0 ? 1 : -1), 0,
-                                        CH2_MAX[i & 3]);
-    else if (i == 1) {
-        uint32_t m = (uint32_t)clamp((int32_t)chaos_math_idx() + (d > 0 ? 1 : -1), 0, 8);
-        kx2.chaos[1] = CH_MATH[m];
-        set2.ch[4] = (uint8_t)(m >= 6u ? set2.ch[4] | 2u : set2.ch[4] & ~2u);
-    } else if (i == 3)
-        kx2.chaos[3] = (uint8_t)clamp((int32_t)kx2.chaos[3] + d, 0, 99);
-    else
-        kx2.chaos[i] = (uint8_t)clamp((int32_t)kx2.chaos[i] + d * 2, 0, 100);
-    chaos_push();
-    set_dirty = 1u;
-    chaos_value(i, t);
-    app_say(ui.chpg ? CH2_NAME[i & 3] : CN[i & 3], t);
-    ui.redraw |= RG_BLOCKS | RG_FOOT;
-}
-static void chaos_style(uint32_t n)      /* (a style: both parts' settings at once) */
-{
-    const uint8_t *c = CH_STYLE[n % CH_STYLES];
-    chaos_on();
-    memcpy(kx2.chaos, c, 4u);
-    memcpy(set2.ch, c + 4, 4u);
-    set2.ch[4] = (uint8_t)((set2.ch[4] & ~2u) | (c[8] ? 2u : 0u));
-    set2.ch[5] = (uint8_t)(n % CH_STYLES + 1u);
-    chaos_push();
-    set_dirty = 1u;
-    app_say("CHAOS STYLE", CH_STYLE_NAME[n % CH_STYLES]);
-    ui.redraw |= RG_BLOCKS | RG_FOOT;
-}
 static void undo_mark(uint32_t what);
-static uint8_t ch_prn;                   /* (PRINT's five detents: how many so far, and the last one's time) */
-static uint32_t ch_prt;
-static void chaos_print(void)            /* (CHAOS+'s PRINT: this loop's chaos into the pattern's break steps: each
-                                          * step a slice starts on, its slice, reverse, ratchet (4 at most) and pitch; CUT
-                                          * isn't kept by the patterns) */
-{
-    uint32_t k;
-    undo_mark(1u);                       /* (UNDO_RANDOM: SEL + SAVE takes it back) */
-    for (k = 0; k < PAT_STEPS; k++) {
-        brk_step_t s;
-        brk_step_get(k, &s);
-        brk_chaos_peek(k, &s);
-        brk_step_set(k, &s);
-    }
-    pat_read_back();
-    kx2.ch_sw = (uint8_t)(CH_SW | 1u);   /* (CHAOS off: the pattern plays it as written; CHS or a knob: on again) */
-    chaos_push();
-    set_dirty = 1u;
-    app_say("CHAOS", "PRINTED: SEL + SAVE UNDOES");
-    ui.redraw |= RG_BLOCKS | RG_FOOT;
-}
-static void chaos_preset_turn(int32_t d) /* PRESETS on the page: CHAOS the styles; CHAOS+ PRINT */
-{
-    uint32_t now = plat_ms();
-    if (!ui.chpg) {
-        uint32_t n = set2.ch[5] && set2.ch[5] <= CH_STYLES ? set2.ch[5] - 1u : (d > 0 ? CH_STYLES - 1u : 0u);
-        chaos_style((n + (d > 0 ? 1u : CH_STYLES - 1u)) % CH_STYLES);
-        return;
-    }
-    ch_prn = (uint8_t)(d < 0 || now - ch_prt >= 2000u ? 0u : ch_prn);
-    ch_prt = now;
-    if (d > 0 && ++ch_prn >= 5u) {
-        ch_prn = 0u;
-        chaos_print();
-    } else
-        app_say("PRINT", d > 0 ? "TURN 5X >" : "");
-    ui.redraw |= RG_BLOCKS;
-}
-/* the four as cards, then the break's slices with what the Slice Map heard in each (K kick, S snare, H hat, P perc) */
-static void draw_chaos(void)
-{
-    const brk_break_t *b = brk_get_break();
-    static const char *const N[4] = {"CHAOS", "MATH", "ROLLS", "SEED"};
-    uint32_t i, n;
-    char t[16];
-    int on = (kx2.chaos[0] || kx2.chaos[1] || kx2.chaos[2]) && !chaos_off;
-    cv_begin(240, 52, C_BLACK);
-    for (i = 0; i < 4u; i++) {
-        int32_t x = 2 + (int32_t)i * 60;
-        int lit = ui.chpg ? set2.ch[i] != 0u : i == 3u ? on : kx2.chaos[i] != 0u;
-        cv_rect(x, 0, 56, 50, C_BLOCK);
-        cv_text(x + 4, 3, &FONT_XS, ui.chpg ? CH2_NAME[i] : N[i], C_GRAY);
-        chaos_value((int)i, t);
-        cv_text(x + 4, 32, text_w(&FONT_T, t) > 50 ? &FONT_XS : &FONT_T, t,
-                !ui.chpg && i == 3u ? (on ? C_WHITE : C_DIM) : lit ? C_HI : C_DIM);
-    }
-    cv_blit(0, 88);
-    cv_begin(240, 52, C_BLACK);
-    n = b ? (b->nslices < BRK_MAX_SLICES ? b->nslices : BRK_MAX_SLICES) : 0u;
-    for (i = 0; i < n; i++) {
-        uint32_t r = b->roles[i];
-        int32_t x0 = 2 + (int32_t)(i * 236u / n), x1 = 2 + (int32_t)((i + 1u) * 236u / n) - 2;
-        const char *l = r & 1u << BRK_ROLE_KICK ? "K" : r & 1u << BRK_ROLE_SNARE ? "S" : r & 1u << BRK_ROLE_HAT ? "H" :
-                        r & 1u << BRK_ROLE_PERC ? "P" : "";
-        uint16_t c = r & 1u << BRK_ROLE_KICK ? C_WHITE : r & 1u << BRK_ROLE_SNARE ? C_AMB : r ? C_GRAY : C_BLOCK;
-        cv_rect(x0, 2, x1 - x0, 14, r ? C_BLOCK : C_BLACK);
-        cv_rect(x0, 14, x1 - x0, 2, c);
-        if (l[0] && x1 - x0 >= 6)
-            cv_text(x0 + (x1 - x0 - text_w(&FONT_XS, l)) / 2, 4, &FONT_XS, l, c);
-    }
-    if (ui.chpg) {
-        t[0] = 0;
-        if (ch_prn) {
-            int_text(5 - (int32_t)ch_prn, t);
-            text_cat(t, " MORE >: PRINT");
-        }
-        cv_text(6, 24, &FONT_XS, chaos_off ? "OFF BY THE CHS KEY: A KNOB, ON" : "WHO, WHERE, HOW IT CHANGES",
-                chaos_off ? C_DIM : C_AMB);
-        cv_text(6, 36, &FONT_XS, ch_prn ? t : "PRESETS 5X >: PRINT INTO THE PATTERN", ch_prn ? C_HI : C_DIM);
-    } else {
-        t[0] = 0;
-        text_cat(t, "PRESETS: ");
-        text_cat(t, set2.ch[5] && set2.ch[5] <= CH_STYLES ? CH_STYLE_NAME[set2.ch[5] - 1u] : "A STYLE");
-        cv_text(6, 24, &FONT_XS, on ? "SCRAMBLED BY ROLE, SAME EVERY LOOP" : chaos_off ? "OFF BY THE CHS KEY: A KNOB, ON" :
-                "K1: EACH HIT SWAPPED FOR ITS ROLE", on ? C_AMB : C_DIM);
-        cv_text(6, 36, &FONT_XS, t, C_DIM);
-    }
-    cv_blit(0, 140);
-}
 static void draw_hset(void)
 {
     uint32_t i;
