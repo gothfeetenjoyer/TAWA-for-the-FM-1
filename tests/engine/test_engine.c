@@ -3143,26 +3143,23 @@ static void test_teuf(void)
         CHECK(pk > 0.1f && pk <= 1.0f && rms(buf, n) > 0.03f, "teuf: voice %u alone: peak %.3f", k, (double)pk);
         wav(k == TF_BASS ? "teuf_bass.wav" : "teuf_acid.wav", buf, 0, n);
     }
-    {                                    /* a sampled bass (a mu-law sine, 2000 samples at 110 Hz): sounds, bounded */
-        static uint8_t pcm[2000];
-        for (k = 0; k < 2000u; k++)
-            pcm[k] = (uint8_t)(127.5f + 127.0f * sinf(6.2831853f * 110.0f * (float)k / 44100.0f));
+    for (k = 0; k < TFM_N * TFA_N; k++) {   /* every bass and acid oscillator, squelching: sounds, bounded */
         tf_init();
-        s.level[TF_BASS] = 1.0f;
-        s.level[TF_ACID] = 0.0f;
-        s.bpcm = pcm;
-        s.blen = 2000u;
-        s.bmidi = 45.0f;
+        s.level[TF_BASS] = s.level[TF_ACID] = 1.0f;
+        s.bmodel = (uint8_t)(k % TFM_N);
+        s.amodel = (uint8_t)(k / TFM_N);
+        s.hold = TF_HOLD_SQUELCH;
         tf_set(&s);
         tf_pattern(TF_BASS, &pb);
         memset(buf, 0, n * sizeof *buf);
         step = 0u;
         next = 0.0f;
         pk = tf_play(buf, n, 175.0f, &step, &next, 1);
-        CHECK(pk > 0.05f && pk <= 1.0f && rms(buf, n) > 0.01f, "teuf: a sampled bass: peak %.3f", (double)pk);
-        s.bpcm = 0;
-        s.blen = 0u;
+        CHECK(pk > 0.05f && pk <= 2.0f && rms(buf, n) > 0.01f, "teuf: bass %u acid %u: peak %.3f", k % TFM_N, k / TFM_N,
+              (double)pk);
     }
+    s.bmodel = s.amodel = 0u;
+    s.hold = 0u;
     /* the extremes: every macro at its ends, every tweak held, 40 and 300 BPM: finite, never past full scale */
     for (k = 0; k < 64u; k++) {
         float bpm = k & 32u ? 300.0f : 40.0f;

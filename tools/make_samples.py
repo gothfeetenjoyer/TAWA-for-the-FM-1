@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TAWA's samples: the sampled kicks and basses, from WAV files to app/samples_data.h (mu-law, 8 bits, 44.1 kHz mono).
+"""TAWA's samples: the sampled kicks, from WAV files to app/samples_data.h (mu-law, 8 bits, 44.1 kHz mono).
 
   tools/make_samples.py KICK_DIR BASS_DIR
 
@@ -21,9 +21,6 @@ LIST = [
     ("TEKNO A", "kick/tekno-bass-kick_A_minor.wav", "K", 0.34, 0.0, 0),
     ("KICKBASS D#", "kick/tekno-kickbass_175bpm_D#_minor.wav", "K", 0.34, 0.0, 6),
     ("BOUNCE F#", "kick/hardbounce-synth-bass-kick_160bpm_F#.wav", "K", 0.36, 0.0, 9),
-    ("BLADE", "bass/blade-techno-bass-line_135bpm_F#_minor.wav", "B", 0.30, None, None),
-    ("WOBBLE", "bass/looperman-l-7359232-0432536-wow-wooble-bass.wav", "B", 0.34, None, None),
-    ("STAB", "bass/uk-garage-stab-working.wav", "B", 0.28, 0.0, None),
 ]
 
 
@@ -106,7 +103,7 @@ def main():
         print(f"{name:12} {kind} {len(x) / SR:.2f} s  pitch {440 * 2 ** ((midi - 69) / 12):6.1f} Hz (MIDI {midi:.1f})"
               f"  over 150 Hz {speaker_level(x):.3f}")
     with open(ROOT / "app/samples_data.h", "w") as h:
-        h.write("/* SPDX-License-Identifier: MPL-2.0 */\n/* TEUF: the sampled kicks and basses, made by "
+        h.write("/* SPDX-License-Identifier: MPL-2.0 */\n/* TEUF: the sampled kicks, made by "
                 "tools/make_samples.py: mu-law, 8 bits, 44.1 kHz mono. Regenerate it, don't edit it. */\n"
                 "#pragma once\n#include <stdint.h>\n")
         h.writelines(out)
@@ -114,7 +111,7 @@ def main():
                 "    float midi;                          /* its pitch */\n"
                 "    int8_t key;                          /* a kick's key over A (repitched to the track's), -1 none */\n"
                 "} tf_sample_t;\n")
-        h.write(f"#define TF_KICKS 4u\n#define TF_BASSES 3u\nstatic const tf_sample_t TF_SMP[{len(table)}] = {{\n")
+        h.write(f"#define TF_KICKS 4u\nstatic const tf_sample_t TF_SMP[{len(table)}] = {{\n")
         h.writelines(table)
         h.write("};\n")
 
