@@ -1,0 +1,201 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- ALL NIGHTER's VOX page: voices recorded or chosen, cut, levelled, turned into 22.05 kHz mu-law and sent to the FM-1
+     over USB-MIDI SysEx (allnighter/ui/vox.c has the protocol; tools/make_vox_scenario.py the same frames for the tests) -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALL NIGHTER — VOX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif;padding:24px 16px 48px;box-sizing:border-box}
+main{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1{margin:0;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:84px;line-height:.9;letter-spacing:-2px}
+p{margin:0;line-height:1.5;color:#ccc}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+button,label.btn{font:600 15px system-ui,sans-serif;background:#fff;color:#000;border:0;padding:12px 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center}
+button.ghost{background:#000;color:#fff;outline:2px solid #fff;outline-offset:-2px}
+button:disabled{opacity:.4;cursor:default}
+#state{font-weight:600}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.slot{border:2px solid #fff;padding:10px;display:flex;flex-direction:column;gap:8px}
+.slot.on{background:#fff;color:#000}
+.slot.on button{background:#000;color:#fff}
+.slot b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:26px;line-height:1}
+.slot small{opacity:.75}
+.slot .row{display:flex;gap:6px;flex-wrap:wrap}
+.slot button,.slot label.btn{padding:8px 10px;min-height:40px;font-size:14px}
+input[type=file]{display:none}
+progress{width:100%;height:10px;accent-color:#fff}
+.free{height:10px;border:2px solid #fff}
+.free div{height:100%;background:#fff}
+.err{color:#000;background:#fff;padding:8px 10px;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+<h1>VOX</h1>
+<p>Tes voix dans ALL NIGHTER : 16 emplacements, 3 secondes chacun au plus, environ 10 secondes en tout. Enregistre au micro ou choisis un fichier (WAV, MP3, M4A…). La page coupe les silences, met le volume à fond et envoie le son au FM-1 par USB.</p>
+<p>Dans Strudel : canal 3 (VOX 1) ou 4 (VOX 2), notes 60 à 75 = voix 1 à 16. Sur le FM-1 : ARP, puis les touches blanches.</p>
+<div class="bar"><button id="connect">Connecter le FM-1</button><span id="state">Pas connecté</span></div>
+<p id="hint"><small>Chrome ou Edge. Sous Windows, ferme Strudel, FL Studio et les autres pages MIDI avant (un seul programme à la fois peut parler au FM-1). La musique doit être arrêtée sur le FM-1 pendant l'envoi.</small></p>
+<div class="free" aria-hidden="true"><div id="freebar" style="width:0"></div></div>
+<p id="free"></p>
+<progress id="prog" max="1" value="0" hidden></progress>
+<div id="err" class="err" role="alert" hidden></div>
+<div class="slots" id="slots"></div>
+<div class="bar"><button class="ghost" id="clear" disabled>Tout effacer</button></div>
+</main>
+<script>
+const RATE = 22050, MAX = RATE * 3, N = 16, CODES = {1: "Arrête la musique sur le FM-1 (PLAY, et Strudel) puis réessaie.", 2: "Plus de place : efface des voix.", 3: "La mémoire du FM-1 a refusé l'écriture.", 4: "Le son est arrivé abîmé : réessaie.", 5: "Messages dans le désordre : réessaie."};
+let out = null, inp = null, seq = 0, waiting = null, slots = [], free = 0, busy = false, rec = null;
+const $ = (id) => document.getElementById(id);
+
+function pack7(b) { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...Array.from(g, (x) => x & 0x7f)); } return o; }
+function unpack7(s) { const o = []; for (let i = 0; i < s.length; i += 8) for (let j = 1; j < 8 && i + j < s.length; j++) o.push(s[i + j] | (s[i] >> (j - 1) & 1) << 7); return Uint8Array.from(o); }
+const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b) { let c = ~0; for (const x of b) c = CRC[(c ^ x) & 255] ^ c >>> 8; return ~c >>> 0; }
+const u32 = (v) => [v & 255, v >>> 8 & 255, v >>> 16 & 255, v >>> 24 & 255];
+const rd32 = (b, i) => (b[i] | b[i + 1] << 8 | b[i + 2] << 16 | b[i + 3] << 24) >>> 0;
+
+function send(cmd, payload = []) {   // one frame, its answer (code, data) or an error after 3 s
+  seq = (seq + 1) & 0x7f;
+  const s = seq;
+  return new Promise((ok, ko) => {
+    const t = setTimeout(() => { waiting = null; ko(new Error("Le FM-1 ne répond pas (ALL NIGHTER installé ? câble ?)")); }, 3000);
+    waiting = { s, cmd, done: (code, data) => { clearTimeout(t); waiting = null; ok({ code, data }); } };
+    out.send([0xf0, 0x7d, 0x41, 0x4e, cmd, s, ...pack7(Uint8Array.from(payload)), 0xf7]);
+  });
+}
+function onMidi(e) {
+  const d = e.data;
+  if (d[0] !== 0xf0 || d[1] !== 0x7d || d[2] !== 0x41 || d[3] !== 0x4e || !waiting) return;
+  if (d[4] === (0x40 | waiting.cmd) && d[5] === waiting.s) waiting.done(d[6], unpack7(d.slice(7, d.length - 1)));
+}
+function error(m) { $("err").textContent = m; $("err").hidden = !m; }
+async function must(cmd, payload) { const r = await send(cmd, payload); if (r.code) throw new Error(CODES[r.code] || "Erreur " + r.code); return r; }
+
+async function connect() {
+  error("");
+  try {
+    const m = await navigator.requestMIDIAccess({ sysex: true });
+    const pick = (ports) => [...ports.values()].find((p) => /ALL NIGHTER/i.test(p.name)) || [...ports.values()].find((p) => /FM-1/i.test(p.name));
+    out = pick(m.outputs); inp = pick(m.inputs);
+    if (!out || !inp) throw new Error("FM-1 introuvable : branche-le en USB, avec ALL NIGHTER installé.");
+    inp.onmidimessage = onMidi;
+    $("state").textContent = "Connecté : " + out.name;
+    $("clear").disabled = false;
+    await query();
+  } catch (e) { error(e.message || String(e)); }
+}
+async function query() {
+  const r = await must(1);
+  slots = [];
+  for (let i = 0; i < N; i++) slots.push({ len: rd32(r.data, i * 16), name: new TextDecoder().decode(r.data.slice(i * 16 + 4, i * 16 + 16)).replace(/\0.*$/, "") });
+  free = rd32(r.data, N * 16);
+  draw();
+}
+
+function draw() {
+  const used = slots.reduce((a, s) => a + s.len, 0);
+  $("freebar").style.width = (100 * used / Math.max(1, used + free)).toFixed(1) + "%";
+  $("free").textContent = (free / RATE).toFixed(1).replace(".", ",") + " s libres";
+  const box = $("slots");
+  box.textContent = "";
+  slots.forEach((s, i) => {
+    const d = document.createElement("div");
+    d.className = "slot" + (s.len ? " on" : "");
+    d.innerHTML = `<b>${i + 1}</b><span></span><small>${s.len ? (s.len / RATE).toFixed(2).replace(".", ",") + " s · note " + (60 + i) : "vide"}</small><div class="row"></div>`;
+    d.querySelector("span").textContent = s.len ? s.name || "VOIX" : "—";
+    const row = d.querySelector(".row");
+    const f = document.createElement("label");
+    f.className = "btn"; f.textContent = "Fichier";
+    const fi = document.createElement("input");
+    fi.type = "file"; fi.accept = "audio/*";
+    fi.onchange = () => fi.files[0] && load(i, fi.files[0], fi.files[0].name);
+    f.append(fi); row.append(f);
+    const mic = document.createElement("button");
+    mic.textContent = rec && rec.slot === i ? "■ Stop" : "● Micro";
+    mic.onclick = () => record(i);
+    row.append(mic);
+    if (s.len) {
+      const play = document.createElement("button");
+      play.textContent = "▶"; play.setAttribute("aria-label", "Écouter la voix " + (i + 1) + " sur le FM-1");
+      play.onclick = () => { out.send([0x92, 60 + i, 110]); setTimeout(() => out.send([0x82, 60 + i, 0]), 200); };
+      const del = document.createElement("button");
+      del.textContent = "✕"; del.setAttribute("aria-label", "Effacer la voix " + (i + 1));
+      del.onclick = () => run(async () => { await must(6, [i]); await query(); });
+      row.append(play, del);
+    }
+    row.querySelectorAll("button,input").forEach((b) => b.disabled = busy || !out || (rec && rec.slot !== i));
+    box.append(d);
+  });
+}
+async function run(f) {
+  if (busy) return;
+  busy = true; error(""); draw();
+  try { await f(); } catch (e) { error(e.message || String(e)); }
+  busy = false; $("prog").hidden = true; draw();
+}
+
+async function prepare(buf) {   // mono, the silences cut, levelled, 22.05 kHz, 3 s at most, mu-law
+  const ctx = new OfflineAudioContext(1, Math.max(1, Math.ceil(buf.duration * RATE)), RATE);
+  const src = ctx.createBufferSource();
+  src.buffer = buf; src.connect(ctx.destination); src.start();
+  let x = (await ctx.startRendering()).getChannelData(0);
+  let pk = 0; for (const v of x) pk = Math.max(pk, Math.abs(v));
+  if (pk < 1e-4) throw new Error("Le son est silencieux.");
+  const th = pk * 0.04, pad = Math.round(RATE * 0.01);
+  let a = 0, b = x.length - 1;
+  while (a < b && Math.abs(x[a]) < th) a++;
+  while (b > a && Math.abs(x[b]) < th) b--;
+  x = x.slice(Math.max(0, a - pad), Math.min(x.length, b + pad + 1)).slice(0, MAX);
+  const g = 0.97 / pk, o = new Uint8Array(x.length);
+  for (let i = 0; i < x.length; i++) {
+    const v = Math.max(-1, Math.min(1, x[i] * g)), u = Math.sign(v) * Math.log1p(255 * Math.abs(v)) / Math.log(256);
+    o[i] = Math.max(0, Math.min(255, Math.round((u + 1) * 127.5)));
+  }
+  for (let i = 0; i < Math.min(o.length, 64); i++) o[i] = Math.round(128 + (o[i] - 128) * i / 64);   // no click
+  return o;
+}
+function nameOf(s) { return (s || "VOIX").replace(/\.[^.]*$/, "").toUpperCase().replace(/[^A-Z0-9 ]/g, "").trim().slice(0, 11) || "VOIX"; }
+async function upload(slot, pcm, name) {
+  const nm = Array.from(new TextEncoder().encode(name)).slice(0, 11);
+  while (nm.length < 12) nm.push(0);
+  $("prog").hidden = false; $("prog").value = 0;
+  await must(3, [slot, ...u32(pcm.length), ...nm]);
+  for (let off = 0; off < pcm.length; off += 256) {
+    await must(4, [...u32(off), ...pcm.slice(off, off + 256)]);
+    $("prog").value = (off + 256) / pcm.length;
+  }
+  await must(5, u32(crc32(pcm)));
+  await query();
+}
+function load(slot, blob, name) {
+  run(async () => {
+    const buf = await new AudioContext().decodeAudioData(await blob.arrayBuffer());
+    await upload(slot, await prepare(buf), nameOf(name));
+  });
+}
+async function record(slot) {
+  if (rec) { rec.r.stop(); return; }
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: false } });
+    const r = new MediaRecorder(s), parts = [];
+    rec = { slot, r };
+    r.ondataavailable = (e) => parts.push(e.data);
+    r.onstop = () => { s.getTracks().forEach((t) => t.stop()); rec = null; load(slot, new Blob(parts), "MICRO " + (slot + 1)); };
+    r.start();
+    setTimeout(() => rec && rec.r === r && r.stop(), 4000);   // 4 s at most (3 s kept, the silences cut)
+    draw();
+  } catch (e) { error("Micro refusé : " + (e.message || e)); }
+}
+$("connect").onclick = connect;
+$("clear").onclick = () => confirm("Effacer toutes les voix du FM-1 ?") && run(async () => { await must(2); await query(); });
+for (let i = 0; i < N; i++) slots.push({ len: 0, name: "" });
+draw();
+</script>
+</body>
+</html>

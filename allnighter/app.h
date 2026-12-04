@@ -24,6 +24,11 @@ void app_frame(void);                    /* the UI: input and a redraw, about 60
 void app_input_only(void);               /* between frames: input only */
 void app_say(const char *a, const char *b);   /* a short message on the screen and to a screen reader */
 
-/* the host simulator's checks: page, solo (its own groove playing), strudel (Strudel took over), mutes, hits */
+/* the voices' SysEx (ui/vox.c): a frame from USB the platform does not take; 1 = the app's */
+#define APP_SYSEX
+int app_sysex(const uint8_t *p, uint32_t n);
+
+/* the host simulator's checks (ui/screen.c app_expect): page, solo, strudel, mutes, kill, bpm, kick, scene, section,
+ * vox, vox_free, hitsN, tpTK, gN */
 #define APP_HOST_EXPECT
 int app_expect(const char *what, int *got);

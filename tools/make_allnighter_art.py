@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MPL-2.0
 """ALL NIGHTER's pictures ("Nuit d'extase"): the photos in allnighter/art, 240 x 240, 4 greys (Floyd-Steinberg, a
 little grain), 2 bits a pixel (4 to a byte, the first in the low bits): 14,400 B each. The boot screen has the title
-drawn in (Anton, allnighter/art/fonts, SIL OFL). AN_NOISE: 256 offsets 0..3, smoothed, for the torn edges of the
+drawn in, the VOX page its word (Anton, allnighter/art/fonts, SIL OFL). AN_NOISE: 256 offsets 0..3, smoothed, for the torn edges of the
 boxes drawn over them (allnighter/app.c rough_*). Writes allnighter/art_data.h (committed: regenerate, don't edit).
 
   python3 tools/make_allnighter_art.py [--preview DIR]
@@ -47,6 +47,15 @@ def boot():
     return im
 
 
+def vox():
+    im = photo("nuit3-dents.jpg", 3)
+    d = ImageDraw.Draw(im)
+    f = ImageFont.truetype(str(ART / "fonts" / "Anton-Regular.ttf"), 96)
+    t = d.textbbox((0, 0), "VOX", font=f)[1]
+    d.text((7, 4 - t), "VOX", font=f, fill=0)      # as the mock-up: black, top left, on the white
+    return im
+
+
 def pack(im):
     px = im.load()
     out = bytearray(240 * 240 // 4)
@@ -70,7 +79,8 @@ def c_array(name, data):
 
 
 def main():
-    pics = {"AN_BOOT": boot(), "AN_LIVE": photo("nuit4-langue.jpg", 4)}
+    pics = {"AN_BOOT": boot(), "AN_LIVE": photo("nuit4-langue.jpg", 4), "AN_VOX": vox(),
+            "AN_PAGE": photo("nuit2-profils.jpg", 2)}
     if "--preview" in sys.argv:
         d = Path(sys.argv[sys.argv.index("--preview") + 1])
         d.mkdir(parents=True, exist_ok=True)

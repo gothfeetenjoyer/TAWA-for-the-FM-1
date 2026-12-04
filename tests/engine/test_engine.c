@@ -3021,6 +3021,47 @@ static void tf_sound_def(tf_sound_t *s)
     s->bass = 0.5f;
     s->level[TF_BASS] = s->level[TF_ACID] = 1.0f;
 }
+static void test_notes(void)             /* ALL NIGHTER: the bass and the acid as a sound module (tf_note_on / off):
+                                          * they sound, legato and accents bounded, no NaN, silent after the release */
+{
+    static float out[44100];
+    tf_sound_t s = {0};
+    uint32_t i, v, b;
+    float pk, tail;
+    tf_init();
+    s.energy = 1.0f;
+    s.acid = 1.0f;
+    s.bass = 1.0f;
+    s.level[TF_BASS] = s.level[TF_ACID] = 1.0f;
+    for (v = 0; v < TF_VOICES; v++) {
+        s.bmodel = (uint8_t)(v ? TFM_REESE : TFM_FM);
+        s.amodel = (uint8_t)(v ? TFA_SUPER : TFA_FOLD);
+        tf_set(&s);
+        pk = tail = 0.0f;
+        for (i = 0; i < 44100u; i++)
+            out[i] = 0.0f;
+        for (b = 0; b < 44100u / 256u; b++) {
+            if (b == 0u)
+                tf_note_on(v, 36 + 12 * (int32_t)v, 127u);
+            if (b == 20u)
+                tf_note_on(v, 43 + 12 * (int32_t)v, 60u);   /* (legato) */
+            if (b == 40u)
+                tf_note_off(v, -1);
+            tf_render(out + b * 256u, 256u, 0, 0, 0u, 5000.0f, 0);
+        }
+        for (i = 0; i < 44100u; i++) {
+            float a = out[i] < 0.0f ? -out[i] : out[i];
+            CHECK(out[i] == out[i], "notes: NaN at %u (voice %u)", i, v);
+            if (i < 41u * 256u && a > pk)
+                pk = a;
+            if (i > 140u * 256u && a > tail)
+                tail = a;
+        }
+        CHECK(pk > 0.05f && pk < 1.5f, "notes: voice %u peak %.3f", v, (double)pk);
+        CHECK(tail < 1e-3f, "notes: voice %u silent after its release (%.5f)", v, (double)tail);
+    }
+}
+
 static void test_kick_sample(void)       /* TEUF: a sampled kick, EDIT's knobs at their ends: sounds, bounded, TAIL shorter */
 {
     static uint8_t pcm[8000];
@@ -3330,6 +3371,7 @@ int main(int argc, char **argv)
     test_kick_lab();
     test_perc();
     test_generator();
+    test_notes();
     test_pads();
     test_fx();
     test_adpcm();
