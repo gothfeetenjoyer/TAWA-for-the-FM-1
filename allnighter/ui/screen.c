@@ -49,6 +49,13 @@ static void int_text(int32_t v, char *b)
         *b++ = t[--k];
     *b = 0;
 }
+static uint32_t slen(const char *s)       /* (no strlen on the device) */
+{
+    uint32_t n = 0;
+    while (s[n])
+        n++;
+    return n;
+}
 static void cat(char *d, uint32_t max, const char *s)   /* d's bytes counted: max with its 0 */
 {
     uint32_t i = 0;
@@ -258,7 +265,7 @@ static void draw_live(void)
     }
     if (ui.section) {
         cat(t, sizeof t, "SEC ");
-        int_text(ui.section, t + strlen(t));
+        int_text(ui.section, t + slen(t));
     }
     tape(t[0] ? t : APP_NAME);
     if (ui.held < NTR) {                 /* a track held: its knobs */
@@ -360,7 +367,7 @@ static void draw_vox(void)
     t[0] = 0;
     int_text((int32_t)(f / 10u), t);
     cat(t, sizeof t, ",");
-    int_text((int32_t)(f % 10u), t + strlen(t));
+    int_text((int32_t)(f % 10u), t + slen(t));
     cat(t, sizeof t, " S LIBRES");
     tape(t);
     for (i = 0; i < VX_N; i++) {
