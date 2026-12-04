@@ -1,0 +1,28 @@
+# ALL NIGHTER's build settings (fm1-base's tools/build.py: ./build.sh allnighter). A firmware of its own beside TAWA
+# (app/), in the same repository: TAWA's sounds (app/dsp: the kick, the drums, the bass and the acid) shared, built here
+# as o2 units; its own identity, saves and screens ("Nuit d'extase")
+name = "ALLNIGHTER"            # the build's files: allnighter.fwsc, allnighter_host
+id_prefix = "FM-1_2556"        # package identity, its own (2556: A L L N on a phone's keys; TAWA's FM-1_8292)
+usb_manufacturer = "ALL NIGHTER"
+usb_product = "ALL NIGHTER FM-1"   # "FM-1" kept in the name, so the installer and the tools find the port
+ble = false                    # no Bluetooth (latency, RAM): USB and the TRS jack
+bt_audio = false
+usb_audio_in = true            # the FM-1 recordable over USB
+usb_audio_out = false
+headphones = true
+midi_stamp = true              # MIDI in stamped where it lands (Strudel's notes, the clock)
+words = "words.tsv"
+font_trim = true
+o2 = ["../app/dsp/kick.c", "../app/dsp/perc.c", "../app/dsp/teuf.c", "../app/dsp/brk_math.c", "../app/dsp/adpcm.c"]
+include = ["../app/dsp"]
+unity_opt = "z"
+# the site and firmware.json
+title = "ALL NIGHTER"
+tagline = "Nuit d'extase: the FM-1 as Strudel's sound module, live"
+repo = "https://github.com/gothfeetenjoyer/TAWA-for-the-FM-1"
+licence = "MPL-2.0"
+credits = "TAWA's sounds (from LOAF BREAKER by FLEXOR and CHOPPAH by Laurens Profittlich), on fm1-base by Charles Vestal and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton Instruments). Title in Anton (SIL OFL)."
+author = "TAWA"
+description = "ALL NIGHTER turns the FM-1 into a sound module for Strudel: Strudel writes the set and sends notes over USB-MIDI, the FM-1 plays TAWA's kicks and drums and keeps the live controls (mutes). Alone, it plays a groove of its own until Strudel takes over."
+tags = ["drum-machine", "synth"]
+install = "https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/"

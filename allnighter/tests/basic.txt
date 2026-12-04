@@ -1,0 +1,62 @@
+# ALL NIGHTER in the host simulator: ./build.sh allnighter --host, then
+#   allnighter/build/host/allnighter_host allnighter/tests/basic.txt OUTDIR
+wait 600
+shot an_boot.png
+expect page 0
+wait 3000
+expect page 1
+expect solo 0
+peakreset
+wait 300
+expect peak_db_max -80
+tap PLAY
+wait 1500
+expect solo 1
+expect hits0 >1
+expect hits3 >1
+expect peak_db_min -20
+shot an_solo.png
+key w0 down
+wait 30
+key w0 up
+wait 30
+expect mutes 1
+key w0 down
+wait 30
+key w0 up
+wait 30
+expect mutes 0
+turn K1 4
+wait 30
+expect bpm 154
+midi USB 99 24 7F
+wait 30
+expect solo 0
+expect strudel 1
+expect hits0 >2
+midi USB 99 26 64
+midi USB 99 27 64
+midi USB 99 2A 64
+midi USB 99 2E 64
+wait 300
+expect hits1 1
+expect hits2 >0
+shot an_strudel.png
+peakreset
+wait 2000
+midi USB 99 24 7F
+wait 200
+expect peak_db_min -20
+key w1 down
+wait 30
+key w1 up
+wait 30
+midi USB 99 26 64
+wait 100
+expect hits1 1
+tap SAVE
+wait 30
+expect store_writes 1
+reboot
+wait 600
+expect bpm 154

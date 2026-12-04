@@ -49,6 +49,17 @@ below.
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909
   DRIVE, `tf_kick_start`), 175 BPM, skin CHAIR (index 10). The art: `tools/make_teuf_art.py` (procedural, no photo).
 
+## ALL NIGHTER (allnighter/): the second firmware
+
+A firmware of its own beside TAWA (decided 4 Dec 2026, the project's `claude/all-nighter.md`): Strudel's sound module,
+theme "Nuit d'extase" (black and white, 4 greys, the user's photos full screen, boxes with torn edges: `rough`). Its own
+identity (`FM-1_2556`, files `allnighter*`), settings (`OBJ_SETTINGS` at 0xB4000: never TAWA's offsets; the panel's
+0xDC000 shared), no Bluetooth. It builds TAWA's `app/dsp` sound files as its o2 units (`../app/dsp/...`: a change
+there changes both firmwares; no `brk.c`). Its own unity: `allnighter/app.c` (no `ui/`). The voices are to take
+0x93000..0xB3FFF and XDATA1. `./build.sh allnighter [--host]`; its scenario `allnighter/tests/basic.txt`; the art
+`tools/make_allnighter_art.py` (commits `allnighter/art_data.h`). CI builds both; Pages: `index.html`
+(`tools/site_index.html`) links `tawa.html` and `allnighter.html`.
+
 ## Checks before anything ships
 
 - `./build.sh test`: the engine (TEUF's tests first: bounds, no NaN at the extremes, the bar-line swap, the silent

@@ -53,6 +53,16 @@ jobs:
           mkdir -p installer && python3 tools/make_installer.py "$(ls app/build/tawa*.fwsc | head -1)" installer/TAWA-installer.html "$GITHUB_REF_NAME"
           { echo '```'; grep -i -E 'image|flash|ram|pool|slot|text' build.log | tail -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Firmware, ALL NIGHTER
+        env:
+          PYTHON: /usr/bin/python3
+        run: |
+          ./build.sh allnighter | tee build-an.log
+          ls -la allnighter/build/*.fwsc
+          python3 tools/make_installer.py allnighter/build/allnighter.fwsc installer/ALLNIGHTER-installer.html "$GITHUB_REF_NAME" allnighter
+          cp tools/site_index.html installer/index.html
+          { echo 'ALL NIGHTER'; echo '```'; grep -i -E 'image|flash|ram|pool|slot|text' build-an.log | tail -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Size report
         continue-on-error: true
         run: |
@@ -70,6 +80,8 @@ jobs:
         run: |
           ./build.sh --host
           sh tests/scenarios.sh app/build/host/tawa_host screens
+          ./build.sh allnighter --host
+          mkdir -p screens/allnighter && allnighter/build/host/allnighter_host allnighter/tests/basic.txt screens/allnighter
 
       - name: Scenarios and soak under AddressSanitizer and UBSan
         env:
@@ -81,13 +93,16 @@ jobs:
           chmod +x /tmp/asan-cc
           CC=/tmp/asan-cc ./build.sh --host
           sh tests/scenarios.sh app/build/host/tawa_host screens-asan
+          CC=/tmp/asan-cc ./build.sh allnighter --host
+          mkdir -p screens-asan/allnighter && allnighter/build/host/allnighter_host allnighter/tests/basic.txt screens-asan/allnighter > /tmp/an-asan.log 2>&1 || { cat /tmp/an-asan.log; exit 1; }
+          ! grep -q "ERROR: AddressSanitizer\|runtime error:" /tmp/an-asan.log
           python3 tools/soak.py --minutes 10 --seed 7 > /tmp/soak.txt
           app/build/host/tawa_host /tmp/soak.txt /tmp/soak
 
       - uses: actions/upload-artifact@v4
         with:
           name: TAWA-installer
-          path: installer/TAWA-installer.html
+          path: installer/
 
       - uses: actions/upload-artifact@v4
         with:
@@ -95,16 +110,19 @@ jobs:
           path: |
             app/build/*.fwsc
             app/build/size.txt
+            allnighter/build/*.fwsc
             screens/teuf*
+            screens/allnighter/*.png
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" app/build/tawa-*.fwsc installer/TAWA-installer.html --title "TAWA $GITHUB_REF_NAME" --notes "TAWA $GITHUB_REF_NAME for the M-VAVE FM-1. Open TAWA-installer.html in Chrome or Edge, the FM-1 plugged in."
+        run: gh release create "$GITHUB_REF_NAME" app/build/tawa-*.fwsc installer/TAWA-installer.html allnighter/build/allnighter.fwsc installer/ALLNIGHTER-installer.html --title "TAWA $GITHUB_REF_NAME" --notes "TAWA $GITHUB_REF_NAME for the M-VAVE FM-1. Open TAWA-installer.html in Chrome or Edge, the FM-1 plugged in."
 
-  # the installer on the web (GitHub Pages, Settings › Pages › Source "GitHub Actions"), so a phone's Chrome (Android,
-  # Web MIDI over USB) can install TAWA; without Pages this job fails alone, the build holds
+  # the installers on the web (GitHub Pages, Settings › Pages › Source "GitHub Actions"), so a phone's Chrome (Android,
+  # Web MIDI over USB) can install TAWA or ALL NIGHTER: index.html (tools/site_index.html) offers both, tawa.html and
+  # allnighter.html install them; without Pages this job fails alone, the build holds
   pages:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -121,7 +139,7 @@ jobs:
         with:
           name: TAWA-installer
           path: site
-      - run: cp site/TAWA-installer.html site/index.html
+      - run: cp site/TAWA-installer.html site/tawa.html && cp site/ALLNIGHTER-installer.html site/allnighter.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
