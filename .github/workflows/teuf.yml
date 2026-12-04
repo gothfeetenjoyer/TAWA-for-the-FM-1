@@ -61,6 +61,7 @@ jobs:
           ls -la allnighter/build/*.fwsc
           python3 tools/make_installer.py allnighter/build/allnighter.fwsc installer/ALLNIGHTER-installer.html "$GITHUB_REF_NAME" allnighter
           cp tools/site_index.html installer/index.html
+          cp allnighter/site/vox.html installer/vox.html
           { echo 'ALL NIGHTER'; echo '```'; grep -i -E 'image|flash|ram|pool|slot|text' build-an.log | tail -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Size report
@@ -81,7 +82,8 @@ jobs:
           ./build.sh --host
           sh tests/scenarios.sh app/build/host/tawa_host screens
           ./build.sh allnighter --host
-          mkdir -p screens/allnighter && allnighter/build/host/allnighter_host allnighter/tests/basic.txt screens/allnighter
+          mkdir -p screens/allnighter
+          for t in allnighter/tests/*.txt; do allnighter/build/host/allnighter_host "$t" screens/allnighter; done
 
       - name: Scenarios and soak under AddressSanitizer and UBSan
         env:
@@ -94,8 +96,12 @@ jobs:
           CC=/tmp/asan-cc ./build.sh --host
           sh tests/scenarios.sh app/build/host/tawa_host screens-asan
           CC=/tmp/asan-cc ./build.sh allnighter --host
-          mkdir -p screens-asan/allnighter && allnighter/build/host/allnighter_host allnighter/tests/basic.txt screens-asan/allnighter > /tmp/an-asan.log 2>&1 || { cat /tmp/an-asan.log; exit 1; }
-          ! grep -q "ERROR: AddressSanitizer\|runtime error:" /tmp/an-asan.log
+          mkdir -p screens-asan/allnighter
+          python3 tools/soak_allnighter.py --minutes 10 --seed 7 > /tmp/an-soak.txt
+          for t in allnighter/tests/*.txt /tmp/an-soak.txt; do
+            allnighter/build/host/allnighter_host "$t" screens-asan/allnighter > /tmp/an-asan.log 2>&1 || { cat /tmp/an-asan.log; exit 1; }
+            if grep -q "ERROR: AddressSanitizer\|runtime error:" /tmp/an-asan.log; then cat /tmp/an-asan.log; exit 1; fi
+          done
           python3 tools/soak.py --minutes 10 --seed 7 > /tmp/soak.txt
           app/build/host/tawa_host /tmp/soak.txt /tmp/soak
 

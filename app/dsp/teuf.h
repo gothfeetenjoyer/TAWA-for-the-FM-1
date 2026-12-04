@@ -49,6 +49,12 @@ void tf_pattern(uint32_t v, const tf_pat_t *p);
 void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, uint32_t ne, float step_len,
                int playing);
 
+/* ALL NIGHTER: voice v played as a sound module, in the audio interrupt before tf_render (playing 0: the patterns
+ * stay out): MIDI note m at velocity vel (1..127; over 100 an accent), held until tf_note_off (m -1: whatever is
+ * held). A note while one is held is legato: no new envelope, the acid gliding there */
+void tf_note_on(uint32_t v, int32_t m, uint32_t vel);
+void tf_note_off(uint32_t v, int32_t m);
+
 /* the generator: the same seed, the same music */
 enum { TFB_AUTO, TFB_ROLL, TFB_OFF, TFB_GALLOP, TFB_BOUNCE, TFB_N };
 extern const char *const TFB_NAME[TFB_N];

@@ -52,13 +52,23 @@ below.
 ## ALL NIGHTER (allnighter/): the second firmware
 
 A firmware of its own beside TAWA (decided 4 Dec 2026, the project's `claude/all-nighter.md`): Strudel's sound module,
-theme "Nuit d'extase" (black and white, 4 greys, the user's photos full screen, boxes with torn edges: `rough`). Its own
-identity (`FM-1_2556`, files `allnighter*`), settings (`OBJ_SETTINGS` at 0xB4000: never TAWA's offsets; the panel's
-0xDC000 shared), no Bluetooth. It builds TAWA's `app/dsp` sound files as its o2 units (`../app/dsp/...`: a change
-there changes both firmwares; no `brk.c`). Its own unity: `allnighter/app.c` (no `ui/`). The voices are to take
-0x93000..0xB3FFF and XDATA1. `./build.sh allnighter [--host]`; its scenario `allnighter/tests/basic.txt`; the art
-`tools/make_allnighter_art.py` (commits `allnighter/art_data.h`). CI builds both; Pages: `index.html`
-(`tools/site_index.html`) links `tawa.html` and `allnighter.html`.
+theme "Nuit d'extase" (black and white, 4 greys, the user's photos full screen, boxes with torn edges: `rough`; the
+mock-up's FIRST version is the one chosen). Its own identity (`FM-1_2556`, files `allnighter*`), settings
+(`OBJ_SETTINGS` at 0xB4000: never TAWA's offsets; the panel's 0xDC000 shared), no Bluetooth. It builds TAWA's
+`app/dsp` sound files as its o2 units (`../app/dsp/...`: a change there changes both firmwares; no `brk.c`, no
+`brk_fx.c`). `tf_note_on` / `tf_note_off` (teuf.c) play the bass and the acid from MIDI.
+
+- `allnighter/app.c`: settings (scenes: `scene_t`, the live one `set.cur`), MIDI in (in the render, notes placed a
+  block late where they landed: `LAT`), SOLO (TAWA's generator on its own 16ths), the mix (five buses, the dub echo in
+  the pool, the DJ filter, the LFO), `apply` (the knobs to the engines). It includes `ui/vox.c` (the voices: a
+  directory at 0x93000, zones 0x94000..0xB3FFF and XDATA1, append-only to a high water written at BEGIN; SysEx 7D 'A'
+  'N'; writes refused while anything plays) and `ui/screen.c` (the pages, every control, `app_expect`).
+- The manual: `allnighter/MANUAL.md` (French, the user's). The VOX page: `allnighter/site/vox.html`. Strudel:
+  `allnighter/strudel/*.js`.
+- Checks: `allnighter/tests/basic.txt`, `allnighter/tests/vox.txt` (`tools/make_vox_scenario.py` writes it), a soak
+  (`tools/soak_allnighter.py`), all under the sanitizers in CI. `./build.sh allnighter [--host]`; the art
+  `tools/make_allnighter_art.py` (commits `allnighter/art_data.h`). CI builds both; Pages: `index.html`
+  (`tools/site_index.html`) links `tawa.html`, `allnighter.html` and `vox.html`.
 
 ## Checks before anything ships
 

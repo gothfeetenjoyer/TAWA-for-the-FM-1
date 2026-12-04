@@ -29,6 +29,7 @@ typedef struct {
     float dt, idt, g, a1, a2, a3, k, lvl;   /* control rate: the step a sample (and 1 / it), the filter's coefficients;
                                           * the level */
     uint8_t gated, slide, live, acc;
+    int8_t held;                         /* (ALL NIGHTER: tf_note_on's MIDI note held, -1 none) */
 } tf_voice_t;
 static tf_voice_t vo[TF_VOICES] BRK_POOL;
 const float tf_ulaw[256] = {   /* a mu-law byte as -1..1: 256^|u| - 1 over 255, u = byte / 127.5 - 1 (in flash) */
@@ -76,6 +77,7 @@ BRK_COLD void tf_init(void)
         vo[v].dt = 0.001f;               /* (sane before the first note's control pass) */
         vo[v].idt = 1000.0f;
         vo[v].a1 = 1.0f;
+        vo[v].held = -1;
         front[v] = pend[v] = busy[v] = 0u;
         for (s = 0; s < 2u; s++) {
             uint32_t i;
@@ -144,6 +146,7 @@ static void voice_step(uint32_t v, uint32_t q, const tf_sound_t *s, float step_l
     float m;
     if (v == TF_ACID && s->hold & TF_HOLD_SLIDE && fl & TF_ON)
         fl |= TF_SLIDE;
+    o->held = -1;                        /* (the sequencer's: a note held from MIDI let go) */
     if (!(fl & TF_ON)) {
         if (o->gated && !o->slide)
             o->gate = 0.0f;              /* (a rest: what still sounds ends, unless it was slid into it) */
@@ -270,6 +273,44 @@ static inline float acid_tick(tf_voice_t *o, float kdec, float kfd, float kad, f
         acc += o->s4;
     }
     return brk_soft(acc * 0.5f * comp * o->amp * drv) * dnorm;
+}
+
+/* ALL NIGHTER: a sound module's notes (teuf.h) */
+void tf_note_on(uint32_t v, int32_t m, uint32_t vel)
+{
+    tf_voice_t *o = &vo[v % TF_VOICES];
+    float mm = (float)(m < 12 ? 12 : m > 96 ? 96 : m), e = brk_clampf(((const tf_sound_t *)&p_s)->energy, 0.0f, 1.0f),
+          g = 0.45f + 0.55f * (float)(vel > 127u ? 127u : vel) * (1.0f / 127.0f);
+    if (o->gated && o->held >= 0) {      /* legato: there without a new envelope (the acid glides, the bass jumps) */
+        o->target = mm;
+        if (v % TF_VOICES == TF_BASS)
+            o->note = mm;
+    } else {
+        o->note = o->target = mm;
+        o->acc = (uint8_t)(vel > 100u);
+        o->fenv = 1.0f;
+        if (v % TF_VOICES == TF_BASS) {
+            o->blip = 4.0f + 5.0f * e;
+            o->ph = 0.0f;
+            o->ampt = (o->acc ? 1.15f : 0.9f) * g;
+        } else {
+            o->accv += o->acc ? (1.0f - o->accv) * 0.6f : 0.0f;
+            o->ampt = (o->acc ? 1.3f : 0.95f) * g;
+        }
+    }
+    o->held = (int8_t)(m < 0 ? 0 : m > 127 ? 127 : m);
+    o->gated = 1u;
+    o->live = 1u;
+    o->slide = 0u;
+    o->gate = 1e9f;                      /* (held until tf_note_off) */
+}
+void tf_note_off(uint32_t v, int32_t m)
+{
+    tf_voice_t *o = &vo[v % TF_VOICES];
+    if (o->held >= 0 && (m < 0 || o->held == m)) {
+        o->held = -1;
+        o->gate = 0.0f;
+    }
 }
 
 static int quiet(const tf_voice_t *o) { return !o->gated && o->amp < 1e-5f && o->ampt < 1e-5f; }
