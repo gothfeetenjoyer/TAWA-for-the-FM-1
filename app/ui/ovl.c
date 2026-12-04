@@ -54,7 +54,6 @@ static void ovl_keys(uint32_t keys, uint32_t kdn)   /* every input: the white ke
                 arpk_set_fx(arpk_focus(), i);   /* (0.9.45: the ARP key touched last plays it) */
                 set.ovl_pad = (uint8_t)((set.ovl_pad & ~15u) | i);
                 set_dirty = 1u;
-                tut_ovl++;               /* (LOAF BREAKER: the TUTORIAL's count) */
                 if (set.ovl_latch && i != OV_RISE)   /* (0.9.95: RISE never latches) */
                     ovl_latched ^= 1u << i;
                 app_say(OVL_NAME[i], set.ovl_latch && i != OV_RISE ? (ovl_latched >> i & 1u ? "ON" : "OFF") : "");
