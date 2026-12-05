@@ -6,7 +6,8 @@
  *             held: legato glides; velocity over 100 an accent). Channel 3 VOX 1, 4 VOX 2: notes 60..75 the voices
  *             1..16 (ui/vox.c). CC on any channel: 20 + 4 x track + n the track's knob n (TP_NAME), 52 + track its mute
  *             (64 and up: muted), 74 the FILTER, 75 the ECHO. The clock, if any, sets the echo's time
- *   MIDI out  channel 16: CC 102 the SECTION (OCT- / OCT+), CC 103 the VARIATION (ALGORITHM on LIVE), for Strudel's midin
+ *   MIDI out  channel 16, for Strudel's midin: CC 102 the SECTION (OCT- / OCT+), CC 103 the VARIATION (ALGORITHM on
+ *             LIVE), and everything touched as the CC above (the FM-1 as Strudel's controller), the black keys CC 60..70
  *   Alone     PLAY: SOLO, TAWA's generator (bass, acid, drums, now and then a voice); Strudel's first note stops it,
  *             for good, until PLAY again: it never plays over Strudel
  *

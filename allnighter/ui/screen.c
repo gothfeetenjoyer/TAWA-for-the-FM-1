@@ -9,6 +9,9 @@
  *   White 1-8 the tracks. LIVE: a tap mutes, held + K1..K4 its knobs (Digitakt). TRACK: picks it. SOLO: 1-4 new
  *             TRACK, BASS, ACID, DRUMS. SCENES: 1-16 the scenes (a tap recalls, held 1.5 s stores; SEL + a key the
  *             same on any page). VOX: 1-16 the voices heard
+ *   To Strudel (channel 16, for midin): everything touched, as the CC it reads in (mutes 52-59, the track knobs 20-51,
+ *             FILTER 74, ECHO 75), the black keys (CC 60 + key: 127 held, 0 let go); HOME on LIVE (and a scene) the
+ *             whole state again
  *   White 9-16 pads: KICK SNARE CLAP HATS, VOX 1's voices 1..4 (not on SCENES and VOX)
  *   Black     held: LOW-PASS, HIGH-PASS, ECHO THROW, KILL KICK, BASS, ACID, DRUMS, VOX, BREAKDOWN, FILL, BLACKOUT
  *   K1..K4    LIVE: FILTER, ECHO, LFO, TEMPO (a track held: its knobs). TRACK: its knobs. SOLO: ENERGY, ACID, KEY,
@@ -338,7 +341,8 @@ static void draw_page(void)              /* TRACK, SOLO, FX, SCENES, MIDI: the p
         static const char *const L[] = {"CH10  36 KICK  38 SNARE  39 CLAP", "      42 HAT  46 OPEN HAT",
                                         "CH1 BASS   CH2 ACID   (NOTES)", "CH3 VOX 1  CH4 VOX 2  NOTES 60-75",
                                         "CC 20-51 KNOBS   52-59 MUTES", "CC 74 FILTER   75 ECHO",
-                                        "OUT CH16  CC 102 SEC  103 VAR"};
+                                        "OUT CH16  CC 102 SEC  103 VAR",
+                                        "OUT CH16  ALL YOU TOUCH  BLACK 60-70"};
         static const char HEX[] = "0123456789ABCDEF";
         title(36, "MIDI");
         rough(7, 86, 226, 148, C_BLACK, 7, 0);
@@ -355,7 +359,7 @@ static void draw_page(void)              /* TRACK, SOLO, FX, SCENES, MIDI: the p
                 cat(t, sizeof t, h);
             }
         }
-        cv_text(14, 91 + 7 * 16, &FONT_XS, t, AN_GREY[2]);
+        cv_text(14, 91 + 8 * 16, &FONT_XS, t, AN_GREY[2]);
     }
 }
 
@@ -412,6 +416,18 @@ static void cc_out(uint32_t cc, uint32_t v)   /* to Strudel: channel 16 */
     plat_midi_send(0x0Bu | 0xBFu << 8 | cc << 16 | (v & 0x7Fu) << 24, TO_USB);
 }
 
+static void state_out(void)              /* everything the FM-1 holds, to Strudel (a scene recalled, HOME on LIVE) */
+{
+    uint32_t t, k;
+    for (t = 0; t < NTR; t++) {
+        cc_out(52u + t, set.cur.mutes >> t & 1u ? 127u : 0u);
+        for (k = 0; k < 4u; k++)
+            cc_out(20u + 4u * t + k, set.cur.tp[t][k]);
+    }
+    cc_out(74u, set.cur.g[G_FILTER]);
+    cc_out(75u, set.cur.g[G_ECHO]);
+}
+
 static void scene_recall(uint32_t i)
 {
     char n[4];
@@ -423,6 +439,7 @@ static void scene_recall(uint32_t i)
     set.cur = set.sc[i];
     set.scene = (uint8_t)(i + 1u);
     snd_dirty = set_dirty = 1u;
+    state_out();
     app_say("SCENE", n);
 }
 static void scene_store(uint32_t i)
@@ -469,6 +486,8 @@ static void global_knob(uint32_t k, int32_t e)   /* LIVE's K1..K4: FILTER, ECHO,
     } else {
         uint32_t g = k == 0u ? G_FILTER : k == 1u ? G_ECHO : G_LFO;
         set.cur.g[g] = turn(set.cur.g[g], e, 3);
+        if (g != G_LFO)
+            cc_out(g == G_FILTER ? 74u : 75u, set.cur.g[g]);
         if (g == G_LFO && set.cur.g[g])
             ui.lfo = 1u;
         g_text(g, t);
@@ -481,6 +500,7 @@ static void track_knob(uint32_t tr, uint32_t k, int32_t e)
 {
     char t[24];
     set.cur.tp[tr][k] = turn(set.cur.tp[tr][k], e, k == 3u && (tr == TR_BASS || tr == TR_ACID) ? 16 : 3);
+    cc_out(20u + 4u * tr + k, set.cur.tp[tr][k]);
     tp_text(tr, k, t);
     snd_dirty = set_dirty = 1u;
     {
@@ -542,6 +562,7 @@ static void white_up(uint32_t k, uint32_t sel)
         if (!ui.turned) {
             set.cur.mutes ^= (uint8_t)(1u << k);
             snd_dirty = set_dirty = 1u;
+            cc_out(52u + k, set.cur.mutes >> k & 1u ? 127u : 0u);
             app_say(TR_NAME[k], set.cur.mutes >> k & 1u ? "MUTE" : "ON");
         }
         ui.held = 0xFFu;
@@ -587,12 +608,16 @@ static void input(void)
             ui.stored = 1u;
         }
     }
-    for (k = 0; k < NBK; k++)            /* the black keys, held */
+    for (k = 0; k < NBK; k++) {          /* the black keys, held; to Strudel too (CC 60 + key: 127 held, 0 let go) */
         if (keys >> BKW[k] & 1u) {
             kl |= BK_KILL[k];
-            if (!(ui.keys >> BKW[k] & 1u))
+            if (!(ui.keys >> BKW[k] & 1u)) {
                 app_say(BK_NAME[k], "");
-        }
+                cc_out(60u + k, 127u);
+            }
+        } else if (ui.keys >> BKW[k] & 1u)
+            cc_out(60u + k, 0u);
+    }
     fh = 0u;
     for (k = 0; k < NBK; k++)
         if (keys >> BKW[k] & 1u)
@@ -635,7 +660,13 @@ static void input(void)
             } else
                 app_say("SAVE", "FAILED");
             break;
-        case B_HOME: go(PG_LIVE); break;
+        case B_HOME:                     /* (already on LIVE: everything sent to Strudel again) */
+            if (ui.page == PG_LIVE) {
+                state_out();
+                app_say("SENT", "TO STRUDEL");
+            }
+            go(PG_LIVE);
+            break;
         case B_EDIT: go(PG_TRACK); break;
         case B_SEQ: go(PG_SCENES); break;
         case B_ARP: go(PG_VOX); break;
@@ -695,6 +726,8 @@ static void input(void)
         else if (ui.page == PG_FX) {
             char t[12];
             set.cur.g[k] = turn(set.cur.g[k], e, 3);
+            if (k < 2u)
+                cc_out(k ? 75u : 74u, set.cur.g[k]);
             g_text(k, t);
             app_say(G_NAME[k], t);
             snd_dirty = set_dirty = 1u;

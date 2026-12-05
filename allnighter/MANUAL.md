@@ -86,6 +86,18 @@ l'écho ; sans elle, c'est le tempo du FM-1.
 Deux modèles à coller sur strudel.cc : [`strudel/01-demo.js`](strudel/01-demo.js) (tout joue) et
 [`strudel/02-nuit.js`](strudel/02-nuit.js) (un set en 6 sections que tu fais avancer avec OCT+).
 
+## Le FM-1 en manette
+
+Tout ce que tu touches sur le FM-1 part aussi vers Strudel, sur le canal 16, avec les mêmes numéros de CC que plus haut :
+- les mutes : CC 52 à 59 ;
+- les potards des pistes : CC 20 à 51 ;
+- FILTER : CC 74, ECHO : CC 75 ;
+- les touches noires : CC 60 à 70 (127 tenue, 0 lâchée).
+
+Un morceau Strudel qui garde ses propres sons (samples, synthés du navigateur) peut donc se piloter depuis la machine
+avec `midin('ALL NIGHTER FM-1')`. Dans ce cas, n'appuie pas sur PLAY : le FM-1 ne fait aucun son. Sur LIVE, un
+nouvel appui sur **HOME** (ou une scène rappelée) renvoie tout l'état du FM-1 à Strudel.
+
 ## Tes voix
 
 Page **VOX** : https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/vox.html (Chrome ou Edge, le FM-1 en USB, la
