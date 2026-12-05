@@ -38,15 +38,15 @@ Lâchée sans avoir tourné de potard, elle coupe la piste.
 | **GLO** | MIDI : ce que Strudel doit envoyer, et ce qui arrive |
 | **SAVE** | Garde tout (réglages, scènes) |
 | **REC** | Tap tempo (tape 3 fois en rythme) |
-| **LFO** | Le filtre qui respire sur 2 mesures : chaque appui passe à OFF, LÉGER, PROFOND, À FOND |
+| **LFO** | Le filtre qui respire sur 2 mesures (profondeur : LIVE K3) |
 | **OCT- / OCT+** | La SECTION envoyée à Strudel (CC 102) : ton set passe à la partie suivante |
 | **SEL** + touche blanche | Rappeler une scène ; maintenir 1,5 s : la garder |
 | **SELECT** (encodeur) | Change de page |
 | **PRESET** (encodeur) | Le kick : HARDTEK, TEKNO A, KICKBASS D#, BOUNCE F#, 909 DRIVE, 909, ROTTERDAM, GABBER |
 | **ALGORITHM** (encodeur) | LIVE : la VARIATION envoyée à Strudel (CC 103). TRACK : la piste. SOLO : le groove de la basse |
 
-**Potards sur LIVE** (aucune piste maintenue) : K1 FILTER (à gauche passe-bas, à droite passe-haut), K2 ECHO, K3 PC (le
-volume du son de l'ordinateur, voir « Hybride »), K4 TEMPO. **FX** : K1 FILTER, K2 ECHO, K3 TIME (1/8, 3/16, 1/4, 3/8), K4 FEEDBACK. **SOLO** : K1 ENERGY, K2 ACID, K3 KEY,
+**Potards sur LIVE** (aucune piste maintenue) : K1 FILTER (à gauche passe-bas, à droite passe-haut), K2 ECHO, K3 LFO,
+K4 TEMPO. **FX** : K1 FILTER, K2 ECHO, K3 TIME (1/8, 3/16, 1/4, 3/8), K4 FEEDBACK. **SOLO** : K1 ENERGY, K2 ACID, K3 KEY,
 K4 GROOVE. **VOX** : les potards de VOX 1.
 
 **Touches blanches 9-16** (sauf SCENES et VOX) : des pads pour jouer à la main : KICK, SNARE, CLAP, HATS, puis tes voix
@@ -58,7 +58,7 @@ De temps en temps, une de tes voix tombe.
 ## Les touches noires (maintenues)
 
 De gauche à droite : **LOW-PASS**, **HIGH-PASS**, **ECHO THROW** (tout part dans l'écho), **KILL KICK**,
-**KILL BASS**, **KILL ACID**, **KILL DRUMS**, **KILL VOX+PC** (les voix et le son de l'ordinateur), **BREAKDOWN** (kick et basse coupés), **FILL** (roulement de
+**KILL BASS**, **KILL ACID**, **KILL DRUMS**, **KILL VOX**, **BREAKDOWN** (kick et basse coupés), **FILL** (roulement de
 caisse claire en SOLO), **BLACKOUT** (tout coupé, l'écho résonne : lâche pour le drop).
 
 ## Scènes
@@ -83,35 +83,25 @@ maintenue 1,5 s, elle garde ce qui joue. Partout ailleurs : **SEL** + touche. **
 (`$: midicmd("clock*96").midi('ALL NIGHTER FM-1')` : 24 par temps quand un cycle fait une mesure) règle le temps de
 l'écho ; sans elle, c'est le tempo du FM-1.
 
+**Le kit** : une ligne en haut de ton code, et tu écris ton Strudel comme d'habitude, entouré de `fm1(...)` :
+
+```js
+await (async () => { (0, eval)(await (await fetch('https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/fm1.js')).text()); })();
+setcpm(150/4)
+$: fm1(stack(
+  s("bd*4"), s("~ hh").fast(4), s("~ cp").fast(2),          // bd sd cp hh oh : la batterie du FM-1
+  note("[~ a1 a1 a1]*4").s("bass"),                          // bass : la basse ; acid : l'acid
+  s("<vox:0 ~ ~ ~>"),                                         // vox:0 à vox:15 (VOX 1), vox2:0… (VOX 2)
+))
+```
+
+Pour adapter un morceau existant : remplace ses noms de samples par ceux du FM-1 et entoure le tout de `fm1(...)`. Ce
+que le FM-1 n'a pas se tait, sans erreur. Les potards depuis Strudel : `.ccn(FM1CC.acid.cutoff).ccv(sine)` (aussi
+`FM1CC.filter`, `FM1CC.echo`, `FM1CC.kick.pitch`, `FM1CC.mute.bass`…). Tout se joue dans le FM-1 : ses mutes, ses
+touches noires et ses filtres agissent sans retard.
+
 Deux modèles à coller sur strudel.cc : [`strudel/01-demo.js`](strudel/01-demo.js) (tout joue) et
 [`strudel/02-nuit.js`](strudel/02-nuit.js) (un set en 6 sections que tu fais avancer avec OCT+).
-
-## Le FM-1 en manette
-
-Tout ce que tu touches sur le FM-1 part aussi vers Strudel, sur le canal 16, avec les mêmes numéros de CC que plus haut :
-- les mutes : CC 52 à 59 ;
-- les potards des pistes : CC 20 à 51 ;
-- FILTER : CC 74, ECHO : CC 75 ;
-- les touches noires : CC 60 à 70 (127 tenue, 0 lâchée).
-
-Un morceau Strudel qui garde ses propres sons (samples, synthés du navigateur) peut donc se piloter depuis la machine
-avec `midin('ALL NIGHTER FM-1')`. Dans ce cas, n'appuie pas sur PLAY : le FM-1 ne fait aucun son. Sur LIVE, un
-nouvel appui sur **HOME** (ou une scène rappelée) renvoie tout l'état du FM-1 à Strudel.
-
-## Hybride : Strudel joue aussi dans le FM-1
-
-Le FM-1 est aussi une carte son USB : choisis **ALL NIGHTER FM-1** comme sortie son dans Windows (Paramètres › Son ›
-Sortie), et Strudel joue ses propres sons (samples, synthés) **dans** le FM-1. Tout sort du casque ou du jack du FM-1,
-mélangé à ses sons à lui.
-
-Pourquoi : les sons de Strudel sont calculés à l'avance et gardent leurs réglages jusqu'à leur fin. Un mute envoyé à
-Strudel arrive donc 0,2 à 1,5 s plus tard. Les sons du FM-1, eux, réagissent tout de suite. Fais jouer au FM-1 ce que tu
-mixes au doigt (kick, clap, basses), et à Strudel le reste.
-
-Le son de l'ordinateur, sur le FM-1 : **LIVE K3** son volume ; **KILL VOX+PC** (8e touche noire) et **BLACKOUT** le
-coupent d'un coup, sans retard. Le FM-1 ne peut pas le filtrer : son filtre et son écho n'agissent que sur ses propres
-sons. Si les sons du FM-1 et ceux de Strudel ne tombent pas pile ensemble, décale les notes envoyées au FM-1 avec
-`.late(...)` dans Strudel.
 
 ## Tes voix
 
