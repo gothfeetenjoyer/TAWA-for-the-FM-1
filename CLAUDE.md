@@ -68,7 +68,10 @@ mock-up's FIRST version is the one chosen). Its own identity (`FM-1_2556`, files
 - Checks: `allnighter/tests/basic.txt`, `allnighter/tests/vox.txt` (`tools/make_vox_scenario.py` writes it), a soak
   (`tools/soak_allnighter.py`), all under the sanitizers in CI. `./build.sh allnighter [--host]`; the art
   `tools/make_allnighter_art.py` (commits `allnighter/art_data.h`). CI builds both; Pages: `index.html`
-  (`tools/site_index.html`) links `tawa.html`, `allnighter.html` and `vox.html`.
+  (`tools/site_index.html`) links `tawa.html`, `allnighter.html` and `vox.html`. The site is in "Nuit d'extase" too:
+  the front page, VOX, and ALL NIGHTER's installer (`allnighter/site/theme.css` and `theme.html`, which
+  `tools/make_installer.py` puts into fm1-base's installer page, its pictures inside as data: URLs; TAWA's installer
+  keeps fm1-base's look). The photos for the web: `allnighter/site/nuit1..4.png` (the art script writes them).
 
 ## Checks before anything ships
 

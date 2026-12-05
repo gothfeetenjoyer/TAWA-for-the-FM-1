@@ -1,29 +1,49 @@
 <!doctype html>
 <!-- SPDX-License-Identifier: MPL-2.0 -->
-<!-- The site's front page (GitHub Pages, .github/workflows/teuf.yml): the two firmwares, each its own installer -->
+<!-- The site's front page (GitHub Pages, .github/workflows/teuf.yml): the two firmwares, each its own installer; in
+     ALL NIGHTER's "Nuit d'extase" (the photos: allnighter/site/nuit*.png, beside it on the site) -->
 <html lang="fr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TAWA · ALL NIGHTER — firmwares pour le FM-1</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:32px 20px;box-sizing:border-box}
-h1{margin:0;font-size:15px;letter-spacing:3px;color:#aaa;font-weight:600;text-transform:uppercase}
-.cards{display:flex;flex-wrap:wrap;gap:20px;justify-content:center;width:100%;max-width:760px}
-a.card{flex:1 1 300px;display:flex;flex-direction:column;gap:10px;padding:28px;text-decoration:none;color:inherit;border:3px solid #fff;min-height:180px}
-a.card:hover,a.card:focus{background:#fff;color:#000}
-a.card b{font-size:44px;line-height:1;letter-spacing:-1px;text-transform:uppercase}
-a.card span{font-size:16px;line-height:1.45}
-p{margin:0;max-width:560px;font-size:14px;line-height:1.5;color:#aaa;text-align:center}
+body{margin:0;display:flow-root;background:#000 url(nuit1.png) center 0/min(100%,760px) auto no-repeat;image-rendering:pixelated;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:0 16px 56px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px}
+.t{position:relative;isolation:isolate}
+.t::before{content:"";position:absolute;inset:0;background:#000;filter:url(#an-rough);z-index:-1}
+.w::before{background:#fff}
+.tag{align-self:flex-start;margin-top:22px;padding:8px 14px;font-size:14px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
+h1{margin:min(26vw,190px) 0 0 -4px;font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;font-size:clamp(64px,17vw,132px);line-height:.84;letter-spacing:-2px;text-transform:uppercase;text-shadow:0 0 1px #000}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+a.card{display:flex;flex-direction:column;justify-content:flex-end;gap:10px;min-height:300px;padding:18px;text-decoration:none;color:#fff;position:relative;isolation:isolate;box-sizing:border-box}
+a.card::after{content:"";position:absolute;inset:0;z-index:-2;background:#000 center/cover no-repeat;filter:url(#an-rough)}
+a.an::after{background-image:url(nuit4.png)}
+a.tw::after{background:#000;box-shadow:inset 0 0 0 3px #fff}
+a.card b{align-self:flex-start;padding:4px 14px 8px;font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;font-size:46px;line-height:1;text-transform:uppercase}
+a.card span{padding:10px 12px;font-size:16px;line-height:1.45}
+a.card i{align-self:flex-start;padding:10px 18px;font-style:normal;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:#000}
+a.card:hover i,a.card:focus-visible i{color:#fff}
+a.card:hover i::before,a.card:focus-visible i::before{background:#000;box-shadow:inset 0 0 0 2px #fff}
+:focus-visible{outline:3px solid #fff;outline-offset:4px}
+.links{display:flex;flex-wrap:wrap;gap:12px}
+.links a{padding:12px 18px;color:#000;font-weight:700;letter-spacing:1px;text-transform:uppercase;text-decoration:none;min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center}
+p.note{padding:12px 14px;margin:0;font-size:14px;line-height:1.5;color:#ddd}
 </style>
 </head>
 <body>
-<h1>Firmwares pour le M-VAVE FM-1</h1>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="an-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="8"/></filter></svg>
+<main>
+<div class="tag t">Firmwares pour le M-VAVE FM-1</div>
+<h1>Nuit<br>d'extase</h1>
 <div class="cards">
-<a class="card" href="tawa.html"><b>TAWA</b><span>La machine à teuf générative : kick, basse, acid et batterie qui évoluent toutes seules. Jouable dès l'allumage.</span></a>
-<a class="card" href="allnighter.html"><b>All nighter</b><span>Nuit d'extase. Le FM-1 comme module de sons pour Strudel, avec le contrôle live sur la machine.</span></a>
+<a class="card an" href="allnighter.html"><b class="t">All nighter</b><span class="t">Le FM-1 comme module de sons pour Strudel, avec le contrôle live sur la machine : mutes, scènes, filtre, écho, tes voix.</span><i class="t w">Installer</i></a>
+<a class="card tw" href="tawa.html"><b class="t">TAWA</b><span class="t">La machine à teuf générative : kick, basse, acid et batterie qui évoluent toutes seules. Jouable dès l'allumage.</span><i class="t w">Installer</i></a>
 </div>
-<p><a href="vox.html" style="color:#fff">VOX</a> : mettre tes voix dans ALL NIGHTER. <a href="https://github.com/gothfeetenjoyer/TAWA-for-the-FM-1/blob/main/allnighter/MANUAL.md" style="color:#fff">Mode d'emploi d'ALL NIGHTER</a>.</p>
-<p>Branche le FM-1 en USB et ouvre la page dans Chrome ou Edge (ordinateur ou Android). Changer de firmware ne touche pas aux sauvegardes de l'autre.</p>
+<div class="links"><a class="t w" href="vox.html">VOX : tes voix</a><a class="t w" href="https://github.com/gothfeetenjoyer/TAWA-for-the-FM-1/blob/main/allnighter/MANUAL.md">Mode d'emploi</a></div>
+<p class="note t">Branche le FM-1 en USB et ouvre la page dans Chrome ou Edge (ordinateur ou Android). Changer de firmware ne touche pas aux sauvegardes de l'autre.</p>
+</main>
 </body>
 </html>

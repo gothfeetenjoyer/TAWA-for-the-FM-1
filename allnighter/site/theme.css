@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* ALL NIGHTER's installer in "Nuit d'extase" (tools/make_installer.py puts this after base/web/installer.html's own
+   styles, its .png pictures as data: URLs from allnighter/site): black and white, the photo in 4 greys behind, the text on
+   torn black, the buttons torn white (#an-rough: theme.html), the title in Anton over the photo */
+@import url("https://fonts.googleapis.com/css2?family=Anton&display=swap");
+:root, :root[data-theme="dark"], :root[data-theme="light"], :root:not([data-theme="light"]) {
+  --bg: #000; --fg: #fff; --dim: #b3b3b3; --accent: #fff; --on-accent: #000; --bad: #fff; --focus: #fff;
+}
+html { background: #000; }
+body { display: flow-root; background: #000 url(nuit1.png) center 0 / min(100%, 760px) auto no-repeat; image-rendering: pixelated;
+       font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+main, footer { position: relative; isolation: isolate; }
+main { margin: min(56vw, 420px) auto 0; padding: 36px 26px 30px; }
+footer { padding: 26px 26px 44px; margin-top: 18px; }
+main::before, footer::before { content: ""; position: absolute; inset: 0; background: #000; filter: url(#an-rough); z-index: -1; }
+h1 { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase;
+     font-size: clamp(52px, 14vw, 104px); line-height: .86; letter-spacing: -1px; margin: -1.5em 0 26px -6px;
+     text-shadow: 0 0 1px #000; }
+h2 { font-family: Anton, Impact, "Arial Narrow", sans-serif; font-weight: 400; text-transform: uppercase;
+     font-size: 30px; letter-spacing: .5px; line-height: 1; }
+button { position: relative; isolation: isolate; background: transparent; color: #000; border-radius: 0;
+         font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 12px 26px; min-height: 44px; }
+button::before { content: ""; position: absolute; inset: 0; background: #fff; filter: url(#an-rough); z-index: -1; }
+button.plain { color: #fff; border: 0; }
+button.plain::before { background: #000; box-shadow: inset 0 0 0 2px #fff; }
+.lang { color: var(--dim) !important; text-transform: none; letter-spacing: 0; font-weight: 400; min-height: 0; padding: 4px 0; }
+.lang::before { display: none; }
+.backup { position: relative; isolation: isolate; border: 0; border-radius: 0; padding: 14px 16px; color: #000; }
+.backup::before { content: ""; position: absolute; inset: 0; background: #fff; filter: url(#an-rough); z-index: -1; }
+.backup strong, .backup a { color: #000; }
+#alert { background: #fff; color: #000; padding: 8px 12px; }
+#log, textarea { border-radius: 0; border-color: #555; }
+progress { accent-color: #fff; height: 10px; }
+dialog { background: #000; color: #fff; border: 2px solid #fff; border-radius: 0; box-shadow: none; }
+:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-width: 520px) { main { padding: 30px 18px 26px; } footer { padding: 22px 18px 40px; } }

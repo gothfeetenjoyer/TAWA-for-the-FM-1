@@ -61,7 +61,7 @@ jobs:
           ls -la allnighter/build/*.fwsc
           python3 tools/make_installer.py allnighter/build/allnighter.fwsc installer/ALLNIGHTER-installer.html "$GITHUB_REF_NAME" allnighter
           cp tools/site_index.html installer/index.html
-          cp allnighter/site/vox.html installer/vox.html
+          cp allnighter/site/vox.html allnighter/site/nuit*.png installer/
           { echo 'ALL NIGHTER'; echo '```'; grep -i -E 'image|flash|ram|pool|slot|text' build-an.log | tail -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Size report
