@@ -10,41 +10,52 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet">
 <style>
-body{margin:0;background:#000;color:#fff;font-family:system-ui,sans-serif;padding:24px 16px 48px;box-sizing:border-box}
-main{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
-h1{margin:0;font-family:Anton,Impact,sans-serif;font-weight:400;font-size:84px;line-height:.9;letter-spacing:-2px}
-p{margin:0;line-height:1.5;color:#ccc}
+body{margin:0;background:#000 url(nuit3.png) center 0/min(100%,760px) auto no-repeat;image-rendering:pixelated;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;padding:0 16px 48px;box-sizing:border-box}
+main{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{margin:-6px 0 min(22vw,160px) -6px;font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;font-size:clamp(110px,30vw,230px);line-height:1;letter-spacing:-4px;color:#000}
+.t,.slot,button,label.btn{position:relative;isolation:isolate}
+.t::before,.slot::before,button::before,label.btn::before{content:"";position:absolute;inset:0;background:#000;filter:url(#an-rough);z-index:-1}
+p.t,.bar.t{margin:0;padding:12px 14px;line-height:1.5;color:#ddd}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
-button,label.btn{font:600 15px system-ui,sans-serif;background:#fff;color:#000;border:0;padding:12px 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center}
-button.ghost{background:#000;color:#fff;outline:2px solid #fff;outline-offset:-2px}
-button:disabled{opacity:.4;cursor:default}
-#state{font-weight:600}
-.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
-.slot{border:2px solid #fff;padding:10px;display:flex;flex-direction:column;gap:8px}
-.slot.on{background:#fff;color:#000}
-.slot.on button{background:#000;color:#fff}
-.slot b{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:26px;line-height:1}
+button,label.btn{font:700 14px system-ui,sans-serif;letter-spacing:1px;text-transform:uppercase;background:none;color:#000;border:0;padding:12px 16px;min-height:44px;cursor:pointer;display:inline-flex;align-items:center}
+button::before,label.btn::before{background:#fff}
+button.ghost{color:#fff}
+button.ghost::before{background:#000;box-shadow:inset 0 0 0 2px #fff}
+button:disabled,label.btn:has(input:disabled){opacity:.4;cursor:default}
+#state{font-weight:700;color:#fff}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.slot{padding:12px;display:flex;flex-direction:column;gap:8px}
+.slot::before{box-shadow:inset 0 0 0 2px #fff}
+.slot.on{color:#000}
+.slot.on::before{background:#fff;box-shadow:none}
+.slot.on button,.slot.on label.btn{color:#fff}
+.slot.on button::before,.slot.on label.btn::before{background:#000}
+.slot b{font-family:Anton,Impact,"Arial Narrow",sans-serif;font-weight:400;font-size:30px;line-height:1}
 .slot small{opacity:.75}
 .slot .row{display:flex;gap:6px;flex-wrap:wrap}
-.slot button,.slot label.btn{padding:8px 10px;min-height:40px;font-size:14px}
+.slot button,.slot label.btn{padding:8px 10px;min-height:40px;font-size:13px}
 input[type=file]{display:none}
 progress{width:100%;height:10px;accent-color:#fff}
-.free{height:10px;border:2px solid #fff}
+.free{height:12px;position:relative;isolation:isolate}
+.free::before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 2px #fff;filter:url(#an-rough);z-index:-1}
 .free div{height:100%;background:#fff}
-.err{color:#000;background:#fff;padding:8px 10px;font-weight:600}
+.err{color:#000;padding:10px 12px;font-weight:700}
+.err::before{background:#fff}
+:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="an-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="8"/></filter></svg>
 <main>
 <h1>VOX</h1>
-<p>Tes voix dans ALL NIGHTER : 16 emplacements, 3 secondes chacun au plus, environ 10 secondes en tout. Enregistre au micro ou choisis un fichier (WAV, MP3, M4A…). La page coupe les silences, met le volume à fond et envoie le son au FM-1 par USB.</p>
-<p>Dans Strudel : canal 3 (VOX 1) ou 4 (VOX 2), notes 60 à 75 = voix 1 à 16. Sur le FM-1 : ARP, puis les touches blanches.</p>
-<div class="bar"><button id="connect">Connecter le FM-1</button><span id="state">Pas connecté</span></div>
-<p id="hint"><small>Chrome ou Edge. Sous Windows, ferme Strudel, FL Studio et les autres pages MIDI avant (un seul programme à la fois peut parler au FM-1). La musique doit être arrêtée sur le FM-1 pendant l'envoi.</small></p>
+<p class="t">Tes voix dans ALL NIGHTER : 16 emplacements, 3 secondes chacun au plus, environ 10 secondes en tout. Enregistre au micro ou choisis un fichier (WAV, MP3, M4A…). La page coupe les silences, met le volume à fond et envoie le son au FM-1 par USB.</p>
+<p class="t">Dans Strudel : canal 3 (VOX 1) ou 4 (VOX 2), notes 60 à 75 = voix 1 à 16. Sur le FM-1 : ARP, puis les touches blanches.</p>
+<div class="bar t"><button id="connect">Connecter le FM-1</button><span id="state">Pas connecté</span></div>
+<p id="hint" class="t"><small>Chrome ou Edge. Sous Windows, ferme Strudel, FL Studio et les autres pages MIDI avant (un seul programme à la fois peut parler au FM-1). La musique doit être arrêtée sur le FM-1 pendant l'envoi.</small></p>
 <div class="free" aria-hidden="true"><div id="freebar" style="width:0"></div></div>
-<p id="free"></p>
+<p id="free" class="t"></p>
 <progress id="prog" max="1" value="0" hidden></progress>
-<div id="err" class="err" role="alert" hidden></div>
+<div id="err" class="err t" role="alert" hidden></div>
 <div class="slots" id="slots"></div>
 <div class="bar"><button class="ghost" id="clear" disabled>Tout effacer</button></div>
 </main>

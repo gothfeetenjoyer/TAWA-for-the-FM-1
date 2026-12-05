@@ -9,6 +9,7 @@ in the page instead of a file beside it, and without the site's extras (m-bootlo
 """
 import base64
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -37,7 +38,15 @@ for mark in ("/*LIB*/", "/*META*/", "/*APP*/"):
     if html.count(mark) != 1:
         raise SystemExit(f"base/web/installer.html must contain {mark} once")
 html = html.replace("/*LIB*/", lib).replace("/*META*/", meta).replace("/*APP*/", "null")
-if __import__("re").search(r"{{[A-Z_]+}}", html):
+site = ROOT / (sys.argv[4] if len(sys.argv) > 4 else "app") / "site"
+if (site / "theme.css").exists():         # the firmware's own look (ALL NIGHTER's "Nuit d'extase"): after the page's
+    css = re.sub(r"url\(([\w-]+\.png)\)",     # styles, its pictures inside (one file, nothing to host)
+                 lambda m: "url(data:image/png;base64," + base64.b64encode((site / m.group(1)).read_bytes()).decode() + ")",
+                 (site / "theme.css").read_text(encoding="utf-8"))
+    html = html.replace("</head>", "<style>\n" + css + "</style>\n</head>", 1)
+    if (site / "theme.html").exists():
+        html = html.replace("<body>", "<body>\n" + (site / "theme.html").read_text(encoding="utf-8"), 1)
+if re.search(r"{{[A-Z_]+}}", html):
     raise SystemExit("installer.html: a placeholder left unfilled")
 out.write_text(html, encoding="utf-8")
 print(f"installer {out}  {out.stat().st_size} B, {product_of(raw)} {version}")
