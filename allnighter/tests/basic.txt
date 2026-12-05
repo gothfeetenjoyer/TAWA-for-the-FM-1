@@ -44,6 +44,20 @@ expect_out USB BF 25 52
 turn K4 4
 wait 30
 expect bpm 154
+# the computer's sound (USB): LIVE K3, cut at once by KILL VOX+PC
+expect usb_play_gain 4096
+turn K3 -8
+wait 30
+expect usb_play_gain 3063
+key b7 down
+wait 30
+expect usb_play_gain 0
+key b7 up
+wait 30
+expect usb_play_gain 3063
+turn K3 8
+wait 30
+expect usb_play_gain 4096
 turn PRESET 1
 wait 30
 expect kick 1

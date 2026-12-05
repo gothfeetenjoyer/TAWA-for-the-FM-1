@@ -4,7 +4,7 @@
  *
  *   Pages     HOME LIVE · EDIT TRACK · SEQ SCENES · ARP VOX · ENV SOLO · FX FX · GLO MIDI (SELECT turns through them)
  *   PLAY      SOLO on / off          SAVE  everything kept (settings, scenes)      REC  tap the tempo
- *   LFO       the filter breathing on / off (its depth: LIVE K3)        OCT- / OCT+  the SECTION to Strudel (CC 102)
+ *   LFO       the filter breathing: off, light, deep, full, off        OCT- / OCT+  the SECTION to Strudel (CC 102)
  *   PRESET    the kick's sound       ALGORITHM  LIVE: the VARIATION to Strudel (CC 103); TRACK: the track; SOLO: GROOVE
  *   White 1-8 the tracks. LIVE: a tap mutes, held + K1..K4 its knobs (Digitakt). TRACK: picks it. SOLO: 1-4 new
  *             TRACK, BASS, ACID, DRUMS. SCENES: 1-16 the scenes (a tap recalls, held 1.5 s stores; SEL + a key the
@@ -14,13 +14,14 @@
  *             whole state again
  *   White 9-16 pads: KICK SNARE CLAP HATS, VOX 1's voices 1..4 (not on SCENES and VOX)
  *   Black     held: LOW-PASS, HIGH-PASS, ECHO THROW, KILL KICK, BASS, ACID, DRUMS, VOX, BREAKDOWN, FILL, BLACKOUT
- *   K1..K4    LIVE: FILTER, ECHO, LFO, TEMPO (a track held: its knobs). TRACK: its knobs. SOLO: ENERGY, ACID, KEY,
+ *   K1..K4    LIVE: FILTER, ECHO, PC (the computer's sound, USB), TEMPO (a track held: its knobs). TRACK: its knobs. SOLO: ENERGY, ACID, KEY,
  *             GROOVE. FX: FILTER, ECHO, TIME, FEEDBACK. VOX: VOX 1's knobs. SCENES, MIDI: as LIVE */
 enum { PG_BOOT, PG_LIVE, PG_TRACK, PG_SCENES, PG_VOX, PG_SOLO, PG_FX, PG_MIDI, NPG };
 static const char *const PG_NAME[NPG] = {"", "LIVE", "TRACK", "SCENES", "VOX", "SOLO", "FX", "MIDI"};
 #define NBK 11u
 static const char *const BK_NAME[NBK] = {"LOW-PASS", "HIGH-PASS", "ECHO THROW", "KILL KICK", "KILL BASS", "KILL ACID",
-                                         "KILL DRUMS", "KILL VOX", "BREAKDOWN", "FILL", "BLACKOUT"};
+                                         "KILL DRUMS", "KILL VOX+PC", "BREAKDOWN", "FILL", "BLACKOUT"};
+#define BK_PC (1u << 7 | 1u << 10)        /* the black keys that cut the computer's sound too */
 static const uint8_t BK_KILL[NBK] = {0u, 0u, 0u, 1u << TR_KICK, 1u << TR_BASS, 1u << TR_ACID,
                                      1u << TR_SNARE | 1u << TR_CLAP | 1u << TR_HATS, 1u << TR_VOX1 | 1u << TR_VOX2,
                                      1u << TR_KICK | 1u << TR_BASS, 0u, 0xFFu};
@@ -476,20 +477,21 @@ static void solo_knob(uint32_t k, int32_t e)
     app_say(SO_NAME[k], t);
 }
 
-static void global_knob(uint32_t k, int32_t e)   /* LIVE's K1..K4: FILTER, ECHO, LFO, TEMPO */
+static void global_knob(uint32_t k, int32_t e)   /* LIVE's K1..K4: FILTER, ECHO, PC, TEMPO */
 {
     char t[12];
-    if (k == 3u) {
+    if (k == 2u) {                       /* the computer's sound */
+        set.cur.pc_att = (uint8_t)(127u - turn((uint8_t)(127u - set.cur.pc_att), e, 4));
+        pct_text(127u - set.cur.pc_att, t);
+        app_say("PC", t);
+    } else if (k == 3u) {
         set.bpm = (uint16_t)clamp((int32_t)set.bpm + e, 100, 200);
         int_text(set.bpm, t);
         app_say("TEMPO", t);
     } else {
-        uint32_t g = k == 0u ? G_FILTER : k == 1u ? G_ECHO : G_LFO;
+        uint32_t g = k == 0u ? G_FILTER : G_ECHO;
         set.cur.g[g] = turn(set.cur.g[g], e, 3);
-        if (g != G_LFO)
-            cc_out(g == G_FILTER ? 74u : 75u, set.cur.g[g]);
-        if (g == G_LFO && set.cur.g[g])
-            ui.lfo = 1u;
+        cc_out(g == G_FILTER ? 74u : 75u, set.cur.g[g]);
         g_text(g, t);
         app_say(G_NAME[g], t);
     }
@@ -628,6 +630,19 @@ static void input(void)
         snd_dirty = 1u;                  /* (the bass and the acid: their engine's mutes) */
         ui.redraw = 1;
     }
+    {                                    /* the computer's sound: its level, cut at once by KILL VOX+PC and BLACKOUT */
+        static uint32_t pc_q12 = 4096u;
+        uint32_t q = 0u;
+        for (k = 0; k < NBK; k++)
+            if ((keys >> BKW[k] & 1u) && (BK_PC >> k & 1u))
+                break;
+        if (k >= NBK)
+            q = (127u - set.cur.pc_att) * 4096u / 127u;
+        if (q != pc_q12) {
+            pc_q12 = q;
+            plat_usb_play_gain(q);
+        }
+    }
     if (fh != fx_hold) {
         fx_hold = (uint8_t)fh;
         ui.redraw = 1;
@@ -674,12 +689,17 @@ static void input(void)
         case B_FX: go(PG_FX); break;
         case B_GLO: go(PG_MIDI); break;
         case B_REC: tap_tempo(); break;
-        case B_LFO:
-            ui.lfo ^= 1u;
-            if (ui.lfo && !set.cur.g[G_LFO])
-                set.cur.g[G_LFO] = 64u;
-            app_say("LFO", ui.lfo ? "ON" : "OFF");
+        case B_LFO: {                    /* off, light, deep, full, off */
+            static const uint8_t D[4] = {0u, 40u, 80u, 127u};
+            static const char *const N[4] = {"OFF", "LIGHT", "DEEP", "FULL"};
+            uint32_t i = ui.lfo ? (set.cur.g[G_LFO] < 60u ? 2u : set.cur.g[G_LFO] < 100u ? 3u : 0u) : 1u;
+            ui.lfo = (uint8_t)(i != 0u);
+            if (i)
+                set.cur.g[G_LFO] = D[i];
+            set_dirty = 1u;
+            app_say("LFO", N[i]);
             break;
+        }
         case B_OCTDN:
         case B_OCTUP: {
             char t[4];
