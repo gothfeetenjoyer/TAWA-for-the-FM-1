@@ -64,7 +64,10 @@ mock-up's FIRST version is the one chosen). Its own identity (`FM-1_2556`, files
   directory at 0x93000, zones 0x94000..0xB3FFF and XDATA1, append-only to a high water written at BEGIN; SysEx 7D 'A'
   'N'; writes refused while anything plays) and `ui/screen.c` (the pages, every control, `app_expect`).
 - The manual: `allnighter/MANUAL.md` (French, the user's). The VOX page: `allnighter/site/vox.html`. Strudel:
-  `allnighter/strudel/*.js`.
+  `allnighter/strudel/*.js`; the kit `allnighter/strudel/fm1.js` (on the site as `fm1.js`, loaded by a fetch + eval
+  line): `fm1(pattern)` routes plain Strudel (s("bd"), s("bass"), s("vox:3") ...) to the FM-1's channels and notes,
+  `FM1CC` names the CC. The FM-1 makes the sound: Strudel's own sounds driven from the FM-1 (a controller, 5 Dec) or
+  played through it over USB (the hybrid) lagged or failed on the user's PC and were taken out.
 - Checks: `allnighter/tests/basic.txt`, `allnighter/tests/vox.txt` (`tools/make_vox_scenario.py` writes it), a soak
   (`tools/soak_allnighter.py`), all under the sanitizers in CI. `./build.sh allnighter [--host]`; the art
   `tools/make_allnighter_art.py` (commits `allnighter/art_data.h`). CI builds both; Pages: `index.html`
