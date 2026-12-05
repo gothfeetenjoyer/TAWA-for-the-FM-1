@@ -8,6 +8,8 @@
  *             (64 and up: muted), 74 the FILTER, 75 the ECHO. The clock, if any, sets the echo's time
  *   MIDI out  channel 16, for Strudel's midin: CC 102 the SECTION (OCT- / OCT+), CC 103 the VARIATION (ALGORITHM on
  *             LIVE), and everything touched as the CC above (the FM-1 as Strudel's controller), the black keys CC 60..70
+ *   USB audio the computer plays through the FM-1 (Strudel's own sounds: the hybrid), mixed after the render at LIVE K3's
+ *             level; KILL VOX+PC and BLACKOUT cut it at once (plat_usb_play_gain)
  *   Alone     PLAY: SOLO, TAWA's generator (bass, acid, drums, now and then a voice); Strudel's first note stops it,
  *             for good, until PLAY again: it never plays over Strudel
  *
@@ -51,7 +53,7 @@ static const char *kick_name(uint32_t i)
 #define NSCENES 16u
 typedef struct {
     uint8_t used, mutes, g[NG], tp[NTR][4];
-    uint8_t rsv;
+    uint8_t pc_att;                      /* the computer's sound (USB), turned down by this much: 0 as it comes, 127 off */
 } scene_t;                               /* 40 bytes */
 typedef struct {
     uint32_t magic;
@@ -90,6 +92,7 @@ static void track_defaults(scene_t *c)
     c->g[G_TIME] = 40u;                  /* 3/16 */
     c->g[G_FEED] = 60u;
     c->g[G_LFO] = 0u;
+    c->pc_att = 0u;
     c->used = 1u;
 }
 
