@@ -86,8 +86,9 @@ mock-up's FIRST version is the one chosen). Its own identity (`FM-1_2556`, files
   `tools/make_allnighter_art.py` (commits `allnighter/art_data.h`). CI builds both; Pages: `index.html`
   (`tools/site_index.html`) links `tawa.html`, `allnighter.html` and `vox.html`. The site is in "Nuit d'extase" too:
   the front page, VOX, and ALL NIGHTER's installer (`allnighter/site/theme.css` and `theme.html`, which
-  `tools/make_installer.py` puts into fm1-base's installer page, its pictures inside as data: URLs; TAWA's installer
-  keeps fm1-base's look). The photos for the web: `allnighter/site/nuit1..4.png` (the art script writes them).
+  `tools/make_installer.py` puts into fm1-base's installer page, its pictures inside as data: URLs). TAWA's installer is in its own look
+  (`app/site/theme.css`, `theme.html`, `tawa_splash.png`, `tawa_bark.png`: the art script writes the pictures); its
+  manual is `MANUAL.md` (French). The photos for the web: `allnighter/site/nuit1..4.png` (the art script writes them).
 
 ## Checks before anything ships
 

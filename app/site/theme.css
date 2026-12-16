@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TAWA's installer in "La chair qui danse" (tools/make_installer.py puts this after base/web/installer.html's own
+   styles, its .png pictures as data: URLs from app/site, which tools/make_tawa_art.py writes): dried blood, the red
+   bark behind, the splash on top, boxes torn (#tw-rough: theme.html), the title in Rubik Wet Paint, bile for the buttons */
+@import url("https://fonts.googleapis.com/css2?family=Rubik+Wet+Paint&display=swap");
+:root, :root[data-theme="dark"], :root[data-theme="light"], :root:not([data-theme="light"]) {
+  --bg: #120606; --fg: #e8d8ba; --dim: #be6a58; --accent: #cec658; --on-accent: #280b0c; --bad: #e2ba6e; --focus: #cec658;
+}
+html { background: #120606 url(tawa_bark.png) 0 0 / 128px 128px repeat; image-rendering: pixelated; }
+body { display: flow-root; background: url(tawa_splash.png) center 0 / min(100%, 720px) auto no-repeat;
+       font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #e8d8ba; }
+main, footer { position: relative; isolation: isolate; }
+main { margin: calc(min(100vw, 720px) * .95 + 12px) auto 0; padding: 30px 26px 30px; }
+footer { padding: 26px 26px 44px; margin-top: 18px; }
+main::before, footer::before { content: ""; position: absolute; inset: 0; background: #280b0c;
+                               box-shadow: inset 0 0 0 2px #501418; filter: url(#tw-rough); z-index: -1; }
+h1 { font-family: "Rubik Wet Paint", Impact, sans-serif; font-weight: 400; text-transform: uppercase; color: #cec658;
+     font-size: clamp(40px, 10vw, 72px); line-height: .95; margin: 0 0 20px -2px; text-shadow: 3px 3px 0 #120606; }
+h2 { font-family: "Rubik Wet Paint", Impact, sans-serif; font-weight: 400; text-transform: uppercase; color: #e2ba6e;
+     font-size: 28px; line-height: 1; }
+a { color: #e2ba6e; }
+button { position: relative; isolation: isolate; background: transparent; color: #280b0c; border-radius: 0;
+         font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 12px 26px; min-height: 44px; }
+button::before { content: ""; position: absolute; inset: 0; background: #cec658; filter: url(#tw-rough); z-index: -1; }
+button.plain { color: #e8d8ba; border: 0; }
+button.plain::before { background: #3a0f10; box-shadow: inset 0 0 0 2px #924c68; }
+.lang { color: var(--dim) !important; text-transform: none; letter-spacing: 0; font-weight: 400; min-height: 0; padding: 4px 0; }
+.lang::before { display: none; }
+.backup { position: relative; isolation: isolate; border: 0; border-radius: 0; padding: 14px 16px; color: #280b0c; }
+.backup::before { content: ""; position: absolute; inset: 0; background: #e2ba6e; filter: url(#tw-rough); z-index: -1; }
+.backup strong, .backup a { color: #280b0c; }
+#alert { background: #cec658; color: #280b0c; padding: 8px 12px; }
+#log, textarea { border-radius: 0; border-color: #701c20; background: #120606; color: #e8d8ba; }
+progress { accent-color: #cec658; height: 10px; }
+dialog { background: #280b0c; color: #e8d8ba; border: 2px solid #cec658; border-radius: 0; box-shadow: none; }
+:focus-visible { outline: 3px solid #cec658; outline-offset: 3px; }
+@media (max-width: 520px) { main { padding: 30px 18px 26px; } footer { padding: 22px 18px 40px; } }
