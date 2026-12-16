@@ -190,7 +190,7 @@ static const uint16_t RV_LEN[RV_NL] = {RV_PRE, RV(142), RV(107), RV(379), RV(277
                                        RV(1800), RV(3720), RV(908) + RV_EXC + 2u, RV(4217), RV(2656), RV(3163)};
 #define RV_MEM (RV_PRE + RV(142) + RV(107) + RV(379) + RV(277) + RV(672) + RV(4453) + RV(1800) + RV(3720) + \
                 RV(908) + RV(4217) + RV(2656) + RV(3163) + 2u * (RV_EXC + 2u))
-static int16_t rv_mem[RV_MEM];
+static int16_t rv_mem[RV_MEM] BRK_POOL;     /* (TAWA: in the pool, freed by the break's samples; rv_clear at init) */
 static struct {
     uint16_t base[RV_NL], w[RV_NL];
     float damp_l, damp_r, last_l, last_r, ph, in_sum, y_l, y_r, yo_l, yo_r, aa1;

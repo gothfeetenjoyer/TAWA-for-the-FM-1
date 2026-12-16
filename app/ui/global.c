@@ -285,7 +285,7 @@ static void global_turn(int i, int32_t d)
         else                             /* (LOAF BREAKER: K4 the break's LEVEL) */
             set.brk_level = (uint8_t)clamp((int32_t)set.brk_level + d * 2, 0, 100);
         global_value(i, t);
-        app_say(i == 0 ? "PITCH" : i == 1 ? "GRAIN" : i == 2 ? "SNAP" : "BREAK LEVEL", i == 0 && pitch_keeps()
+        app_say(i == 0 ? "PITCH" : i == 1 ? "GRAIN" : i == 2 ? "SNAP" : "SYNTH LEVEL", i == 0 && pitch_keeps()
                 ? "KEEP LENGTH" : i == 2 ? SNAP_NAME[snap_index()] : t);
         changed();
         return;
