@@ -3228,6 +3228,84 @@ static void test_teuf(void)
         CHECK(pk <= 2.0f, "teuf: extreme %u: peak %g", k, (double)pk);   /* (each voice soft-clipped: the
                                           * sum's bound; the mix's limiter after) */
     }
+    /* TAWA: SLIDE held over a run of notes: the acid holds its level (it faded out in 0.1: no envelope, the level
+     * decaying under the slides) */
+    tf_init();
+    tf_sound_def(&s);
+    s.level[TF_BASS] = 0.0f;
+    s.hold = TF_HOLD_SLIDE;
+    tf_set(&s);
+    memset(&pq, 0, sizeof pq);
+    pq.len = 16u;
+    for (i = 0; i < 16u; i++)
+        pq.fl[i] = TF_ON;
+    tf_pattern(TF_ACID, &pq);
+    memset(buf, 0, BRK_SR * 4u * sizeof *buf);
+    step = 0u;
+    next = 0.0f;
+    tf_play(buf, BRK_SR * 4u, 175.0f, &step, &next, 1);
+    CHECK(rms(buf + 3u * BRK_SR, BRK_SR) > 0.7f * rms(buf, BRK_SR / 2u), "teuf: SLIDE held 4 s: %.3f then %.3f",
+          (double)rms(buf, BRK_SR / 2u), (double)rms(buf + 3u * BRK_SR, BRK_SR));
+    /* the SYNTH page: every fine setting at its ends, every LFO shape and destination at full depth, its slowest and
+     * fastest rates, SQUELCH and SLIDE held, 40 and 300 BPM: finite, bounded */
+    for (k = 0; k < 96u; k++) {
+        tf_init();
+        tf_sound_def(&s);
+        s.energy = (float)(k & 1u);
+        for (i = 0; i < TFX_N; i++)
+            s.syn[i] = (int8_t)((k >> 1 ^ i) & 1u ? 50 : -50);
+        s.ldepth = 100u;
+        s.lshape = (uint8_t)(k % TFL_N);
+        s.ldest = (uint8_t)(k / TFL_N % TFD_N);
+        s.lrate = (uint8_t)(k & 2u ? TF_LFO_RATES - 1u : 0u);
+        s.hold = (uint8_t)(k & 4u ? TF_HOLD_SQUELCH | TF_HOLD_SLIDE : 0u);
+        tf_set(&s);
+        tf_gen_bass(&pb, k, 0.7f, TFB_AUTO);
+        tf_gen_acid(&pa, k, 0.7f);
+        tf_pattern(TF_BASS, &pb);
+        tf_pattern(TF_ACID, &pa);
+        memset(buf, 0, BRK_SR * 2u * sizeof *buf);
+        step = 0u;
+        next = 0.0f;
+        pk = tf_play(buf, BRK_SR * 2u, k & 8u ? 300.0f : 40.0f, &step, &next, 1);
+        CHECK(pk <= 2.0f && rms(buf, BRK_SR * 2u) > 0.01f, "teuf: SYNTH extreme %u: peak %g", k, (double)pk);
+    }
+    /* the LFO on the acid's cutoff, a square over a bar: the half up brighter than the half down, every bar */
+    tf_init();
+    tf_sound_def(&s);
+    s.level[TF_BASS] = 0.0f;
+    s.ldepth = 100u;
+    s.ldest = TFD_ACUT;
+    s.lshape = TFL_SQUARE;
+    s.lrate = 4u;
+    s.acid = 0.2f;
+    tf_set(&s);
+    memset(&pq, 0, sizeof pq);
+    pq.len = 16u;
+    for (i = 0; i < 16u; i++)
+        pq.fl[i] = TF_ON;
+    tf_pattern(TF_ACID, &pq);
+    memset(buf, 0, BRK_SR * 4u * sizeof *buf);
+    step = 0u;
+    next = 0.0f;
+    tf_play(buf, (uint32_t)(32.0f * sl), 175.0f, &step, &next, 1);
+    {
+        uint32_t bar, up = 0;
+        for (bar = 0; bar < 2u; bar++) {
+            float d1 = 0.0f, d2 = 0.0f, e1 = 1e-9f, e2 = 1e-9f;   /* (brightness: the first difference's energy
+                                          * over the signal's) */
+            uint32_t a0 = (uint32_t)((16.0f * (float)bar + 1.0f) * sl), a1 = (uint32_t)((16.0f * (float)bar + 9.0f) * sl);
+            for (i = 1; i < (uint32_t)(6.0f * sl); i++) {
+                float x1 = buf[a0 + i] - buf[a0 + i - 1u], x2 = buf[a1 + i] - buf[a1 + i - 1u];
+                d1 += x1 * x1;
+                d2 += x2 * x2;
+                e1 += buf[a0 + i] * buf[a0 + i];
+                e2 += buf[a1 + i] * buf[a1 + i];
+            }
+            up += d1 / e1 > 3.0f * d2 / e2;
+        }
+        CHECK(up == 2u, "teuf: the LFO's square on the acid's cutoff, bar by bar");
+    }
     /* a pattern asked mid-bar comes in at the bar line: the acid silent, then on from step 16 */
     tf_init();
     tf_sound_def(&s);

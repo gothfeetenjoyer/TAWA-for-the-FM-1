@@ -13,6 +13,12 @@
 enum { TF_BASS, TF_ACID, TF_VOICES };
 enum { TFM_SAW, TFM_REESE, TFM_FM, TFM_N };
 enum { TFA_SAW, TFA_FOLD, TFA_FM, TFA_SUPER, TFA_N };
+/* TAWA's SYNTH page: fine settings over the ACID and BASS macros, each -50..50 (0: the macro alone) */
+enum { TFX_ACUT, TFX_ARES, TFX_AENV, TFX_ADEC, TFX_BCUT, TFX_BPUNCH, TFX_BDEC, TFX_BDRV, TFX_N };
+/* its LFO: the shape, where it goes, its rate (a 16th to 32 bars, on the clock) */
+enum { TFL_SINE, TFL_TRI, TFL_SAW, TFL_RAMP, TFL_SQUARE, TFL_RANDOM, TFL_N };
+enum { TFD_ACUT, TFD_ARES, TFD_AENV, TFD_BCUT, TFD_N };
+#define TF_LFO_RATES 10u                 /* 1/16, 1/8, 1/4, 1/2, 1, 2, 4, 8, 16, 32 bars */
 typedef struct {
     int8_t note[TF_STEPS];               /* semitones over the key's root */
     uint8_t fl[TF_STEPS];                /* TF_ON, TF_ACC, TF_SLIDE */
@@ -37,6 +43,8 @@ typedef struct {
     uint8_t bmodel;                      /* the bass's oscillator: TFM_SAW, TFM_REESE (two saws apart), TFM_FM */
     uint8_t amodel;                      /* the acid's: TFA_SAW (the 303's), TFA_FOLD (a folded triangle, the rave's),
                                           * TFA_FM (a lead), TFA_SUPER (two saws apart) */
+    int8_t syn[TFX_N];                   /* the SYNTH page's, -50..50 (all 0: the sound of the macros alone) */
+    uint8_t lrate, ldepth, ldest, lshape;   /* its LFO: rate 0..TF_LFO_RATES-1, depth 0..100 (0: none), TFD_*, TFL_* */
 } tf_sound_t;
 extern const float tf_ulaw[256];         /* a mu-law byte as -1..1 (the sampled kick's too) */
 
