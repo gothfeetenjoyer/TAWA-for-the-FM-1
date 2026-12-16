@@ -45,11 +45,14 @@ typedef struct {
                                           * TFA_FM (a lead), TFA_SUPER (two saws apart) */
     int8_t syn[TFX_N];                   /* the SYNTH page's, -50..50 (all 0: the sound of the macros alone) */
     uint8_t lrate, ldepth, ldest, lshape;   /* its LFO: rate 0..TF_LFO_RATES-1, depth 0..100 (0: none), TFD_*, TFL_* */
+    float bend;                          /* both voices bent, semitones (a PITCH UP build) */
 } tf_sound_t;
 extern const float tf_ulaw[256];         /* a mu-law byte as -1..1 (the sampled kick's too) */
 
 void tf_init(void);
 void tf_set(const tf_sound_t *s);
+/* the audio interrupt, before tf_render: the speed the voices play at (1; a VINYL BREAK slowing: less), their pitch */
+void tf_speed(float sp);
 /* main loop: voice v's pattern, in at the next bar line (at once while stopped) */
 void tf_pattern(uint32_t v, const tf_pat_t *p);
 /* the audio interrupt: n samples ADDED into out; the steps begun in this block at off[] (rising), their place in four

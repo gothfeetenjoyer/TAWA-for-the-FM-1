@@ -233,7 +233,8 @@ static uint32_t brk_view(void);          /* (below: set is declared after) */
 /* (LOAF BREAKER, 0.244: FILL gone, set.fill_cfg unused) */
 #define DROP_SAME 0xFFu                  /* (0.9.55, FLEXOR: AFTER DROP SAME, the pattern playing again) */
 #define DBRK_NEXT 0xFFu                  /* (0.9.71, FLEXOR: DROP BREAK NEXT, the break after the one playing, round) */
-enum { DS_SNARE, DS_KICK, DS_BOTH, DS_STUTTER, DS_SWEEP, DS_RANDOM, DS_N };
+enum { DS_SNARE, DS_KICK, DS_BOTH, DS_STUTTER, DS_SWEEP, DS_RANDOM,   /* (RANDOM keeps its 5: the saves') */
+       DS_ACIDRISE, DS_PITCHUP, DS_BLACKOUT, DS_TAPE, DS_HALF, DS_TRIBE, DS_NOISE, DS_N };   /* (TAWA's seven) */
 static const uint8_t DROP_GAP[5] = {0u, 1u, 2u, 4u, 8u};   /* its steps: none, a 16th, an 8th, a beat, half a bar */
 static const float COMP_RATIO[8] = {1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f, 12.0f, 20.0f};
 static float att_ms(uint32_t v) { return 0.1f * brk_exp2f_c((float)(v > 100u ? 100u : v) * 0.0825f); }
@@ -2799,6 +2800,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             uint16_t toff[8];
             uint8_t tidx[8];
             uint32_t tne = brk_step_events(toff, tidx, 8u);
+            tf_speed((set.vinyl & 3u) != 2u ? st.tape : 1.0f);   /* (VINYL BREAK through the synths too) */
             tf_render(mono, m, toff, tidx, tne, (float)BRK_SR * 15.0f / brk_get_tempo(), st.playing);
         }
         {                                /* the MIXER's BREAK fader (eased: no zipper), on the break and its throws */
@@ -2946,7 +2948,16 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                             gev_v[ngev++] = 1u;
                             gap_now = 1u;
                         }
-                        if (!(b_steps % div) && sty <= DS_BOTH) {   /* (quarters, eighths, 16ths, 32nds: a quarter
+                        if (sty == DS_TRIBE) {   /* (TAWA: 3-3-2 over the eighths, then the 16ths, then 32nds) */
+                            uint32_t e = b_steps % 8u;
+                            if ((q4 < 2u ? e == 0u || e == 3u || e == 6u : q4 < 3u ? !(b_steps & 1u) : 1) && np < 8u) {
+                                pa[np] = off[k];
+                                who[np++] = 1u << PV_SNARE;
+                                if (q4 >= 3u)
+                                    half_due = (int32_t)off[k] + (int32_t)((float)BRK_SR * 7.5f / brk_get_tempo());
+                            }
+                        }
+                        if (!(b_steps % div) && (sty <= DS_BOTH || sty == DS_PITCHUP)) {   /* (quarters, eighths, 16ths, 32nds: a quarter
                                           * each; LOAF BREAKER: the snare's, the kick's, or the two in turn) */
                             int kick = sty == DS_KICK || (sty == DS_BOTH && !((b_steps / div) & 1u));
                             if (kick && nk < 8u) {
@@ -2969,8 +2980,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                                 for (q = 0; q < PAT_STEPS; q++)
                                     pat_step_of(drop_to, q);
                         }
-                        if (sty != DS_SWEEP)     /* (SWEEP: the drums play on under it) */
-                            continue;
+                        if (sty == DS_HALF) {    /* (TAWA: the drums at half time, a step every two) */
+                            if (!(b_steps & 1u))
+                                continue;
+                            s = ((b_steps - 1u) >> 1) & 15u;
+                        } else if (sty != DS_SWEEP && sty != DS_ACIDRISE && sty != DS_TAPE && sty != DS_NOISE)
+                            continue;            /* (SWEEP, ACID RISE, TAPE STOP, NOISE: the drums play on under it) */
                     }
                 } else if (build_wait && !build_bars && s == 15u) {   /* no build: this bar plays out, the drop
                                           * on the next step (the new pattern's first) */

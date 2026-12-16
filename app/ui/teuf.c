@@ -385,7 +385,7 @@ static void tf_fav_poll(uint32_t now)    /* (the 2 s hold, the click let wait) *
  * over 32 bars by the mutation (the small things that move), the bass out while a build rises */
 static void tf_push(const brk_status_t *st)
 {
-    tf_sound_t s;
+    tf_sound_t s = {0};
     uint32_t f = set2.tf[TS_FLAGS];
     float ph = st->playing && st->pat_pos != 0xFFFFu ? (float)(st->pat_pos % 512u) * (1.0f / 512.0f) : 0.0f;
     s.energy = tf_pct(TS_ENERGY);
@@ -399,6 +399,17 @@ static void tf_push(const brk_status_t *st)
     s.hold = (uint8_t)((tg.held >> TW_OCT & 1u ? TF_HOLD_OCT : 0u) | (tg.held >> TW_SQUELCH & 1u ? TF_HOLD_SQUELCH : 0u) |
                        (tg.held >> TW_SLIDE & 1u ? TF_HOLD_SLIDE : 0u));
     s.rsv = 0u;
+    s.bend = 0.0f;
+    if (build_p >= 0.0f && build_len) {  /* (TAWA's builds: the acid opening, bent up, or out) */
+        if (b_style == DS_ACIDRISE) {
+            s.acid += (1.0f - s.acid) * build_p;
+            if (build_p > 0.75f)
+                s.hold |= TF_HOLD_SQUELCH;
+        } else if (b_style == DS_PITCHUP)
+            s.bend = 12.0f * build_p * build_p;
+        else if (b_style == DS_BLACKOUT || b_style == DS_NOISE)
+            s.mute |= 1u << TF_ACID;
+    }
     {
         const tf_comp_t *c = tf_comp_of(set2.tf);
         uint32_t i;
