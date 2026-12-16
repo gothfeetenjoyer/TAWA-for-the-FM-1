@@ -19,10 +19,8 @@ static void sfx_toggle(uint32_t e, int on)   /* LOAF BREAKER: GLO EFFECTS: effec
     app_say(SFX_NAME[e], set.sfx_on & b ? "ON" : "OFF");
     ui.redraw = RG_ALL;
 }
-/* LOAF BREAKER (0.201, the pages by domain): two parts of this page's code are shown elsewhere: GP_BREAK, the break's
- * PITCH, GRAIN, SNAP and LEVEL, is SOUNDS' BREAK (SEL + EDIT); GP_FILL, SWING and FILL, is PATTERN's GROOVE (SEQ's
- * ALGORITHM past KEYS, SEL + ARP). SYSTEM (GLO) itself: MIDI, SETUP, EFFECTS, FX SET, RESET */
-#define GP_BREAK 1u
+/* LOAF BREAKER (0.201, the pages by domain): GP_FILL, SWING and FILL, is shown as PATTERN's GROOVE (SEQ's ALGORITHM
+ * past KEYS, SEL + ARP). SYSTEM (GLO) itself: MIDI, SETUP, EFFECTS, FX SET, RESET. (TEUF: part 1, the break's, gone) */
 #define GP_FILL 6u
 #define GP_LIGHTS 7u                     /* (0.9.57, FLEXOR: the LEDs: GLOW and the PULSE) */
 #define NGLO 7u
@@ -183,7 +181,7 @@ static void tap_tempo(void)
 /* LOAF BREAKER (FLEXOR, 11 Nov 2026): BEGINNER's BREAK its LEVEL alone (K4; the pitch: OCT), GROOVE its SWING alone */
 static int glo_knob_ok(int i)
 {
-    return !set.novice || ui.page != PG_GLOBAL || (ui.gpage == GP_FILL ? i < 3 : ui.gpage == GP_BREAK ? i == 3 : ui.gpage == 2u ? i != 1 : 1);
+    return !set.novice || ui.page != PG_GLOBAL || (ui.gpage == GP_FILL ? i < 3 : ui.gpage == 2u ? i != 1 : 1);
 }
 static void global_turn(int i, int32_t d)
 {

@@ -187,7 +187,7 @@ static uint32_t blk_draws;               /* (0.9.86: the page's strip drawn: the
 static int sel_bt_page(void)             /* (0.9.26, FLEXOR: the pages where SEL + ALGORITHM is BREAK TIME) */
 {
     return HOME_PG(ui.page) || ui.page == PG_MIX || (ui.page == PG_OVL && ui.opage) ||
-           (ui.page == PG_TRACK && ui.tpage) || (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK);
+           (ui.page == PG_TRACK && ui.tpage);
 }
 static void kfx_open(int on)             /* to KICK FX (on), or the FX page back on the chain */
 {
@@ -342,14 +342,6 @@ static void edit_open(void)
 static void break_ask(uint32_t i);
 /* a white key pressed with a split playing: its half latched, the loop rounding that bar alone from the next bar line;
  * SEL + a key, both halves again; a key pressed while one of the other half is held layers and keeps the latch */
-/* ALGORITHM's break: the next or the one before, in at the next bar (a split's B: HOME › SPLIT K2; 0.9.73, FLEXOR: no
- * half latched any more, so ALGORITHM always A) */
-static void break_turn(int32_t d)
-{
-    if (n_breaks <= 1u)                  /* (TEUF: the one silent break, nothing to turn) */
-        return;
-    break_ask((set.brk + (d > 0 ? 1u : n_breaks - 1u)) % n_breaks);
-}
 static void break_ask(uint32_t i)
 {
     if (i != set.brk)                    /* (0.9.71: another break, its own split or none: no half latched) */
@@ -390,8 +382,6 @@ static void reset_all(void)
     kmem_extras();                       /* (0.9.33: KICK 7 TERROR, KICK 8 SPINE, whole) */
     kx_all();                            /* (every kick's knobs as they start) */
     tf_kick_start();                     /* (TEUF: KICK 2 playing) */
-    if (n_bank)
-        set.brk = (uint8_t)n_synth;      /* the bank's first break */
     pat_defaults();
     if (ble_was_off)
         plat_ble_enable(1);              /* (Bluetooth MIDI on again, as at the start) */
@@ -740,7 +730,7 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
         page_say();
         return;
     }
-    if (k == EN_SELECT && ((ui.page == PG_GLOBAL && ui.gpage != GP_FILL && ui.gpage != GP_BREAK) ||
+    if (k == EN_SELECT && ((ui.page == PG_GLOBAL && ui.gpage != GP_FILL) ||
                            ui.page == PG_HSET)) {   /* (0.9.2,
                                       * FLEXOR: SYSTEM, SELECT its parts: MIDI, SETUP, EFFECTS, FX SET, RESET) */
         global_part(glo_next(d));
@@ -795,8 +785,6 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
         else if (btn & 1u << B_SEL && sel_bt_page())
             hset_turn(3, d);         /* (0.9.26, FLEXOR: where ALGORITHM alone is the break, SEL + ALGORITHM
                                       * BREAK TIME, right HALF, left NORMAL) */
-        else if (btn & 1u << B_SEL)
-            break_turn(d);
         else if (ui.page == PG_OVL && !ui.opage)
             ovl_step(d);             /* (0.9.52, FLEXOR: ARP, ALGORITHM the 16 effects in order; SEL + ALGORITHM
                                       * the break there) */
@@ -815,8 +803,6 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
         else if (ui.page == PG_TRACK && ui.tpage == 0u)
             track_turn(-1, d);       /* LOAF BREAKER: ENV's TRACKS: the item (the break: SEL + ALGORITHM; K1 the
                                       * item's kick) */
-        else if (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK)   /* LOAF BREAKER: SOUNDS' BREAK: the break */
-            break_turn(d);
         else if (ui.page == PG_GLOBAL && ui.gpage == GP_FILL) {   /* PATTERN's GROOVE: back to SEQ's lanes (left:
                                       * the last) */
             ui.page = PG_SEQ;
@@ -853,9 +839,6 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
             tf_bsnd_turn(d);         /* (TEUF: GENERATOR's ALGORITHM, the bass's sound) */
         else if (HOME_PG(ui.page))
             tf_style_turn(d);        /* (TEUF: HOME's ALGORITHM, the bass's groove) */
-        else {                     /* the next or previous break */
-            break_turn(d);
-        }
     } else if (k == EN_PRESET && (ui.page == PG_KICK || ui.page == PG_KEQ || IS_KFX())) {
         if (IS_KFX() && !(btn & 1u << B_SEL))   /* (0.9.29, FLEXOR: FX1, FX2, PRESETS the effects alone; SEL +
                                       * PRESETS the kick there) */
@@ -957,11 +940,6 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
         ui.redraw |= RG_FOOT;
     } else if (ui.kil_focus && k == EN_K2) {   /* (0.9.85: KIL held, K2: what it quiets, KICKS / DRUMS / ALL) */
         kil_what_turn(d);
-    } else if (key_tuned() >= 0) {   /* a white key held: K1-K4 tune its loop (LOAF BREAKER: BEGINNER, not) */
-        if (!set.novice)
-            key_knob_turn(key_tuned(), k - EN_K1, d);
-        else
-            easy_no();               /* (0.229: said) */
     } else if (ui.pad_focus >= 0)    /* a pad held: K1-K4 tune it (LOAF BREAKER, 0.232: BEGINNER too) */
         pad_knob_turn(ui.pad_focus, k - EN_K1, d);
     else
@@ -1052,7 +1030,7 @@ static void input(void)
     int k;
     if (keys != ui.keys || btn != ui.btn)
         ui.touched = 1u;                 /* (read here too between frames: app_input_only) */
-    if (ui.lobo_t || demo.on) {          /* RESET ALL's screen or the demo up: a press only ends it (app_frame) */
+    if (ui.lobo_t) {                     /* RESET ALL's screen up: a press only ends it (app_frame) */
         for (i = 0; i < 16u; i++)        /* (but what is let go is let go: no key loop or pad left on) */
             if (kup >> WK[i] & 1u)
                 brk_key((int)i, 0);
@@ -1143,15 +1121,6 @@ static void input(void)
         }
         if (kdn >> WK[i] & 1u)           /* TEUF: the one-button tweaks (ui/teuf.c), the slices' place */
             tf_key(i, 1);
-    }
-    if (ui.key_focus >= 0 && (!slices_page() || !(keys >> WK[ui.key_focus] & 1u))) {
-        ui.key_focus = -1;               /* let go: the lowest key still held loops (as in the engine), or none */
-        if (slices_page())
-            for (i = 16u; i-- > 0u;)
-                if (keys >> WK[i] & 1u) {
-                    ui.key_focus = (int8_t)i;
-                    ui.key_since = now;
-                }
     }
     if (ui.page == PG_OVL && ((ui.opage >= 1u && ui.opage <= 2u) || ui.opage == 7u)) {   /* (0.9.93: REC BLK too) LOAF BREAKER: ARP › BLACK KEYS (0.9.49: and SEL KEYS): a black key
                                           * picks itself (what was held lets go as ever; nothing new starts) */
@@ -1517,7 +1486,7 @@ static void input(void)
     }
     if (bdn & 1u << B_GLO && rst_confirm())
         ;                                /* (LOAF BREAKER, 0.239: RESET's five clicks done: GLO resets) */
-    else if (bdn & 1u << B_GLO && ((ui.page == PG_GLOBAL && ui.gpage != GP_FILL && ui.gpage != GP_BREAK) ||
+    else if (bdn & 1u << B_GLO && ((ui.page == PG_GLOBAL && ui.gpage != GP_FILL) ||
                                    ui.page == PG_HSET))
         home_back();                     /* (LOAF BREAKER, 0.9.2, FLEXOR: SYSTEM, GLO again: HOME; SELECT its parts) */
     else if (bdn & 1u << B_GLO)          /* GLOBAL: MIDI clock and Bluetooth; again, the pitch; again, BT audio */
@@ -1534,16 +1503,11 @@ static void input(void)
             } else if (ui.page == PG_PERC) {   /* (TEUF: DRUMS, then the KICK: the BREAK's page gone) */
                 ui.einst = 0u;
                 kick_open();
-            } else if (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK) {
-                ui.einst = 0u;
-                kick_open();
             } else {
                 ui.einst = (uint8_t)(ui.einst >= DR_SNARE && ui.einst < NDRUMS ? ui.einst : DR_SNARE);
                 edit_open();
             }
-        } else if (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK)
-            app_say("BREAK", "ONE PART");    /* (the break's page: one part; SEL + EDIT the kick) */
-        else if (kickp || ui.page == PG_PERC) {
+        } else if (kickp || ui.page == PG_PERC) {
             ui.edit_hold = 1u;           /* (at its release: the next section, the next drum; held: the other view) */
             ui.edit_t = now;
         } else if (ui.page == PG_SEQ && ui.seq_lane >= SL_KICK && sl_drum(ui.seq_lane)) {   /* (LOAF BREAKER, 0.252: the TUTORIAL's
@@ -1736,12 +1700,6 @@ static void input(void)
         app_say("ARP KEY", ui.pad_more ? "MORE" : "MAIN");
         ui.redraw |= RG_BLOCKS;
         foot_dirty = 1u;
-    } else if (bdn & 1u << B_FX && key_tuned() >= 0 && !set.novice) {   /* FX with a key held: its knobs, loop <->
-                                          * slice effect (LOAF BREAKER: EXPERT's) */
-        ui.key_layer ^= 1u;
-        ui.key_turned = 1u;
-        app_say("KEY", ui.key_layer ? "SLICE FX" : "LOOP");
-        foot_dirty = 1u;
     } else if (bdn & 1u << B_FX && btn & 1u << B_SEL && ui.page == PG_FX) {   /* SEL + FX: the slot bypassed */
         brk_fxslot_t *sl = fx_sl(fx_foc());
         if (sl->type == FXT_EMPTY)
@@ -1782,15 +1740,7 @@ static void input(void)
                 home_back();             /* (0.9.2, FLEXOR: EFFECTS, FX again: HOME; SELECT and ALGORITHM move in it) */
         }
     }
-    if (bdn & 1u << B_SEL && key_tuned() >= 0) {   /* SEL while a key is held: its loop back to the defaults */
-        if (ui.key_layer)
-            brk_slicefx_defaults(&set.slx[key_tuned()]);
-        else
-            brk_keyset_defaults(&set.keys[key_tuned()]);
-        ui.key_turned = 1u;
-        changed();
-        app_say(ui.key_layer ? "SLICE FX" : "KEY", "RESET");
-    } else if (bdn & 1u << B_SEL) {      /* a press, if it comes up alone (below) */
+    if (bdn & 1u << B_SEL) {      /* a press, if it comes up alone (below) */
         ui.tap_pend = 1u;
         ui.tap_t = now;
         ui.tap_combo = (uint8_t)((btn & ~(1u << B_SEL)) != 0u);   /* (another button already held: a combination) */
@@ -1898,11 +1848,6 @@ static void leds(void)
         ctl_leds();
         return;
     }
-    if (demo.on) {                       /* the demo's own (demo.c) */
-        demo_leds(plat_ms());
-        after_intro = 1u;
-        return;
-    }
     if (intro_leds(plat_ms())) {         /* the start screen's own (screen.c) */
         after_intro = 1u;
         return;
@@ -1918,7 +1863,7 @@ static void leds(void)
         b |= 1u << B_PLAY;
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_HOME, B_FX, B_GLO, B_EDIT, B_LFO, B_SEQ, B_EDIT, B_ENV, B_ARP,
                                              B_EDIT, B_GLO};   /* (TEST: KICK EQ under EDIT; 0.9.56 SETTINGS under GLO) */
-    b |= 1u << (IS_KFX() || (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK) ? B_EDIT : ui.page == PG_GLOBAL &&
+    b |= 1u << (IS_KFX() ? B_EDIT : ui.page == PG_GLOBAL &&
                 ui.gpage == GP_FILL ? B_SEQ : PAGE_BTN[ui.page]);   /* (LOAF BREAKER: SOUNDS' BREAK, PATTERN's GROOVE) */
     if (rec_bk() ? (rm_lock ? (plat_ms() / 250u) & 1u : rm_hold) != 0u   /* (0.9.93: REC as SEL: lit held, blinking
                                           * locked) */
@@ -2153,7 +2098,7 @@ static const char *const DOM[NPAGES] = {"LIVE", "LIVE", "EFFECTS", "SYSTEM", "SO
                                         "ARP", "SOUNDS", "SYSTEM"};
 static const char *dom_name(void)
 {
-    if (IS_KFX() || (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK))
+    if (IS_KFX())
         return "SOUNDS";
     if (ui.page == PG_GLOBAL && ui.gpage == GP_FILL)
         return "PATTERN";
@@ -2171,11 +2116,10 @@ static void draw_tabs(void)
     cv_begin(240, 14, C_BLACK);
     {                                    /* (LOAF BREAKER: the domain; SOUNDS: the source, KICK, DRUMS, BREAK) */
         const char *lab = ui.page == PG_KICK || ui.page == PG_KEQ || IS_KFX() ? "KICK" : ui.page == PG_PERC
-                          ? "DRUMS" : ui.page == PG_GLOBAL && ui.gpage == GP_BREAK
-                          ? "BREAK" : dom_name();
+                          ? "DRUMS" : dom_name();
         x = ui.page == PG_TRACK || ui.page == PG_KICK || ui.page == PG_KEQ || IS_KFX() ||
             (ui.page == PG_OVL && !set.novice) || ui.page == PG_HSET ||
-            (ui.page == PG_GLOBAL && ui.gpage != GP_FILL && ui.gpage != GP_BREAK) ? 2   /* (0.9.50: ARP's four tabs want the room too) */   /* (LOAF BREAKER: the
+            (ui.page == PG_GLOBAL && ui.gpage != GP_FILL) ? 2   /* (0.9.50: ARP's four tabs want the room too) */   /* (LOAF BREAKER: the
                                           * KICK menu's six sections want the room; its picture says KICK n) */
             : cv_text(4, 1, &FONT_T, lab, C_WHITE) + 6;
     }
@@ -2198,8 +2142,6 @@ static void draw_tabs(void)
         for (i = 0; i < NTORD; i++)   /* (TRACKS, PLAY, DROP, BUILD: no "ENV" before them, for the room; 0.9.69:
                                           * narrower, BUILD BRK and DROP BANK in full) */
             x = tab_pad(x, TPART[TORDER[i]], TORDER[i] == ui.tpage, 3, 2);
-    else if (ui.page == PG_GLOBAL && ui.gpage == GP_BREAK)   /* (SOUNDS' BREAK: the break playing) */
-        tab(x, break_name(set.brk), 1);
     else if (ui.page == PG_GLOBAL && ui.gpage != GP_FILL)   /* (SEQ's SETTINGS: SEQ's tabs, below) */
         for (i = 0; i < NGLO; i++)
             x = tab_glo(x, GLO_ORD[i], GLO_ORD[i] == ui.gpage);
@@ -2262,7 +2204,7 @@ static void draw_tabs(void)
     }
 #if LB_BIG
     lb_cap_part(ui.page == PG_KICK || ui.page == PG_KEQ || IS_KFX() ? "KICK" : ui.page == PG_PERC ? "DRUMS"
-                : ui.page == PG_GLOBAL && ui.gpage == GP_BREAK ? "BREAK" : dom_name(), part);
+                : dom_name(), part);
 #endif
     if (sel_hint)                        /* (LOAF BREAKER, 0.230: BEGINNER's sounds, SELECT goes round them) */
         cv_text(236 - text_w(&FONT_T, "SELECT: KICK SN HH CP"), 1, &FONT_T, "SELECT: KICK SN HH CP", C_DIM);
@@ -2286,7 +2228,7 @@ static void page_say(void)
     case PG_GEN: text_cat(t, "GENERATOR"); break;
     case PG_HSET: text_cat(t, "DISPLAY"); break;
     case PG_KEQ: text_cat(t, ui.keq_part ? "KICK EQ SHAPE" : "KICK EQ BANDS"); break;
-    case PG_GLOBAL: text_cat(t, ui.gpage == GP_FILL ? "GROOVE" : ui.gpage == GP_BREAK ? "BREAK" : GPART[ui.gpage % NGPART]); break;
+    case PG_GLOBAL: text_cat(t, ui.gpage == GP_FILL ? "GROOVE" : GPART[ui.gpage % NGPART]); break;
     case PG_MIX: text_cat(t, ui.mpage == 4u ? "FILTERS" : ui.mpage == 3u ? "DYNAMICS" : ui.mpage == 2u ? "MASTER" : ui.mpage ? "ROUTING" : "LEVELS"); break;
     case PG_SEQ: text_cat(t, SEQ_BRK ? "BREAK" : SEQ_LANE_NAME[ui.seq_lane % NSEQL]); break;
     case PG_TRACK: text_cat(t, TPART[ui.tpage % NTPART]); break;
@@ -2343,8 +2285,7 @@ static void draw_help(void)
         {{"ALGO", "THE BREAK"}, {"K1 - K3", "PITCH, GRAIN, SNAP"}, {"K4", "ITS LEVEL"}, {"+ EDIT", "THE KICK"}},
         {{"ARP", "FILL (LATCH: ON / OFF)"}, {"ALGO", "SEQ'S LANES"}, {"K1", "SWING"}, {"K2 - K4", "THE FILL"}}};
     uint32_t i, w = ui.page == PG_KICK ? 0u : ui.page == PG_PERC ? 1u : ui.page == PG_SEQ ? 2u : ui.page == PG_FX ? 3u
-                    : ui.page == PG_TRACK ? 4u : ui.page == PG_MIX ? 5u : ui.page == PG_GLOBAL && ui.gpage == GP_BREAK
-                    ? 8u : ui.page == PG_GLOBAL && ui.gpage == GP_FILL ? 9u : ui.page == PG_GLOBAL ? 6u : 7u;
+                    : ui.page == PG_TRACK ? 4u : ui.page == PG_MIX ? 5u : ui.page == PG_GLOBAL && ui.gpage == GP_FILL ? 9u : ui.page == PG_GLOBAL ? 6u : 7u;
     cv_begin(240, 52, C_BLACK);
     for (i = 0; i < 4u; i++) {           /* (SEL + a button: two columns) */
         cv_text(6, (int32_t)i * 13, &FONT_XS, G[i][0], C_HI);
@@ -2572,14 +2513,6 @@ static void draw_foot(const brk_status_t *st)
             foot_card(i, "", C_GRAY, "", -1.0f, 0);   /* (LOAF BREAKER: BEGINNER, a key held: no knob) */
             continue;
         }
-        if (ui.shown >= 100) {           /* a white key held: its loop, or its slice's effect */
-            if (ui.key_layer)
-                slx_knob_value(ui.shown - 100, (int)i, t);
-            else
-                key_knob_value(ui.shown - 100, (int)i, t);
-            foot_card(i, ui.key_layer ? SLX_KNOB[i] : KEY_KNOB[i], C_HI, t, -1.0f, 0);
-            continue;
-        }
         if (ui.x2_focus && i == 0u && ui.shown < 100) {   /* (0.9.48: X2 held: K1 its LATCH) */
             foot_card(0u, "LATCH", C_HI, set.half_mt_off & (8u << ((ui.x2_focus - 1u) % 3u)) ? "OFF" : "ON", -1.0f, 0);
             continue;
@@ -2635,7 +2568,7 @@ void app_ui_init(void)
     ui.idle_t = ui.intro_t0;
     ui.intro_drawn = 0u;
     ui.touched = 0u;
-    ui.pad_focus = ui.key_focus = -1;
+    ui.pad_focus = -1;
     ui.shown = -1;
     ui.redraw = RG_HEAD;
 }
@@ -2707,28 +2640,6 @@ void app_frame(void)
     if (ui.touched)                      /* (the time itself: "now | 1" was a millisecond ahead half the time, and
                                           * now - idle_t then wrapped round to the demo at once) */
         ui.idle_t = now;
-    if (demo.on) {                       /* the demo: until anything is touched (that touch does nothing else) */
-        if (ui.touched) {
-            ui.touched = 0u;
-            demo_end();
-        } else {
-            leds();
-            ch_bta_poll(now);
-            demo_frame(now);
-            return;
-        }
-    }
-#if CH_DEMO
-    else if (!ui.intro && !ui.lobo_t &&
-             (int32_t)(now - ui.idle_t) > (int32_t)(playing_now() ? DEMO_IDLE_PLAY_MS : DEMO_IDLE_MS)) {
-        slices_let_go(ui.keys);
-        ui.help = 0u;
-        demo_start(now);
-        leds();
-        demo_frame(now);
-        return;
-    }
-#endif
     leds();
     if (ui.intro) {                      /* any key or button opens the slicer (PLAY also starts the break) */
         if (ui.touched || now - ui.intro_t0 > 16u * INTRO_STEP + INTRO_HOLD)
@@ -2823,7 +2734,6 @@ void app_frame(void)
         }
     }
     ui.touched = 0u;
-    ch_bta_poll(now);
     brk_status(&st);
     b = brk_get_break();
     {                                    /* LOAF BREAKER: AUTO SAVE. A change waits a minute, then is saved once PLAY
@@ -2957,11 +2867,8 @@ void app_frame(void)
     }
     {                                    /* the strip: a held key's loop, a held pad's animation, or the blocks */
         int16_t want = -1;
-        int kt = key_tuned();
         if (ui.help)                     /* SEL held: its combinations */
             want = -2;
-        else if (kt >= 0 && (ui.key_turned || now - ui.key_since >= KEY_SHOW_MS))
-            want = (int16_t)(100 + kt);
         else if (ui.pad_focus >= 0)
             want = ui.pad_focus;
         if (want != ui.shown) {
@@ -3102,9 +3009,7 @@ void app_frame(void)
         (ui.page != PG_PERC || !ui.pbig))   /* (LOAF BREAKER: SEQ is a grid there) */
         draw_wave(&st, b);
     if (ui.redraw & RG_FX) {
-        if (ui.shown >= 100)
-            draw_key(ui.shown - 100, &st, now);
-        else if (ui.shown >= 0)
+        if (ui.shown >= 0)
             draw_fx(ui.shown, &st, now);
         else
             draw_help();
@@ -3154,7 +3059,6 @@ void app_frame(void)
  * {offset u32 (16 on: the header comes last), bytes}; 4 COMMIT {the 16-byte header}: written last, the bank checked;
  * 5 READ {offset u32, count u32 (256 at most)} -> {offset u32, bytes}; 6 DELETE. Writes only while stopped (they stall
  * the sound). The scratch is the canvas (LOAF BREAKER: no demo) */
-static uint32_t cu_size, cu_z = 0xFFu;   /* the bytes BEGIN made room for, in which zone */
 static uint32_t pack7(const uint8_t *s, uint32_t n, uint8_t *d)
 {
     uint32_t i, k = 0, j;
@@ -3814,7 +3718,7 @@ static uint32_t edx_rgb(const uint8_t *u, uint8_t *o)
             static const float G[4] = {300.0f, 380.0f, 520.0f, 255.0f};
             uint32_t c = 0u, j;
             for (i = 0; i < bb->len; i++) {
-                float x = (float)bb->pcm[i] * (1.0f / 32768.0f), v[4];
+                float x = bb->pcm ? (float)bb->pcm[i] * (1.0f / 32768.0f) : 0.0f, v[4];
                 l1 += (x - l1) * a1;
                 l2 += (x - l2) * a2;
                 v[0] = brk_absf(l1);
@@ -3994,8 +3898,8 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
 }
 int app_sysex(const uint8_t *p, uint32_t n)
 {
-    uint8_t *u = (uint8_t *)(void *)cv_px, a[16];   /* (the canvas, its last blit done: lcd_sync) */
-    uint32_t cmd, len, off, i, z, code = 0u;
+    uint8_t *u = (uint8_t *)(void *)cv_px;   /* (the canvas, its last blit done: lcd_sync) */
+    uint32_t cmd, len, z;
     if (n < 4u || p[0] != 0x7Du || p[1] != 0x43u || p[2] != 0x48u)
         return 0;
     cmd = p[3] & 15u;
@@ -4007,7 +3911,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         len = unpack7(p + 4, n - 4u > 700u ? 700u : n - 4u, u);
         return kit_sysex(cmd, u, len);
     }
-    if (z >= CU_NZ)
+    if (z >= 2u)
         return 0;
     if (!z && cmd == 13u && n >= 6u && n <= 20u) {   /* (the editor's STATUS: small, often; the canvas left alone) */
         uint8_t q[16], o[32u + 240u * 4u], f[8u + (32u + 240u * 4u) * 8u / 7u + 8u];
@@ -4043,108 +3947,7 @@ int app_sysex(const uint8_t *p, uint32_t n)
         }
         return 1;
     }
-    lcd_sync();
-    ui.idle_t = plat_ms();
-    ui.redraw |= RG_ALL;                 /* (the canvas taken: the screen drawn again) */
-    len = unpack7(p + 4, n - 4u > 600u ? 600u : n - 4u, u);
-    if (cmd == 1u || cmd == 5u) {        /* INFO, READ: any time */
-        if (cmd == 1u) {
-            uint32_t v[1u + 3u * CU_NZ], y;
-            v[0] = 2u | (uint32_t)playing_now() << 8 | n_user << 16 | CU_NZ << 24;
-            for (y = 0; y < CU_NZ; y++) {
-                const bank_header_t *h = (const bank_header_t *)plat_data(cu_at[y]);
-                v[1u + 3u * y] = n_uz[y] | CU_ZS[y] << 8;
-                v[2u + 3u * y] = CU_CAP(y);
-                v[3u + 3u * y] = n_uz[y] ? 16u + h->data_size : 0u;
-            }
-            cu_reply(p[3], 0u, (const uint8_t *)v, sizeof v);
-            return 1;
-        }
-        off = rd32(u);
-        len = rd32(u + 4);
-        if (len > 256u || off > cu_cap[z] || len > cu_cap[z] - off) {
-            cu_reply(p[3], 2u, 0, 0u);
-            return 1;
-        }
-        for (i = 0; i < 4u; i++)
-            a[i] = u[i];
-        {                                /* {offset, bytes}: packed straight from the flash (a, then the bytes) */
-            const uint8_t *src = plat_data(cu_at[z] + off);
-            uint8_t *f = u;
-            uint32_t k;
-            f[0] = 0xF0; f[1] = 0x7D; f[2] = 0x43; f[3] = 0x48; f[4] = (uint8_t)(0x40u | p[3]); f[5] = 0u;
-            k = 6u;
-            for (i = 0; i < 4u + len; i += 7u) {   /* (the groups of 7 cross from the offset into the bytes) */
-                uint8_t g[7];
-                uint32_t j;
-                for (j = 0; j < 7u; j++)
-                    g[j] = i + j < 4u ? a[i + j] : i + j < 4u + len ? src[i + j - 4u] : 0u;
-                k += pack7(g, 4u + len - i < 7u ? 4u + len - i : 7u, f + k);
-            }
-            f[k++] = 0xF7;
-            (void)plat_sysex_send(f, k);
-        }
-        return 1;
-    }
-    if (playing_now()) {                 /* the writes stall the sound: stopped only */
-        app_say("STOP FIRST", "TO LOAD A BREAK");
-        cu_reply(p[3], 1u, 0, 0u);
-        return 1;
-    }
-    if (cmd == 2u || cmd == 6u) {        /* BEGIN, DELETE: room made, the zone's breaks gone */
-        uint32_t first = n_synth + n_bank + (z ? n_uz[0] : 0u);   /* (the zone's first break, and those after it) */
-        cu_size = cmd == 2u ? rd32(u) : 1u;
-        cu_z = z;
-        if (cu_size < 16u + 168u && cmd == 2u)
-            code = 2u;
-        for (i = 0; !code && i < (cu_size + 4095u) / 4096u; i++)
-            if (i >= CU_ZS[z] || plat_data_erase(CU_ZB[z] + i * 4096u))
-                code = i >= CU_ZS[z] ? 2u : 3u;
-        if (!code && !z && cu_at[0] == CU_OLD && plat_data_erase(CU_OLD))   /* (a 0.9.32 TEST's gone too) */
-            code = 3u;
-        if (code)
-            cu_z = 0xFFu;
-        if (set.brk >= first && set.brk < n_breaks)   /* (it was one of them, or after: the bank's first) */
-            break_ask(n_synth);
-        breaks_count();
-        if (cmd == 2u && !code)
-            app_say("RECEIVING", "A BREAK");
-    } else if (cmd == 3u) {              /* DATA: after the header, into what BEGIN erased, a sector at a time (a
-                                          * write stays in one window) */
-        uint32_t at, k;
-        off = rd32(u);
-        len -= 4u;
-        if (z != cu_z || len > 600u || off < 16u || off > cu_size || len > cu_size - off)
-            code = 2u;
-        for (i = 0; !code && i < len; i += k) {
-            at = CU_ZB[z] + off + i;
-            k = 4096u - (at & 0xFFFu);
-            k = k < len - i ? k : len - i;
-            if (plat_data_write(at, u + 4 + i, k))
-                code = 3u;
-        }
-        if (!code && !cu_at_ok(CU_ZB[z] + off, len)) {   /* (an update record's mark: undone, refused) */
-            plat_data_erase((CU_ZB[z] + off) & ~0xFFFu);
-            plat_data_erase((CU_ZB[z] + off + len - 1u) & ~0xFFFu);
-            code = 2u;
-        }
-        if (code)
-            cu_z = 0xFFu;
-    } else if (cmd == 4u) {              /* COMMIT: the header last, then the whole checked */
-        if (z != cu_z || len < 16u || plat_data_write(CU_ZB[z], u, 16u))
-            code = 3u;
-        cu_z = 0xFFu;
-        breaks_count();
-        if (!code && !n_uz[z])
-            code = 4u;
-        break_ask(n_uz[z] ? n_synth + n_bank + (z ? n_uz[0] : 0u) : n_synth);   /* (LOAF BREAKER: the zone's first,
-                                          * after the bank's; or the bank's first) */
-    } else
-        return 0;
-    if (code > 1u)
-        app_say("BREAK NOT LOADED", code == 4u ? "IT DOESN'T CHECK" : "FLASH OR SIZE");
-    cu_reply(p[3], code, 0, 0u);
-    return 1;
+    return 0;                            /* (TEUF: no break manager: the player's breaks are gone) */
 }
 
 #ifdef PLAT_HOST
@@ -4341,10 +4144,6 @@ int app_host_cmd(const char *cmd, const char *a, const char *b, const char *c, c
         }
         return 1;
     }
-    if (!strcmp(cmd, "bta_sim")) {       /* bta_sim: a pretend Bluetooth audio (the host has no radio) for the page */
-        bta_sim_on = 1u;
-        return 1;
-    }
     if (!strcmp(cmd, "expect_bpm")) {    /* expect_bpm LO HI (whole BPM): the tempo the engine plays at */
         int32_t x100 = (int32_t)(brk_get_tempo() * 100.0f + 0.5f), bad = x100 < atoi(a) * 100 || x100 > atoi(b) * 100;
         host_fails += bad ? 1 : 0;
@@ -4383,7 +4182,7 @@ int app_expect(const char *what, int *got)
     v[15] = ovl_last;
     v[16] = set.ovl_latch;
     v[17] = (int)(set.pads.roll_pitch * 10.0f + (set.pads.roll_pitch < 0.0f ? -0.5f : 0.5f));
-    v[18] = demo.on;
+    v[18] = 0;                           /* (no demo) */
     v[19] = ui.fx_page;
     v[20] = mbc_at(fx_foc())->solo;
     v[21] = (int)(brk_mb_thr_db(mbc_at(fx_foc())->thr[MB_LOW]) - 0.5f);   /* whole dB */
@@ -4511,7 +4310,7 @@ int app_expect(const char *what, int *got)
     }
     v[132] = set.keys[0].len;
     v[133] = set.pads.roll_div[0];
-    v[134] = (int)n_user;                /* (0.9.32: a custom break, the last) */
+    v[134] = 0;                          /* (TEUF: no player's breaks) */
     v[135] = (int)n_breaks;
     v[136] = (int)(set.fx.dj * 100.0f + (set.fx.dj < 0.0f ? -0.5f : 0.5f));   /* (0.9.40: the break's filter, -100..100) */
     v[137] = (int)(set.pads.rsv[0] % 3u);   /* (the rolls' THRU: SENDS' K4) */

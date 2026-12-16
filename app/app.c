@@ -11,7 +11,6 @@
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
 #include <stdlib.h>                  /* (getenv: LOAF_ASK, the first start's question) */
 #endif
-#include "adpcm.h"
 #include "brk_bank.h"
 #include "brk_math.h"
 #include "brk_synth.h"
@@ -2177,7 +2176,6 @@ static void pat_read_back(void)          /* the engine's steps into the pattern 
 }
 
 /* ------------------------------------------------------------------- engine --- */
-static int16_t pcm_a[CH_PCM_MAX] PLAT_POOL;
 #if LB_BIG
 #define CH_DUB_LEN 176400u               /* (LOAF BREAKER's VST: 2 s a side, every time at every tempo) */
 #else
@@ -2188,8 +2186,6 @@ static int16_t pcm_a[CH_PCM_MAX] PLAT_POOL;
 static int16_t dub_line[CH_DUB_LEN] PLAT_POOL;
 static int16_t ovl_line[2u * OVL_LINE] PLAT_POOL;   /* the overlays' JET (1 KB; 4 KB with WOBBLE until 0.9.57) */
 static brk_break_t brk0;
-static brk_break_t brk_cur[2];           /* the bank's break playing (pcm_a holds it), and the next one's: the render
-                                          * keeps its own while the next is written */
 static uint32_t n_synth;                 /* 0; 1 in a build with no bank: a synthesised break (brk_synth.c) */
 static uint32_t n_breaks;                /* then the bank's valid slots */
 static int32_t brk_next = -1;            /* a break chosen, waiting for the next bar (break_ask), or -1 */
@@ -2224,6 +2220,11 @@ static volatile uint32_t lr_test;        /* the left / right test (BT AUDIO K3 w
 static void wave_build(const brk_break_t *b)
 {
     uint32_t x, i;
+    if (!b->pcm) {                       /* (TEUF: the clock's break has no samples: nothing to draw) */
+        memset(wave_px, 0, sizeof wave_px);
+        memset(wave_b, 0, sizeof wave_b);
+        return;
+    }
     for (x = 0; x < 240u; x++) {
         uint32_t a = b->len * x / 240u, z = b->len * (x + 1u) / 240u, pk = 0u;
         for (i = a; i < z; i++) {
@@ -2285,39 +2286,6 @@ static void wave_build(const brk_break_t *b)
     }
 }
 
-/* a bank's slot i (0..), or 0 when absent or not sane (size: the bytes the bank may span; CHOPPAH 1.4's) */
-static const bank_slot_t *bank_check(const uint8_t *bank, uint32_t size, uint32_t i)
-{
-    const bank_header_t *h = (const bank_header_t *)bank;
-    const bank_slot_t *s;
-    if (!bank || h->magic != BANK_MAGIC || h->version != BANK_VERSION || i >= h->nslots || i >= BANK_NSLOTS ||
-        16u + 168u * (i + 1u) > size)
-        return 0;
-    s = (const bank_slot_t *)(bank + 16u + 168u * i);
-    if (s->data_off + s->data_len > size || s->len > CH_PCM_MAX ||
-        s->data_len < (BANK_PCM16(s) ? s->len * 2u : (s->len + 1u) / 2u) ||
-        !s->nslices || s->nslices > BANK_SLICES || !s->bars || s->slice[s->nslices] != s->len || !s->bpm_x100)
-        return 0;
-    return s;
-}
-
-/* LOAF BREAKER (0.9.32, from CHOPPAH 1.4, FLEXOR: the site's BREAKS page): the player's own breaks, in two banks
- * (zones) of up to CU_MAX each, outside the store's objects, written whole over USB from the site's break manager
- * (app_sysex, ui/main.c). Present, they come after the bank's, zone 0's then zone 1's (the breaks saved by number
- * keep theirs); a RESET ALL and WIPE MEMORY leave them (not in the store map).
- * Zone 0: PLAT_XDATA0 (16 KB) and the data area's start up to the KICK LAB's object (0xB6000), one run of 140 KB;
- * zone 1: PLAT_XDATA1 (92 KB, up to the settings). In the two XDATA windows the update loader takes a sector whose
- * bytes 0xF06..0xF07 read "AT" for an update record (plat.h): the page never sends one so (it nudges a nibble), and a
- * write that makes one is undone (cu_at_ok). A 0.9.32 TEST's zone 0 started at 0x97000 (CU_OLD, 124 KB): read there
- * while zone 0 holds none, until zone 0 is written again */
-#define CU_MAX 4u                        /* breaks in a zone */
-#define CU_NZ 2u
-#define CU_OLD 0x97000u
-static const uint32_t CU_ZB[CU_NZ] = {0x93000u, 0xE5000u};   /* each zone's start */
-static const uint32_t CU_ZS[CU_NZ] = {35u, 23u};               /* and its sectors */
-#define CU_CAP(z) (CU_ZS[z] * 4096u)
-static uint32_t n_user, n_bank;          /* the player's breaks (each zone checked whole: cu_scan); the bank's */
-static uint32_t n_uz[CU_NZ], cu_at[CU_NZ], cu_cap[CU_NZ];   /* each zone's breaks, where its bank is read, its room */
 static uint32_t crc32_of(const uint8_t *p, uint32_t n)   /* zlib's */
 {
     uint32_t c = ~0u, k;
@@ -2327,45 +2295,6 @@ static uint32_t crc32_of(const uint8_t *p, uint32_t n)   /* zlib's */
             c = c >> 1 ^ (0xEDB88320u & (0u - (c & 1u)));
     }
     return ~c;
-}
-static uint32_t cu_check(uint32_t at, uint32_t cap)   /* the breaks of a bank at at, every one sane, or 0 */
-{
-    const uint8_t *p = plat_data(at);
-    const bank_header_t *h = (const bank_header_t *)p;
-    uint32_t k;
-    if (!p || h->magic != BANK_MAGIC || !h->nslots || h->nslots > CU_MAX || h->data_size > cap - 16u ||
-        crc32_of(p + 16, h->data_size) != h->crc32)
-        return 0u;
-    for (k = 0; k < h->nslots; k++)
-        if (!bank_check(p, cap, k))
-            return 0u;
-    return h->nslots;
-}
-static void cu_scan(void)
-{
-    uint32_t z;
-    n_user = 0u;
-    for (z = 0; z < CU_NZ; z++) {
-        cu_at[z] = CU_ZB[z];
-        cu_cap[z] = CU_CAP(z);
-        n_uz[z] = cu_check(cu_at[z], cu_cap[z]);
-        if (!z && !n_uz[z] && (n_uz[z] = cu_check(CU_OLD, 31u * 4096u)) != 0u) {   /* (a 0.9.32 TEST's) */
-            cu_at[z] = CU_OLD;
-            cu_cap[z] = 31u * 4096u;
-        }
-        n_user += n_uz[z];
-    }
-}
-/* bytes 0xF06..0xF07 of the sectors [at, at + n) that lie in an XDATA window: none "AT" (an update record's mark) */
-static int cu_at_ok(uint32_t at, uint32_t n)
-{
-    uint32_t s;
-    for (s = at & ~0xFFFu; s < at + n; s += 4096u) {
-        const uint8_t *q = plat_data(s + 0xF06u);
-        if ((s < PLAT_DATA_LO || s >= PLAT_DATA_HI) && q && q[0] == 'A' && q[1] == 'T')
-            return 0;
-    }
-    return 1;
 }
 /* LOAF BREAKER (0.9.45, FLEXOR: the site's IMPORT page): the player's drum samples, a kit of three (the snare, the hat,
  * the clap), IMA ADPCM, in the two sectors of OBJ_BLE (0xDE000, 8 KB: no Bluetooth in LOAF BREAKER, nothing else
@@ -2413,204 +2342,43 @@ static void kit_name(uint32_t v, char *t)  /* (drum v's sample, its name; "" non
         t[k] = e && e->name[k] >= ' ' && e->name[k] <= 'z' ? e->name[k] : 0;
     t[12] = 0;
 }
-/* break i's slot and its bank: the bank built into the image (or a synthesised Amen), then the player's */
-static const bank_slot_t *slot_of(uint32_t i, const uint8_t **bank)
+static void breaks_count(void)           /* (TEUF: one break, the clock's, never heard) */
 {
-    uint32_t z;
-    *bank = 0;
-#if CH_HAVE_BANK
-    if (i >= n_synth && i - n_synth < n_bank) {
-        *bank = BANK_PTR;
-        return bank_check(BANK_PTR, BANK_LEN, i - n_synth);
-    }
-#endif
-    if (i < n_synth + n_bank)
-        return 0;
-    i -= n_synth + n_bank;
-    for (z = 0; z < CU_NZ; i -= n_uz[z++])
-        if (i < n_uz[z]) {
-            *bank = plat_data(cu_at[z]);
-            return bank_check(*bank, cu_cap[z], i);
-        }
-    return 0;
-}
-static void breaks_count(void)
-{
-    n_user = 0u;                         /* (TEUF: no breaks of the player's; a LOAF BREAKER's left in the flash unread) */
-    n_synth = n_bank = 0u;
-#if CH_HAVE_BANK
-    while (n_bank < BANK_NSLOTS && bank_check(BANK_PTR, BANK_LEN, n_bank))
-        n_bank++;
-#endif
-    if (!n_bank)                         /* a build without a bank still has a break: a synthesised Amen */
-        n_synth = 1u;
-    n_breaks = n_synth + n_bank + n_user;
+    n_synth = 1u;
+    n_breaks = 1u;
 }
 
-/* break i's name, for the screen before it is in */
+/* break i's name (TEUF: the clock's) */
 static const char *break_name(uint32_t i)
 {
-    static char t[13];
-    const uint8_t *bk;
-    const bank_slot_t *s = slot_of(i, &bk);
-    uint32_t k;
-    for (k = 0; k < 12u; k++)
-        t[k] = s ? s->name[k] : 0;
-    t[12] = 0;
-    return s ? t : brk0.name;
+    (void)i;
+    return brk0.name;
 }
 
-/* break i into pcm_a and the descriptor the render isn't using (whatever plays from pcm_a meanwhile is muted, see
- * break_poll); hand it to the render after */
-/* LOAF BREAKER (0.9.71, FLEXOR, from CHOPPAH 1.5, PRD S-030): the split, break B's number */
-static uint32_t split_b_of(uint32_t a)
-{
-    uint32_t v = sp_get(a) & SP_BMASK, b = v ? v - 1u : (a + 1u) % (n_breaks ? n_breaks : 1u);
-    return b < n_breaks ? b : n_synth;
-}
-/* bar `bar` of a slot (its first n samples, n = a bar) decoded into dst; the bars before it decoded over dst and
- * forgotten (IMA ADPCM only reads forwards). from: where the bar begins in the slot */
-static uint32_t bar_decode(const uint8_t *bk, const bank_slot_t *s, uint32_t bar, int16_t *dst, uint32_t n,
-                           uint32_t *from)
-{
-    adpcm_state_t st = {0, 0, 0};
-    const uint8_t *src = bk + s->data_off;
-    uint32_t bars = s->bars ? s->bars : 1u, skip;
-    if (bar >= bars)
-        bar = bars - 1u;
-    skip = *from = (s->len / bars * bar) & ~1u;   /* (even: whole bytes) */
-    if (BANK_PCM16(s)) {                 /* (the VST's 16-bit bank: read in place) */
-        memcpy(dst, src + 2u * skip, 2u * n);
-        return n;
-    }
-    while (skip) {
-        uint32_t k = skip < (n & ~1u) ? skip : n & ~1u;
-        adpcm_decode(&st, src, dst, k);
-        src += k / 2u;
-        skip -= k;
-    }
-    adpcm_decode(&st, src, dst, n);
-    return n;
-}
-/* the split's half of a slot: its slices in the bar, re-based to `base` and scaled from the bar's n samples to m, at
- * most 16; into d->slice from k. Returns the count */
-static uint32_t split_slices(const bank_slot_t *s, uint32_t bar, uint32_t from, uint32_t n, uint32_t m,
-                             uint32_t base, brk_break_t *d, uint32_t k)
-{
-    uint32_t bars = s->bars ? s->bars : 1u, j0, j1, st, j, c = 0u;
-    if (bar >= bars)
-        bar = bars - 1u;
-    j0 = s->nslices * bar / bars;
-    j1 = s->nslices * (bar + 1u) / bars;
-    st = (j1 - j0 + 15u) / 16u;          /* (a 32-slice bar: every other marker) */
-    for (j = j0; j < j1; j += st) {
-        uint32_t x = c && s->slice[j] > from ? (uint32_t)((float)(s->slice[j] - from) * (float)m / (float)n) : 0u;
-        x += base;
-        if (c && x <= d->slice[k + c - 1u])
-            continue;                    /* (markers that met when scaled) */
-        if (x >= base + m)
-            break;
-        d->slice[k + c++] = x;
-    }
-    return c;
-}
-/* the split: bar 1 of break a (as it is), then bar 2 of break b repitched to a's bar's length (it plays at a's
- * tempo), in pcm_a. b's bar decoded to pcm_a's end, then read forwards into place behind a's: the reads stay ahead
- * of the writes. 0: one isn't there */
-static const brk_break_t *split_load(uint32_t a, uint32_t b, brk_break_t *d)
-{
-    const uint8_t *ka, *kb;
-    const bank_slot_t *sa = slot_of(a, &ka), *sb = slot_of(b, &kb);
-    uint32_t la, lb, fa, fb, o, k, na, nb;
-    int16_t *raw;
-    float r, pos;
-    if (!sa || !sb)
-        return 0;
-    la = sa->len / (sa->bars ? sa->bars : 1u);
-    lb = sb->len / (sb->bars ? sb->bars : 1u);
-    if (la > (CH_PCM_MAX - 8u) / 2u)
-        la = (CH_PCM_MAX - 8u) / 2u;
-    if (la + lb + 6u + lb / la > CH_PCM_MAX)
-        lb = CH_PCM_MAX - 6u - la - 2u;
-    if (la < 64u || lb < 64u || lb > 7u * la)
-        return 0;
-    bar_decode(ka, sa, split_bars_of(a) & 1u, pcm_a, la, &fa);
-    raw = pcm_a + CH_PCM_MAX - lb;
-    bar_decode(kb, sb, (split_bars_of(a) >> 1) & 1u, raw, lb, &fb);
-    r = (float)lb / (float)la;
-    for (o = 0, pos = 0.0f; o < la; o++, pos = (float)o * r) {   /* 4-point Hermite, as the voices read */
-        int32_t i = (int32_t)pos, y;
-        float t = pos - (float)i, xm = (float)raw[i > 0 ? i - 1 : 0], x0 = (float)raw[i];
-        float x1 = (float)raw[(uint32_t)i + 1u < lb ? i + 1 : i], x2 = (float)raw[(uint32_t)i + 2u < lb ? i + 2 : i];
-        float c1 = 0.5f * (x1 - xm), c2 = xm - 2.5f * x0 + 2.0f * x1 - 0.5f * x2, c3 = 0.5f * (x2 - xm) + 1.5f * (x0 - x1);
-        y = (int32_t)(((c3 * t + c2) * t + c1) * t + x0);
-        pcm_a[la + o] = (int16_t)(y > 32767 ? 32767 : y < -32768 ? -32768 : y);
-    }
-    na = split_slices(sa, split_bars_of(a) & 1u, fa, la, la, 0u, d, 0u);
-    nb = split_slices(sb, (split_bars_of(a) >> 1) & 1u, fb, lb, la, la, d, na);
-    d->pcm = pcm_a;
-    d->len = 2u * la;
-    d->rate = sa->rate;
-    d->bpm_x100 = sa->bpm_x100;          /* (two bars of a's: its tempo) */
-    d->bars = 2u;
-    d->nslices = na + nb;
-    d->slice[na + nb] = 2u * la;
-    d->split = na;
-    for (k = o = 0; o < 5u && sa->name[o] && sa->name[o] != ' '; o++)   /* "AMEN10+FOCUZ" */
-        d->name[k++] = sa->name[o];
-    d->name[k++] = '+';
-    for (o = 0; k < 12u && o < 12u && sb->name[o] && sb->name[o] != ' '; o++)
-        d->name[k++] = sb->name[o];
-    d->name[k] = 0;
-    return d;
-}
+static uint32_t split_b_of(uint32_t a) { (void)a; return 0u; }   /* (TEUF: no split, no second break) */
 
+/* TEUF: the break is the clock alone (brk_silent): a synthesised style's length and slices, no samples at all (the
+ * render never reads them; what would, the waveform, the slice roles, sees no pcm and stays empty) */
 static const brk_break_t *break_load(uint32_t i)
 {
-    const uint8_t *bk;
-    const bank_slot_t *s = slot_of(i, &bk);
-    brk_break_t *d = brk_get_break() == &brk_cur[0] ? &brk_cur[1] : &brk_cur[0];
-    const brk_break_t *b = &brk0;
-    uint32_t k;
-    if (s && split_on_of(i) && split_load(i, split_b_of(i), d)) {   /* (0.9.71: the split, A and B) */
-        set.brk = (uint8_t)i;
-        brk_auto_roles(d);               /* (0.9.75: its Slice Map, for CHAOS) */
-        wave_build(d);
-        return d;
-    }
-    if (s) {
-        adpcm_state_t st = {0, 0, 0};
-        if (BANK_PCM16(s))               /* (the VST's 16-bit bank) */
-            memcpy(pcm_a, bk + s->data_off, 2u * s->len);
-        else
-            adpcm_decode(&st, bk + s->data_off, pcm_a, s->len);
-        d->pcm = pcm_a;
-        d->len = s->len;
-        d->rate = s->rate;
-        d->bpm_x100 = s->bpm_x100;
-        d->bars = s->bars;
-        d->nslices = s->nslices;
-        d->split = 0u;
-        for (k = 0; k <= s->nslices; k++)
-            d->slice[k] = s->slice[k];
-        for (k = 0; k < 12u; k++)
-            d->name[k] = s->name[k];
-        d->name[12] = 0;
-        b = d;
-    } else {                             /* a built-in style, played into RAM now */
-        if (i >= n_synth)
-            i = 0u;
-#if !CH_HAVE_BANK                        /* (a bank build has no synthesised breaks: their code stays out) */
-        if (brk_synth_style_len(i, CH_RATE) <= CH_PCM_MAX) {
-            brk_synth_style(pcm_a, CH_RATE, i, &brk0);
-            memset(pcm_a, 0, 2u * brk0.len);   /* (TEUF: the break the clock alone, never heard: brk_silent) */
-        }
-#endif
-    }
-    set.brk = (uint8_t)i;
-    brk_auto_roles((brk_break_t *)b);    /* (0.9.75: the Slice Map heard, for HOME › CHAOS) */
-    wave_build(b);
-    return b;
+    static const char NAME[] = "TAWA";
+    uint32_t k, len = brk_synth_style_len(0u, CH_RATE);
+    (void)i;
+    brk0.pcm = 0;
+    brk0.len = len;
+    brk0.rate = CH_RATE;
+    brk0.bpm_x100 = (uint32_t)((float)CH_RATE * 15.0f * 16.0f * 100.0f / (float)len + 0.5f);
+    brk0.bars = 1u;
+    brk0.nslices = 16u;
+    brk0.split = 0u;
+    for (k = 0; k <= 16u; k++)
+        brk0.slice[k] = len / 16u * k + (len % 16u) * k / 16u;
+    for (k = 0; k < sizeof NAME; k++)
+        brk0.name[k] = NAME[k];
+    set.brk = 0u;
+    brk_auto_roles(&brk0);
+    wave_build(&brk0);
+    return &brk0;
 }
 
 static int16_t rum_line[4096] PLAT_POOL;   /* LOAF BREAKER: the kick's RUMBLE, its line (93 ms) */
@@ -2655,8 +2423,6 @@ void app_init(void)
         set.swing > 75u) {
         settings_defaults();
         fresh = 1;                       /* (0.9.33: a new FM-1: its kick memories' rest, below) */
-        if (n_bank)
-            set.brk = (uint8_t)n_synth;  /* the bank's first break */
     }
     if (set.brk >= n_breaks)
         set.brk = 0u;
@@ -3675,7 +3441,6 @@ void app_panic(void)
 #include "ui/fx.c"
 #include "ui/pads.c"
 #include "ui/keys.c"
-#include "ui/bta.c"
 #include "ui/global.c"
 #include "ui/ovl.c"
 #include "ui/seq.c"
@@ -3685,12 +3450,6 @@ void app_panic(void)
 #include "ui/track.c"                 /* (LOAF BREAKER: ENV's TRACKS, PLAY, DROP) */
 #include "ui/teuf.c"                  /* (TEUF: the generator's settings, its life on the bars, the white keys' tweaks) */
 #include "ui/screen.c"
-/* (no demo: CHOPPAH's, the break's scenes; what main.c calls of it, empty) */
-static const struct { uint8_t on; } demo = {0u};
-static void demo_start(uint32_t now) { (void)now; }
-static void demo_end(void) {}
-static void demo_frame(uint32_t now) { (void)now; }
-static void demo_leds(uint32_t now) { (void)now; }
 #include "ui/cdj.c"                   /* (LOAF BREAKER: HOME held: the break scrolling, as on a CDJ) */
 #include "ui/main.c"
 #undef C_WHITE                           /* (gfx.c's white again after the UI: skins, common.c) */
