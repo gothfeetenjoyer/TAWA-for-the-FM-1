@@ -40,6 +40,7 @@ static struct {
                                           * waiting to be no double click, key + 1) */
     uint32_t fav_t, tap_t;
     uint8_t hist[4][16];
+    int8_t shist[4][SY_N];               /* (their SYNTH pages) */
     uint32_t ks_seen;                    /* (the sampled kick sent: its number, the key) */
     uint8_t ckick;                       /* (a composition's kick in the pattern) */
     uint8_t fill;                        /* FILL held: the pattern's snare and hats as they were (fsn, fhat, fpat + 1) */
@@ -49,6 +50,7 @@ static struct {
                                           * on the drop (tf_land) */
         uint8_t on, e, a, b, m, groove, root, acid_off, kind;
         uint16_t seed;
+        int8_t syn[SY_N];                /* (TAWA: its SYNTH page, drawn too) */
     } nx;
 } tg PLAT_POOL;                          /* (the FM-1's pool: zeroed at the start, its RAM nearly full) */
 
@@ -68,6 +70,7 @@ static void tf_defaults(void)
     t[TS_AUTO] = 2u;                     /* (64 BARS; PARTY: K4 once, SAVE) */
     t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
     t[TS_KIND] = 0u;
+    memset(set2.syn, 0, sizeof set2.syn);
     tg.nx.on = 0u;
 }
 static uint32_t tf_seed(void) { return (uint32_t)set2.tf[TS_SEED0] | (uint32_t)set2.tf[TS_SEED1] << 8; }
@@ -243,6 +246,16 @@ static void tf_pick(void)
     if (tg.nx.acid_off && !sn && brk_randf(&tg.rnd) < 0.5f)   /* (no acid: the drums say more) */
         sn = 1u;
     tg.nx.kind = (uint8_t)(brk_rand(&tg.rnd) % 4u | sn << 2 | (uint32_t)CL[brk_rand(&tg.rnd) % 10u] << 4);
+    {                                    /* (TAWA: the SYNTH page drawn: the fine settings near the macros', the LFO on
+                                          * half the tracks, slow) */
+        uint32_t i;
+        for (i = 0; i < TFX_N; i++)
+            tg.nx.syn[i] = (int8_t)((int32_t)tf_in(0u, 50u) - 25);
+        tg.nx.syn[SY_LDEPTH] = (int8_t)(brk_randf(&tg.rnd) < 0.5f ? 0u : tf_in(20u, 70u));
+        tg.nx.syn[SY_LRATE] = (int8_t)((tf_in(2u, 8u) + 6u) % TF_LFO_RATES);
+        tg.nx.syn[SY_LDEST] = (int8_t)tf_in(0u, TFD_N - 1u);
+        tg.nx.syn[SY_LSHAPE] = (int8_t)tf_in(0u, TFL_N - 1u);
+    }
     tg.nx.on = 1u;
 }
 static void tf_hist_push(void)          /* (the track playing, kept for BACK) */
@@ -251,6 +264,9 @@ static void tf_hist_push(void)          /* (the track playing, kept for BACK) */
     for (h = 3u; h; h--)                 /* (no memmove on the device) */
         memcpy(tg.hist[h], tg.hist[h - 1u], sizeof tg.hist[0]);
     memcpy(tg.hist[0], set2.tf, sizeof tg.hist[0]);
+    for (h = 3u; h; h--)
+        memcpy(tg.shist[h], tg.shist[h - 1u], sizeof tg.shist[0]);
+    memcpy(tg.shist[0], set2.syn, sizeof tg.shist[0]);
     if (tg.nh < 4u)
         tg.nh++;
 }
@@ -268,6 +284,7 @@ static void tf_take(void)                /* its patterns, in from the next bar l
     t[TS_STYLE] = tg.nx.groove;
     t[TS_KIND] = tg.nx.kind;
     t[TS_FLAGS] = (uint8_t)((t[TS_FLAGS] & ~TFF_ACID_OFF) | (tg.nx.acid_off ? TFF_ACID_OFF : 0u));
+    memcpy(set2.syn, tg.nx.syn, sizeof set2.syn);
     tf_gen(1);
     tg.nx.on = 2u;
     set_dirty = 1u;
@@ -277,7 +294,7 @@ static void tf_land(void)                /* on the drop (or stopped): its key */
     set2.tf[TS_ROOT] = tg.nx.root;
     tg.nx.on = 0u;
 }
-static void tf_put(const uint8_t *k, int keep)   /* a track back (BACK, a saved one): all of it but AUTO DROP and LOCK,
+static void tf_put(const uint8_t *k, const int8_t *ks, int keep)   /* a track back (BACK, a saved one): all of it but AUTO DROP and LOCK,
                                           * in from the next bar line (keep: the one playing kept for BACK) */
 {
     uint8_t *t = set2.tf, au = t[TS_AUTO], lock = t[TS_FLAGS] & TFF_LOCK;
@@ -289,6 +306,7 @@ static void tf_put(const uint8_t *k, int keep)   /* a track back (BACK, a saved 
             t[i] = k[i];
     t[TS_AUTO] = au;
     t[TS_FLAGS] = (uint8_t)((t[TS_FLAGS] & ~TFF_LOCK) | lock);
+    memcpy(set2.syn, ks, sizeof set2.syn);
     tg.nx.root = k[TS_ROOT];
     if (tf_comp_of(t) && !ext_active()) {   /* (a composition: its tempo) */
         set.tempo_x10 = tf_comp_of(t)->bpm10;
@@ -302,11 +320,12 @@ static void tf_fav_click(uint32_t i)      /* (a click, no double: a kept track p
 {
     uint8_t *f = set2.fav[i % 15u];
     if (f[TS_TAG] == TF_FAV) {
-        tf_put(f, 1);
+        tf_put(f, set2.sfav[i % 15u], 1);
         app_say("SAVED TRACK", tf_comp_of(f) ? tf_comp_of(f)->name : TF_KEY_NAME[f[TS_ROOT] % 12u]);
         return;
     }
     memcpy(f, set2.tf, 16u);
+    memcpy(set2.sfav[i % 15u], set2.syn, sizeof set2.syn);
     f[TS_TAG] = TF_FAV;
     tg.fav_dirty = 1u;
     set_dirty = 1u;
@@ -320,12 +339,16 @@ static void tf_fav_key(uint32_t i, int down)   /* GENERATOR: white keys 1-15 the
     if (i >= 15u) {
         if (down && tg.nh) {
             uint8_t k[16];
+            int8_t ks[SY_N];
             uint32_t h;
             memcpy(k, tg.hist[0], sizeof k);
-            for (h = 0; h < 3u; h++)
+            memcpy(ks, tg.shist[0], sizeof ks);
+            for (h = 0; h < 3u; h++) {
                 memcpy(tg.hist[h], tg.hist[h + 1u], sizeof tg.hist[0]);
+                memcpy(tg.shist[h], tg.shist[h + 1u], sizeof tg.shist[0]);
+            }
             tg.nh--;
-            tf_put(k, 0);
+            tf_put(k, ks, 0);
             app_say("BACK", "THE TRACK BEFORE");
         } else if (down)
             app_say("BACK", "NOTHING BEFORE");
@@ -369,6 +392,7 @@ static void tf_fav_poll(uint32_t now)    /* (the 2 s hold, the click let wait) *
     if (tg.fav_k && !tg.fav_done && now - tg.fav_t >= 2000u) {
         uint8_t *f = set2.fav[(tg.fav_k - 1u) % 15u];
         memcpy(f, set2.tf, 16u);
+        memcpy(set2.sfav[(tg.fav_k - 1u) % 15u], set2.syn, sizeof set2.syn);
         f[TS_TAG] = TF_FAV;
         tg.fav_done = 1u;
         tg.fav_dirty = 1u;
@@ -399,6 +423,15 @@ static void tf_push(const brk_status_t *st)
     s.hold = (uint8_t)((tg.held >> TW_OCT & 1u ? TF_HOLD_OCT : 0u) | (tg.held >> TW_SQUELCH & 1u ? TF_HOLD_SQUELCH : 0u) |
                        (tg.held >> TW_SLIDE & 1u ? TF_HOLD_SLIDE : 0u));
     s.rsv = 0u;
+    {                                    /* (TAWA: the SYNTH page) */
+        uint32_t i;
+        for (i = 0; i < TFX_N; i++)
+            s.syn[i] = set2.syn[i];
+        s.lrate = (uint8_t)(((uint32_t)(uint8_t)set2.syn[SY_LRATE] + 4u) % TF_LFO_RATES);
+        s.ldepth = (uint8_t)(set2.syn[SY_LDEPTH] < 0 ? 0 : set2.syn[SY_LDEPTH]);
+        s.ldest = (uint8_t)((uint8_t)set2.syn[SY_LDEST] % TFD_N);
+        s.lshape = (uint8_t)((uint8_t)set2.syn[SY_LSHAPE] % TFL_N);
+    }
     s.bend = 0.0f;
     if (build_p >= 0.0f && build_len) {  /* (TAWA's builds: the acid opening, bent up, or out) */
         if (b_style == DS_ACIDRISE) {
@@ -477,6 +510,7 @@ static void tf_boot(void)
             for (i = 15u; i--;)
                 if (set2.fav[i][TS_TAG] != TF_FAV) {
                     tf_comp_fav(set2.fav[i], c);
+                    memset(set2.sfav[i], 0, sizeof set2.sfav[i]);
                     set2.gift |= (uint8_t)(1u << c);
                     tg.fav_dirty = 1u;
                     break;
@@ -810,6 +844,74 @@ static void tf_value(int pg_gen, int i, char *t)   /* the knob's value as the fo
     else
         pct_text(tf_pct(pg_gen ? (i == 0 ? TS_MUT : TS_BASS) : (i == 0 ? TS_ENERGY : TS_ACID)), t);
 }
+/* TAWA: HOME › SYNTH, the bass and the acid sculpted under the macros: ACID (CUTOFF, RESO, ENV MOD, DECAY), BASS
+ * (CUTOFF, PUNCH, DECAY, DRIVE), MOD (an LFO on the clock: RATE, DEPTH, DEST, SHAPE); ALGORITHM the part. NEW TRACK
+ * draws them, a saved track keeps them */
+static const char *const SYN_TAB[3] = {"ACID", "BASS", "MOD"};
+static const char *const SYN_KN[3][4] = {{"CUTOFF", "RESO", "ENV MOD", "DECAY"}, {"CUTOFF", "PUNCH", "DECAY", "DRIVE"},
+                                         {"RATE", "DEPTH", "DEST", "SHAPE"}};
+static const char *const LFO_RATE_NAME[TF_LFO_RATES] = {"1/16", "1/8", "1/4", "1/2", "1 BAR", "2 BARS", "4 BARS",
+                                                        "8 BARS", "16 BARS", "32 BARS"};
+static const char *const LFO_DEST_NAME[TFD_N] = {"ACID CUT", "ACID RESO", "ACID ENV", "BASS CUT"};
+static const char *const LFO_SHAPE_NAME[TFL_N] = {"SINE", "TRIANGLE", "SAW UP", "SAW DOWN", "SQUARE", "RANDOM"};
+static uint32_t syn_idx(int i) { return (ui.stab % 3u == 2u ? (uint32_t)SY_LRATE : ui.stab % 3u * 4u) + (uint32_t)(i & 3); }
+static uint32_t syn_rate(void) { return ((uint32_t)(uint8_t)set2.syn[SY_LRATE] + 4u) % TF_LFO_RATES; }
+static void syn_value(int i, char *t)
+{
+    uint32_t k = syn_idx(i);
+    int32_t v = set2.syn[k];
+    t[0] = 0;
+    if (k == SY_LRATE)
+        text_cat(t, LFO_RATE_NAME[syn_rate()]);
+    else if (k == SY_LDEST)
+        text_cat(t, LFO_DEST_NAME[(uint8_t)v % TFD_N]);
+    else if (k == SY_LSHAPE)
+        text_cat(t, LFO_SHAPE_NAME[(uint8_t)v % TFL_N]);
+    else if (k == SY_LDEPTH) {
+        if (v <= 0)
+            text_cat(t, "OFF");
+        else {
+            int_text(v, t);
+            text_cat(t, "%");
+        }
+    } else {
+        if (v > 0)
+            text_cat(t, "+");
+        int_text(v, t + (v > 0));
+    }
+}
+static float syn_norm(int i)             /* (the offsets from the middle; DEPTH from 0; the rest none) */
+{
+    uint32_t k = syn_idx(i);
+    if (k < TFX_N)
+        return 0.5f + (float)set2.syn[k] * 0.01f;
+    return k == SY_LDEPTH ? (float)(set2.syn[k] < 0 ? 0 : set2.syn[k]) * 0.01f : -1.0f;
+}
+static void syn_turn(int i, int32_t d)
+{
+    uint32_t k = syn_idx(i);
+    int8_t *v = &set2.syn[k];
+    char t[16];
+    if (k == SY_LRATE)
+        *v = (int8_t)(((uint32_t)clamp((int32_t)syn_rate() + (d > 0 ? 1 : -1), 0, TF_LFO_RATES - 1) + 6u) %
+                      TF_LFO_RATES);
+    else if (k == SY_LDEST)
+        *v = (int8_t)(((uint8_t)*v % TFD_N + (d > 0 ? 1u : TFD_N - 1u)) % TFD_N);
+    else if (k == SY_LSHAPE)
+        *v = (int8_t)(((uint8_t)*v % TFL_N + (d > 0 ? 1u : TFL_N - 1u)) % TFL_N);
+    else
+        *v = (int8_t)clamp((int32_t)*v + d * (k == SY_LDEPTH ? 2 : 1), k == SY_LDEPTH ? 0 : -50, k == SY_LDEPTH ? 100 : 50);
+    syn_value(i, t);
+    app_say(SYN_KN[ui.stab % 3u][i & 3], t);
+    set_dirty = 1u;
+    foot_dirty = 1u;
+}
+static void syn_tab_turn(int32_t d)      /* (SYNTH's ALGORITHM: ACID, BASS, MOD) */
+{
+    ui.stab = (uint8_t)((ui.stab % 3u + (d > 0 ? 1u : 2u)) % 3u);
+    ui.redraw |= RG_HEAD | RG_BLOCKS | RG_FOOT;
+}
+
 static float tf_norm(int pg_gen, int i)  /* its gauge, 0..1 (-1: none) */
 {
     if (pg_gen)
