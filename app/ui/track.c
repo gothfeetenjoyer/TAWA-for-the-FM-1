@@ -317,7 +317,19 @@ static void reset_do(uint32_t w)
     }
     changed();
 }
-static const char *const DS_NAME[DS_N] = {"SNARE ROLL", "KICK ROLL", "KICK+SNARE", "STUTTER", "SWEEP ONLY", "RANDOM"};
+static const char *const DS_NAME[DS_N] = {"SNARE ROLL", "KICK ROLL", "KICK+SNARE", "STUTTER", "SWEEP ONLY", "RANDOM",
+                                          "ACID RISE", "PITCH UP", "BLACKOUT", "TAPE STOP", "HALF TIME", "TRIBE",
+                                          "NOISE"};
+/* the order K1 turns them in: RANDOM last */
+static const uint8_t DS_ORD[DS_N] = {DS_SNARE, DS_KICK, DS_BOTH, DS_STUTTER, DS_SWEEP, DS_ACIDRISE, DS_PITCHUP,
+                                     DS_BLACKOUT, DS_TAPE, DS_HALF, DS_TRIBE, DS_NOISE, DS_RANDOM};
+static uint32_t ds_pos(uint32_t v)
+{
+    uint32_t i;
+    for (i = 0; i < DS_N && DS_ORD[i] != v; i++)
+        ;
+    return i < DS_N ? i : 0u;
+}
 static const char *const SWEEP_NAME[4] = {"HIGH-PASS", "LOW-PASS", "NONE", "RANDOM"};
 static uint32_t drop_rng = 0x2545F491u;
 static uint32_t drop_rand(uint32_t n)    /* 0..n-1, by chance (the drops unlike each other) */
@@ -498,10 +510,17 @@ static void drop_start_k(uint32_t to, int item)   /* item: a track's DROP item (
         drum_next_ok = 1u;
         build_bars = DROP_BARS[set.drop_bars % 5u];
         drop_gain = (float)set.drop_crash * 0.01f;
-        b_style = (uint8_t)(set.drop_style < DS_RANDOM ? set.drop_style : drop_rand(DS_RANDOM));   /* (BUILD) */
+        b_style = (uint8_t)(set.drop_style < DS_N && set.drop_style != DS_RANDOM ? set.drop_style
+                            : DS_ORD[drop_rand(DS_N - 1u)]);   /* (BUILD; RANDOM: any but itself) */
         b_sweep = (uint8_t)(set.drop_sweep < 3u ? set.drop_sweep : drop_rand(3u));
         b_riser = (float)(set.drop_riser > 100u ? 100u : set.drop_riser) * 0.02f;
         b_gap = DROP_GAP[set.drop_gap % 5u];
+        if (b_style == DS_BLACKOUT)      /* (TAWA: BLACKOUT, its last bar silent) */
+            b_gap = 16u;
+        else if (b_style == DS_NOISE) {  /* (NOISE: the riser loud, the mix high-passed under it) */
+            b_riser = b_riser > 1.0f ? 2.5f * b_riser : 2.5f;
+            b_sweep = 0u;
+        }
         ui.build_said = plat_ms();
         ui.drop_early = ui.drop_asked = 0u;
         int_text((int32_t)ui.drop_pat + 1, t + 3);
@@ -1462,7 +1481,7 @@ static void track_turn(int i, int32_t d)
     }
     if (ui.tpage == 4u) {                /* BUILD */
         if (i == 0)
-            set.drop_style = (uint8_t)clamp((int32_t)set.drop_style + dir, 0, DS_N - 1);
+            set.drop_style = DS_ORD[clamp((int32_t)ds_pos(set.drop_style) + dir, 0, DS_N - 1)];
         else if (i == 1)
             set.drop_sweep = (uint8_t)clamp((int32_t)set.drop_sweep + dir, 0, 3);
         else if (i == 2)
@@ -1819,7 +1838,8 @@ static void track_picture(int32_t top)
                                           * its style, what comes after) */
         for (i = 0; i < NDROPS; i++) {
             uint8_t m[DM_N];
-            static const char *const DS_SHORT[DS_N] = {"SNARE", "KICK", "KICK+SN", "STUTTER", "SWEEP", "RANDOM"};
+            static const char *const DS_SHORT[DS_N] = {"SNARE", "KICK", "KICK+SN", "STUTTER", "SWEEP", "RANDOM", "ACID UP",
+                                                       "PITCH UP", "BLACKOUT", "TAPE", "HALF", "TRIBE", "NOISE"};
             int32_t x = 4 + (int32_t)(i % 4u) * 58, y = 2 + (int32_t)(i / 4u) * 56;
             int on = i == drop_sel();
             uint32_t bars;

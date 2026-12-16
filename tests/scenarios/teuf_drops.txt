@@ -1,0 +1,151 @@
+# TAWA: the drop bank's seven new builds (SONG › BUILD K1): ACID RISE, PITCH UP, BLACKOUT, TAPE STOP, HALF TIME,
+# TRIBE, NOISE, each built from HOME's DROP key (white key 16), its 4 bars to the drop: sound, no crash, the drop lands.
+#   app/build/host/tawa_host tests/scenarios/teuf_drops.txt app/build/scenarios
+wait 4200
+wav teuf_drops.wav
+tap PLAY
+wait 500
+expect playing 1
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 5 10
+wait 200
+expect drop_style 6
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 2500
+expect building 1
+shot drop_acidrise.png
+wait 6000
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 7
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 2500
+expect building 1
+shot drop_pitchup.png
+wait 6000
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 8
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 2500
+expect building 1
+shot drop_blackout.png
+wait 6000
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 9
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 2500
+expect building 1
+shot drop_tape.png
+wait 6000
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 10
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 2500
+expect building 1
+shot drop_half.png
+wait 6000
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 11
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 2500
+expect building 1
+shot drop_tribe.png
+wait 6000
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 12
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 2500
+expect building 1
+shot drop_noise.png
+wait 6000
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+turn K1 1 10
+wait 200
+expect drop_style 5
+turn K1 3 10
+wait 200
+expect drop_style 5

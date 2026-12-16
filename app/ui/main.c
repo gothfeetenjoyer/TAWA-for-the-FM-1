@@ -2771,17 +2771,21 @@ void app_frame(void)
     track_poll(&st);                     /* LOAF BREAKER: a track playing: its next item */
     {                                    /* LOAF BREAKER: a STUTTER build: the break rolled, 8ths, 16ths, then 32nds,
                                           * let go at the drop */
-        static const float BF[3] = {0.0f, 0.5f, 0.75f};   /* (0.9.50, FLEXOR: SONG › BREAK, ROLL from) */
-        uint32_t br = bk_broll();
-        float f = br & 1u && b_style != DS_STUTTER && !b_stut ? BF[(br >> 2) % 3u] : 0.0f, q = (build_p - f) / (1.0f - f);
-        int want = build_p >= f && build_len && (b_style == DS_STUTTER || b_stut || br & 1u)
+        static uint8_t tape;             /* (TAWA: a TAPE STOP build: the VINYL BREAK held over its last bar) */
+        float q = build_p;
+        int want = build_p >= 0.0f && build_len && (b_style == DS_STUTTER || b_stut)
                    ? (q < 0.5f ? PAD_ROLL8 : q < 0.8f ? PAD_ROLL16 : PAD_ROLL32) : -1;
+        int tw = build_p >= 0.0f && build_len && b_style == DS_TAPE && build_p * (float)build_len >= (float)build_len - 16.0f;
         if (want != build_stut) {
             if (build_stut >= 0)
                 brk_pad(build_stut, 0);
             if (want >= 0)
                 brk_pad(want, 1);
             build_stut = (int8_t)want;
+        }
+        if (tw != (int)tape) {
+            brk_pad(PAD_TAPESTOP, tw);
+            tape = (uint8_t)tw;
         }
     }
     {                                    /* LOAF BREAKER: PERFORM and GENERATOR show the CDJ view (the default);

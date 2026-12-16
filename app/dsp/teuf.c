@@ -100,6 +100,8 @@ BRK_COLD void tf_init(void)
 }
 
 BRK_COLD void tf_set(const tf_sound_t *s) { *(tf_sound_t *)&p_s = *s; }
+static float speed = 1.0f;
+void tf_speed(float sp) { speed = sp > 0.05f && sp < 1.0f ? sp : sp >= 1.0f ? 1.0f : 0.05f; }
 
 BRK_COLD void tf_pattern(uint32_t v, const tf_pat_t *p)
 {
@@ -215,7 +217,7 @@ static float syn(const tf_sound_t *s, uint32_t i) { return (float)(s->syn[i] < -
 static void bass_ctl(tf_voice_t *o, const tf_sound_t *s, float lm)
 {
     float b = brk_clampf(s->bass, 0.0f, 1.0f), fc, g, k, pu = 1.0f + 0.6f * syn(s, TFX_BPUNCH);
-    o->dt = brk_clampf(mtof(o->note + o->blip) / SR, 1e-4f, 0.45f);
+    o->dt = brk_clampf(mtof(o->note + o->blip + s->bend) * speed / SR, 1e-4f, 0.45f);
     o->idt = 1.0f / o->dt;
     fc = 110.0f * brk_exp2f(b * 3.6f + 1.4f * syn(s, TFX_BCUT) + (s->ldest == TFD_BCUT ? 1.6f * lm : 0.0f) +
                             o->fenv * pu * (1.6f + 1.8f * b + 0.8f * s->energy));
@@ -242,7 +244,8 @@ static void acid_ctl(tf_voice_t *o, const tf_sound_t *s, float kglide, float lm)
     cut = brk_clampf(cut, 0.0f, 1.0f);
     em = brk_clampf(em, 0.0f, 1.2f);
     o->note += (o->target - o->note) * kglide;
-    o->dt = brk_clampf(mtof(o->note) * (0.5f / SR), 1e-4f, 0.2f);   /* (the ladder runs at twice the rate) */
+    o->dt = brk_clampf(mtof(o->note + s->bend) * speed * (0.5f / SR), 1e-4f, 0.2f);   /* (the ladder runs at twice
+                                          * the rate) */
     o->idt = 1.0f / o->dt;
     fc = 90.0f * brk_exp2f(cut * 6.0f + em * 4.2f * (s->hold & TF_HOLD_SQUELCH ? 1.2f * o->fenv + 0.2f * o->accv
                                                                                  : o->fenv + 0.7f * o->accv));
