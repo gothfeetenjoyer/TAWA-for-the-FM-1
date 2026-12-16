@@ -99,13 +99,10 @@ static void seq_view_set(uint32_t v)     /* SEQ's view (0.9.31, FLEXOR, SELECT):
     if (!lane_ok(ui.seq_lane))
         seq_lane_step(1);
 }
-static void seq_view_turn(int32_t d)     /* SELECT on SEQ: FULL, DRUMS, SETTINGS (GP_FILL), round */
+static void seq_view_turn(int32_t d)     /* SELECT on SEQ: DRUMS, GROOVE (GP_FILL), round (TEUF: no break rows) */
 {
-    uint32_t v = (brk_view() ? 0u : 1u) + (d > 0 ? 1u : 2u);
-    if (v % 3u == 2u)
-        global_part(GP_FILL);
-    else
-        seq_view_set(v % 3u);
+    (void)d;
+    global_part(GP_FILL);
 }
 static void seq_value(int i, char *t);
 enum { UNDO_RANDOM = 1, UNDO_CLEAR, UNDO_LANE };   /* (UNDO_LANE + the knob) */
@@ -697,7 +694,7 @@ static void seq_turn(int i, int32_t d)
             app_say("BREAK STEPS", t);
             ui.redraw |= RG_BLOCKS | RG_FOOT;
         } else
-            app_say("BREAK", "K4: ITS STEPS SHOWN");
+            app_say("SYNTH", "K4: ITS STEPS SHOWN");
         return;
     }
     if (ui.seq_lane >= SL_KICK) {

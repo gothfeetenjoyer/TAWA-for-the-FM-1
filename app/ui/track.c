@@ -10,8 +10,8 @@ static void page_say(void);
 static void break_ask(uint32_t i);      /* (main.c) */
 #define NTPART 8u
 static const char *const TPART[NTPART] = {"TRACKS", "PLAY", "DROP", "KNOB", "BUILD", "RESET", "BUILD BRK", "DROP BANK"};
-#define NTORD 6u
-static const uint8_t TORDER[NTORD] = {0u, 1u, 2u, 4u, 6u, 7u};   /* (0.9.58, FLEXOR: DROPS, DROP 1-8, last) */   /* (0.9.50, FLEXOR: BREAK after BUILD, the break in the build) */
+#define NTORD 5u
+static const uint8_t TORDER[NTORD] = {0u, 1u, 2u, 4u, 7u};   /* (0.9.58, FLEXOR: DROPS, DROP 1-8, last) */   /* (0.9.50, FLEXOR: BREAK after BUILD, the break in the build) */
 static const char *const BROLL_NAME[2] = {"STILL", "ROLL"};
 static const char *const BFROM_NAME[3] = {"BUILD START", "HALF WAY", "LAST QUARTER"};   /* (ENV's parts in order: BUILD after DROP; LOAF BREAKER TEST:
                                           * KNOB out (EDIT KICK's KNOBS has it all), RESET on GLO, its sixth part) */
@@ -439,7 +439,7 @@ static void drop_start_k(uint32_t to, int item);
 static uint8_t b_stut;                   /* (0.9.26, FLEXOR: this build's STUTTER, a track's DROP item's K3: the break
                                           * rolled over the BUILD's style; kept in the item's break byte, a DROP's unused:
                                           * bit 0; bits 1-2 its K4, what the GAP keeps, b_gapm) */
-static const char *const GAPM_NAME[4] = {"NOTHING", "BREAK", "DRUMS", "ECHOES"};
+static const char *const GAPM_NAME[4] = {"NOTHING", "SYNTH", "DRUMS", "ECHOES"};
 static void drop_kick_text(char *t)      /* (DROP's PRESETS: SAME, KICK n) */
 {
     if (!set.drop_kick || set.drop_kick > KICK_MEMS)
@@ -701,7 +701,7 @@ static const char *const SK_NAME[SK_N] = {"DUCK", "SCREAM", "COMP", "DISTO", "DI
                                           "D+ SCREECH", "D+ TAIL", "TUNE", "DECAY", "REV BASS", "GLIDE", "CLEAN SUB",
                                           "MORPH", "PITCH DROP", "RUMBLE", "PUNCH", "DRUM FLT", "HOLD", "KICK FX", "SUB DRIVE",
                                           "PRE LOW", "PRE MID", "PRE HIGH", "PRE LO FREQ", "PRE MID FREQ", "PRE HI FREQ",
-                                          "BRK FLT", "XSUB FREQ", "GATE", "PRE LOW Q", "PRE MID Q", "PRE HIGH Q"};
+                                          "SYN FLT", "XSUB FREQ", "GATE", "PRE LOW Q", "PRE MID Q", "PRE HIGH Q"};
 static const char *const SK_SHORT[SK_N] = {"DUCK", "SCREAM", "COMP", "DISTO", "D+ DRIVE", "DRIVE", "D+ TYPE", "SCRCH",
                                            "D+ TAIL", "TUNE", "DECAY", "REV B", "GLIDE", "C SUB", "MORPH", "P DROP",
                                            "RUMBLE", "PUNCH", "D FLT", "HOLD", "K FX", "SUB DRV", "P LOW",
@@ -929,7 +929,7 @@ static void selk_value(uint32_t f, int i, char *t)
         }
     } else if (f == 0u)
         if (i == 3)
-            text_cat(t, v == 1u ? "BOTH" : v == 2u ? "PERC" : "BREAK");   /* (0.9.64: PERC; "+ DRUMS" for BOTH
+            text_cat(t, v == 1u ? "BOTH" : v == 2u ? "PERC" : "SYNTH");   /* (0.9.64: PERC; "+ DRUMS" for BOTH
                                           * before) */
         else
             ms_text(i == 1 ? att_ms(v) : rel_ms(v), t);
@@ -1298,15 +1298,6 @@ static void track_value(int i, char *t)
         ui.tpage = 7u;
         return;
     }
-    if (ui.tpage == 6u) {                /* (0.9.50, FLEXOR: BREAK, the break in the build: STILL or ROLL, and from when) */
-        if (i == 0)
-            text_cat(t, BROLL_NAME[bk_broll() & 1u]);
-        else if (i == 1)
-            text_cat(t, bk_broll() & 1u ? BFROM_NAME[(bk_broll() >> 2) % 3u] : "-");
-        else if (i == 2)                 /* (0.9.58: what the GAP keeps, this drop's) */
-            text_cat(t, GAPM_NAME[steps.dm[drop_sel()][11] & 3u]);
-        return;
-    }
     if (ui.tpage == 4u) {                /* BUILD: its style, its filter, its noise, the gap before the drop */
         if (i == 0)
             text_cat(t, DS_NAME[set.drop_style % DS_N]);
@@ -1399,10 +1390,10 @@ static void track_value(int i, char *t)
 }
 static void track_say(int i)             /* the knob turned, on the strip */
 {
-    static const char *const N[NTPART][4] = {{"KICK", "PUT", "LOOPS", "BREAK"}, {"PLAY", "FROM ITEM", "AT THE END", ""},
-                                        {"BUILD", "AFTER DROP", "DROP BREAK", "CRASH"}, {"", "", "", ""},
+    static const char *const N[NTPART][4] = {{"KICK", "PUT", "LOOPS", "SYNTH"}, {"PLAY", "FROM ITEM", "AT THE END", ""},
+                                        {"BUILD", "AFTER DROP", "DROP SYNTH", "CRASH"}, {"", "", "", ""},
                                         {"BUILD STYLE", "SWEEP", "RISER", "GAP"}, {"RESET", "RESET", "RESET", "RESET"},
-                                        {"BREAK", "ROLL FROM", "GAP KEEPS", ""}, {"DROP", "BUILD", "BUILD STYLE", "AFTER DROP"}};
+                                        {"SYNTH", "ROLL FROM", "GAP KEEPS", ""}, {"DROP", "BUILD", "BUILD STYLE", "AFTER DROP"}};
     char t[20];
     track_value(i, t);
     int drp = !ui.tpage && trk_now()->it[ui.trk_cur % TRK_ITEMS] == TI_DROP;
@@ -1467,27 +1458,6 @@ static void track_turn(int i, int32_t d)
         track_turn((int)KN[i & 3], d);
         ui.tpage = 7u;
         ui.redraw |= RG_BLOCKS | RG_FOOT;
-        return;
-    }
-    if (ui.tpage == 6u && i == 2) {      /* (0.9.58: BREAK K3, what this drop's GAP keeps: NOTHING, BREAK, DRUMS, ECHOES;
-                                          * a track's DROP item's own K4 first) */
-        uint8_t *g = &steps.dm[drop_sel()][11];
-        *g = (uint8_t)clamp((int32_t)(*g & 3u) + dir, 0, 3);
-        set_dirty = 1u;
-        track_say(2);
-        return;
-    }
-    if (ui.tpage == 6u) {                /* BREAK */
-        uint32_t v = bk_broll();
-        if (i == 0)
-            v = (v & ~1u) | (dir > 0 ? 1u : 0u);
-        else if (i == 1 && v & 1u)
-            v = (v & ~12u) | (uint32_t)clamp((int32_t)(v >> 2 & 3u) + dir, 0, 2) << 2;
-        else
-            return;
-        set.bkeys.bk[BK_BROLL] = (uint8_t)(0xE0u | v);
-        set_dirty = 1u;
-        track_say(i);
         return;
     }
     if (ui.tpage == 4u) {                /* BUILD */
@@ -1887,32 +1857,11 @@ static void track_picture(int32_t top)
         cv_oy = 0;
         return;
     }
-    if (ui.tpage == 2u || ui.tpage == 4u || ui.tpage == 6u) {   /* (0.9.58: whose these are: the drop selected) */
+    if (ui.tpage == 2u || ui.tpage == 4u) {   /* (0.9.58: whose these are: the drop selected) */
         s[0] = 0;
         text_cat(s, "DROP ");
         int_text((int32_t)drop_sel() + 1, s + 5);
         cv_text(236 - text_w(&FONT_T, s), 137, &FONT_T, s, C_AMB);
-    }
-    if (ui.tpage == 6u) {                /* BREAK: the break in the build, large */
-        cv_text(10, 6, &FONT_XS, "THE BREAK IN THE BUILD", C_GRAY);
-        track_value(0, s);
-        cv_text(10, 17, &FONT_B, s, bk_broll() & 1u ? C_HI : C_WHITE);
-        cv_text(10, 40, &FONT_XS, "ROLL FROM", C_GRAY);
-        track_value(1, s);
-        cv_text(10, 51, &FONT_B, s, C_WHITE);
-        cv_text(134, 12, &FONT_XS, "STILL: IT PLAYS ON", C_GRAY);
-        cv_text(134, 36, &FONT_XS, "ROLL: IT ROLLS ON", C_HI);
-        cv_text(134, 48, &FONT_XS, "SHORTER AND", C_HI);
-        cv_text(134, 60, &FONT_XS, "SHORTER, TO", C_HI);
-        cv_text(134, 72, &FONT_XS, "THE DROP", C_HI);
-        cv_text(134, 84, &FONT_XS, "(R8 R16 R32)", C_GRAY);
-        cv_text(10, 104, &FONT_XS, "OVER ANY BUILD STYLE: THE DRUMS' ROLL", C_DIM);
-        cv_text(10, 116, &FONT_XS, "GOES ON UNDER IT", C_DIM);
-        cv_text(10, 130, &FONT_XS, "K3 GAP KEEPS", C_GRAY);   /* (0.9.58) */
-        track_value(2, s);
-        cv_text(82, 130, &FONT_XS, s, steps.dm[drop_sel()][11] & 3u ? C_HI : C_WHITE);
-        cv_oy = 0;
-        return;
     }
     if (ui.tpage == 4u) {                /* BUILD: its four settings, large */
         static const char *const N[4] = {"BUILD STYLE", "SWEEP", "RISER", "GAP BEFORE THE DROP"};
@@ -1942,7 +1891,7 @@ static void track_picture(int32_t top)
         return;
     }
     if (ui.tpage == 2u) {
-        static const char *const N[4] = {"BUILD", "AFTER DROP", "DROP BREAK", "CRASH"};
+        static const char *const N[4] = {"BUILD", "AFTER DROP", "DROP SYNTH", "CRASH"};
         for (i = 0; i < 4u; i++) {
             int32_t y = 6 + (int32_t)i * 34;
             cv_text(10, y, &FONT_XS, N[i], C_GRAY);

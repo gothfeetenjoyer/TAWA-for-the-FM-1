@@ -7,7 +7,6 @@ tap SEQ
 wait 300
 expect page 6
 expect seq_lane 2
-expect brkview 2
 turn K4 4 10
 wait 150
 expect lane_steps 64

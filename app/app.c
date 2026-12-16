@@ -399,7 +399,7 @@ static void bk_defaults(void)
         set.bkeys.bk[j] = 0u;            /* (0.9.50: every ARP effect THRU) */
     set.bkeys.bk[BK_ARPR_TAG] = ARPR_TAG;
 }
-static uint32_t brk_view(void) { return (set.brkv & 0xF0u) == BRKV_TAG && (set.brkv & 15u) <= 2u ? set.brkv & 15u : 2u; }
+static uint32_t brk_view(void) { return 0u; }   /* (TEUF: the break's rows never shown: no break) */
 /* LOAF BREAKER (0.9.57, FLEXOR): SYSTEM › LIGHTS, in set.leds. GLOW: how bright the lights at rest are (the unlit
  * buttons, as ever, and the keys), OFF, 1 .. 7 (6: the glow as it was); the lit ones are at full, the FM-1 has no other
  * strength for them. PULSE: the lights at rest raised on the tempo while PLAY runs: its rate (LP_*), the lights it takes

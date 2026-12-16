@@ -146,7 +146,7 @@ static uint16_t pad_latched;             /* (0.9.26: REVERSE, FREEZE, GATE, RAND
 static const char *const FTHRU_NAME[3] = {"SYNTH", "DRUMS", "BOTH"};
 /* what K1-K4 tune while a pad is held, by pad (brk.h PAD_*); 0: that knob does nothing for it */
 static const char *const PAD_KNOB[BKF_N][4] = {   /* (LOAF BREAKER: by function, app.c BKF_*) */
-    {"RATE", "BRK FLT", "DRUM FLT", "DECAY"}, {"RATE", "BRK FLT", "DRUM FLT", "DECAY"}, {"RATE", "BRK FLT", "DRUM FLT", "DECAY"},
+    {"RATE", "SYN FLT", "DRUM FLT", "DECAY"}, {"RATE", "SYN FLT", "DRUM FLT", "DECAY"}, {"RATE", "SYN FLT", "DRUM FLT", "DECAY"},
     {"SPEED", 0, 0, "LATCH"}, {"LENGTH", "PITCH", 0, "LATCH"}, {"SPEED", "M. TEMPO", "LATCH", 0},
     {"THRU", "LATCH", "STOP", "SPIN UP"}, {"RATE", "LENGTH", 0, "LATCH"}, {"AMOUNT", "PITCH", 0, "LATCH"},
     {"TARGET", "RESO", "SPEED", "THRU"},   /* (0.9.26, FLEXOR: K4 LATCH on the keys with a knob free; FILTER's K4
