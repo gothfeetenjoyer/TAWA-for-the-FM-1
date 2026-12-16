@@ -67,6 +67,11 @@ const float tf_ulaw[256] = {   /* a mu-law byte as -1..1: 256^|u| - 1 over 255, 
     0.7365062f, 0.7694191f, 0.803795f, 0.839699f, 0.877199f, 0.9163658f, 0.9572737f, 1.0f,
 };
 static int was_playing;
+static struct {                          /* the SYNTH page's LFO, on the clock: the steps counted since the start */
+    uint32_t cnt, rnd;
+    float ph, sh;                        /* its phase 0..1 in its period; the RANDOM shape's value held */
+} lfo;
+static const uint16_t LFO_STEPS[TF_LFO_RATES] = {1u, 2u, 4u, 8u, 16u, 32u, 64u, 128u, 256u, 512u};
 
 BRK_COLD void tf_init(void)
 {
@@ -89,6 +94,9 @@ BRK_COLD void tf_init(void)
         }
     }
     was_playing = 0;
+    lfo.cnt = 0u;
+    lfo.ph = lfo.sh = 0.0f;
+    lfo.rnd = 0x1234567u;
 }
 
 BRK_COLD void tf_set(const tf_sound_t *s) { *(tf_sound_t *)&p_s = *s; }
@@ -146,6 +154,8 @@ static void voice_step(uint32_t v, uint32_t q, const tf_sound_t *s, float step_l
     float m;
     if (v == TF_ACID && s->hold & TF_HOLD_SLIDE && fl & TF_ON)
         fl |= TF_SLIDE;
+    if (v == TF_ACID && s->hold & TF_HOLD_SQUELCH && fl & TF_ON)
+        fl |= TF_ACC;                    /* (SQUELCH: every note accented, its envelope opening the filter wide) */
     o->held = -1;                        /* (the sequencer's: a note held from MIDI let go) */
     if (!(fl & TF_ON)) {
         if (o->gated && !o->slide)
@@ -156,14 +166,24 @@ static void voice_step(uint32_t v, uint32_t q, const tf_sound_t *s, float step_l
     nt = nt < -24 ? -24 : nt > 24 ? 24 : nt;
     m = (float)((v == TF_BASS ? BASS_MIDI + (s->prog[(q >> 4) & 3u] < -12 ? -12 : s->prog[(q >> 4) & 3u] > 12 ? 12 : s->prog[(q >> 4) & 3u]) : ACID_MIDI) + (s->root % 12) + nt +
                 (v == TF_ACID && s->hold & TF_HOLD_OCT ? 12 : 0));
-    if (o->gated && o->slide) {          /* slid into: the note glides there, no new envelope */
+    if (o->gated && o->slide) {          /* slid into: the note glides there, no new envelope; its level held (a
+                                          * 303's gate stays open: a run of slides no longer fades away) */
         o->target = m;
+        if (v == TF_ACID) {
+            float hold = o->acc ? 1.3f : 0.95f;
+            o->ampt = o->ampt > hold ? o->ampt : hold;
+            if (s->hold & (TF_HOLD_SLIDE | TF_HOLD_SQUELCH)) {   /* (held SLIDE or SQUELCH: the filter kept moving) */
+                o->fenv = o->fenv > 0.6f ? o->fenv : 0.6f;
+                if (fl & TF_ACC)
+                    o->accv += (1.0f - o->accv) * 0.4f;
+            }
+        }
     } else {
         o->note = o->target = m;
         o->acc = (uint8_t)(fl & TF_ACC ? 1u : 0u);
         o->fenv = 1.0f;
         if (v == TF_BASS) {
-            o->blip = 4.0f + 5.0f * s->energy;
+            o->blip = (4.0f + 5.0f * s->energy) * (1.0f + 0.016f * (float)s->syn[TFX_BPUNCH]);   /* (PUNCH) */
             o->ph = 0.0f;                /* (every note's attack the same: the roll stays tight) */
             o->ampt = o->acc ? 1.15f : 0.9f;
         } else {
@@ -177,13 +197,28 @@ static void voice_step(uint32_t v, uint32_t q, const tf_sound_t *s, float step_l
     o->gate = step_len * (o->slide ? 1.25f : v == TF_BASS ? 0.62f : 0.55f);   /* (slid: on past the next step) */
 }
 
-/* the control rate: pitches, the filters' coefficients */
-static void bass_ctl(tf_voice_t *o, const tf_sound_t *s)
+/* the LFO's value, -1..1, at phase ph (0..1) */
+static float lfo_at(float ph, uint32_t shape, float sh)
 {
-    float b = brk_clampf(s->bass, 0.0f, 1.0f), fc, g, k;
+    switch (shape % TFL_N) {
+    case TFL_TRI: return 1.0f - 4.0f * brk_absf(ph - 0.5f);
+    case TFL_SAW: return 2.0f * ph - 1.0f;
+    case TFL_RAMP: return 1.0f - 2.0f * ph;
+    case TFL_SQUARE: return ph < 0.5f ? 1.0f : -1.0f;
+    case TFL_RANDOM: return sh;
+    default: return brk_sin_turns(ph);
+    }
+}
+
+/* the control rate: pitches, the filters' coefficients */
+static float syn(const tf_sound_t *s, uint32_t i) { return (float)(s->syn[i] < -50 ? -50 : s->syn[i] > 50 ? 50 : s->syn[i]) * 0.02f; }
+static void bass_ctl(tf_voice_t *o, const tf_sound_t *s, float lm)
+{
+    float b = brk_clampf(s->bass, 0.0f, 1.0f), fc, g, k, pu = 1.0f + 0.6f * syn(s, TFX_BPUNCH);
     o->dt = brk_clampf(mtof(o->note + o->blip) / SR, 1e-4f, 0.45f);
     o->idt = 1.0f / o->dt;
-    fc = 110.0f * brk_exp2f(b * 3.6f + o->fenv * (1.6f + 1.8f * b + 0.8f * s->energy));
+    fc = 110.0f * brk_exp2f(b * 3.6f + 1.4f * syn(s, TFX_BCUT) + (s->ldest == TFD_BCUT ? 1.6f * lm : 0.0f) +
+                            o->fenv * pu * (1.6f + 1.8f * b + 0.8f * s->energy));
     g = brk_tan_pi(brk_clampf(fc, 20.0f, 12000.0f) / SR);
     k = 2.0f - 1.3f * (0.25f + 0.45f * b);   /* (damping: a bite, never whistling) */
     o->k = k;
@@ -191,22 +226,31 @@ static void bass_ctl(tf_voice_t *o, const tf_sound_t *s)
     o->a2 = g * o->a1;
     o->a3 = g * o->a2;
 }
-static void acid_ctl(tf_voice_t *o, const tf_sound_t *s, float kglide)
+static void acid_ctl(tf_voice_t *o, const tf_sound_t *s, float kglide, float lm)
 {
     float a = brk_clampf(s->acid, 0.0f, 1.0f), cut = 0.12f + 0.62f * a, res = 0.58f + 0.34f * a, em = 0.35f + 0.55f * a;
     float fc;
-    if (s->hold & TF_HOLD_SQUELCH) {
-        cut += 0.3f;
-        res = 0.96f;
-        em = 1.0f;
+    cut += 0.3f * syn(s, TFX_ACUT) + (s->ldest == TFD_ACUT ? 0.35f * lm : 0.0f);
+    res += 0.3f * syn(s, TFX_ARES) + (s->ldest == TFD_ARES ? 0.3f * lm : 0.0f);
+    em += 0.45f * syn(s, TFX_AENV) + (s->ldest == TFD_AENV ? 0.5f * lm : 0.0f);
+    if (s->hold & TF_HOLD_SQUELCH) {     /* (the filter low and the envelope deep: each note a scream sweeping down, not
+                                          * a whistle wide open; every note accented, voice_step) */
+        cut = brk_clampf(cut, 0.1f, 0.45f) - 0.05f;
+        res = 0.985f;
+        em = 1.15f;
     }
+    cut = brk_clampf(cut, 0.0f, 1.0f);
+    em = brk_clampf(em, 0.0f, 1.2f);
     o->note += (o->target - o->note) * kglide;
     o->dt = brk_clampf(mtof(o->note) * (0.5f / SR), 1e-4f, 0.2f);   /* (the ladder runs at twice the rate) */
     o->idt = 1.0f / o->dt;
-    fc = 90.0f * brk_exp2f(cut * 6.0f + em * 4.2f * (o->fenv + 0.7f * o->accv));
+    fc = 90.0f * brk_exp2f(cut * 6.0f + em * 4.2f * (s->hold & TF_HOLD_SQUELCH ? 1.2f * o->fenv + 0.2f * o->accv
+                                                                                 : o->fenv + 0.7f * o->accv));
     fc = brk_clampf(fc, 40.0f, 9500.0f);
     o->g = brk_clampf(1.0f - brk_exp2f(-9.0647f * fc * (0.5f / SR)), 0.0005f, 0.62f);
     o->k = 3.75f * brk_clampf(res, 0.0f, 0.99f);
+    if (s->hold & TF_HOLD_SQUELCH)
+        o->k = 4.3f;                     /* (past the self-oscillation's edge: the ladder's input soft-clipped holds it) */
 }
 
 static inline float bass_tick(tf_voice_t *o, float kdec, float kfd, float drv, float dnorm, uint32_t model)
@@ -328,11 +372,17 @@ void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, 
     tf_voice_t *b = &vo[TF_BASS], *a = &vo[TF_ACID];
     uint32_t i, j = 0u, v;
     float e = brk_clampf(s.energy, 0.0f, 1.0f), want[TF_VOICES];
-    float bdrv = 1.6f + 3.2f * e, bnorm = 0.55f / brk_soft(bdrv), adrv = 1.3f + 2.4f * e, anorm = 0.6f / brk_soft(adrv);
-    float bkdec = tau_k(0.16f + 0.12f * s.bass), bkfd = tau_k(0.045f + 0.05f * s.bass);
-    float akdec = tau_k(0.6f), akfd = tau_k(0.16f + 0.42f * brk_clampf(s.acid, 0.0f, 1.0f)), akad = tau_k(0.3f);
+    float bdrv = (1.6f + 3.2f * e) * brk_exp2f(1.3f * syn(&s, TFX_BDRV)), bnorm = 0.55f / brk_soft(bdrv);
+    float adrv = 1.3f + 2.4f * e, anorm = 0.6f / brk_soft(adrv), ad = brk_exp2f(1.6f * syn(&s, TFX_ADEC));
+    float bkdec = tau_k((0.16f + 0.12f * s.bass) * brk_exp2f(1.4f * syn(&s, TFX_BDEC)));
+    float bkfd = tau_k((0.045f + 0.05f * s.bass) * (1.0f + 0.5f * syn(&s, TFX_BPUNCH)));
+    float akdec = tau_k(0.6f * ad), akad = tau_k(0.3f);
+    float akfd = tau_k(s.hold & TF_HOLD_SQUELCH ? 0.13f : (0.16f + 0.42f * brk_clampf(s.acid, 0.0f, 1.0f)) * ad);
     float kglide = 1.0f - brk_exp2f(-1.442695f * (float)CTL / (0.045f * SR));
+    float ldepth = (float)(s.ldepth > 100u ? 100u : s.ldepth) * 0.01f, lm = 0.0f, lper;
+    uint32_t lst = LFO_STEPS[s.lrate % TF_LFO_RATES];
     step_len = brk_clampf(step_len, 100.0f, 44100.0f);
+    lper = (float)CTL / ((float)lst * step_len);
     if (!playing) {                      /* stopped: the next patterns in at once, the notes let go */
         swap_due();
         for (v = 0; v < TF_VOICES; v++)
@@ -354,17 +404,29 @@ void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, 
             uint32_t q = idx[j] & 63u;
             if (!(q & 15u))              /* a bar line: the patterns waiting come in */
                 swap_due();
+            lfo.cnt++;                   /* (the LFO on the clock: where the steps say it is in four bars) */
+            if ((lfo.cnt & 63u) != q)
+                lfo.cnt = (lfo.cnt & ~63u) | q;
+            lfo.ph = (float)(lfo.cnt % lst) / (float)lst;
+            if (!(lfo.cnt % lst))        /* (RANDOM: a new value each period) */
+                lfo.sh = brk_randf(&lfo.rnd) * 2.0f - 1.0f;
+            lm = ldepth * lfo_at(lfo.ph, s.lshape, lfo.sh);
             for (v = 0; v < TF_VOICES; v++)
                 voice_step(v, q, &s, step_len);
-            bass_ctl(b, &s);             /* (a note's first samples on its own pitch and filter) */
-            acid_ctl(a, &s, kglide);
+            bass_ctl(b, &s, lm);         /* (a note's first samples on its own pitch and filter) */
+            acid_ctl(a, &s, kglide, lm);
             j++;
         }
         if (!(i & (CTL - 1u))) {
+            if (ldepth > 0.0f) {
+                lfo.ph += lper;
+                lfo.ph = lfo.ph < 1.0f ? lfo.ph : 0.9999f;   /* (held at its end till the clock's step says round) */
+                lm = ldepth * lfo_at(lfo.ph, s.lshape, lfo.sh);
+            }
             if (b->live)
-                bass_ctl(b, &s);
+                bass_ctl(b, &s, lm);
             if (a->live)
-                acid_ctl(a, &s, kglide);
+                acid_ctl(a, &s, kglide, lm);
         }
         for (v = 0; v < TF_VOICES; v++) {
             tf_voice_t *o = &vo[v];
