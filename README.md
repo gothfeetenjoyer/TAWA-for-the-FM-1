@@ -6,9 +6,7 @@ hats and claps, all of it from a seed, and all of it moving on its own: every 8 
 filter drifts over 32 bars, and every 64 bars the **autopilot** builds and drops into a new section. You steer with
 four knobs and sixteen one-button tweaks; your friends can pick it up in a minute.
 
-TAWA is built on [LOAF BREAKER](https://github.com/FLEXOR-R/loaf-breaker) by FLEXOR (its kick synth, drums, effects,
-builds and drops), itself built on [CHOPPAH](https://github.com/profikid/fm1-break-choppah) by Laurens Profittlich
-and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: the sound is generated.
+Mode d'emploi en français : [MANUAL.md](MANUAL.md).
 
 > **Early.** Version 0.1: the engine is tested on a computer (the FM-1's own code, run in fm1-base's simulator) and
 > built for the FM-1 by CI. Try it, keep M-VAVE's firmware at hand ([docs/FLASHING.md](docs/FLASHING.md)).
@@ -22,6 +20,7 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 | **K2 ACID** | The 303 from muffled to screaming (cutoff, resonance, envelope together) |
 | **K3 FILTER** | A DJ filter on the bass and the acid (left low-pass, right high-pass) |
 | **K4 DRUM FLT** | The same on the drums |
+| **HOME** | PERFORM, GENERATOR, then **SYNTH**: the acid and the bass sculpted, and an LFO on the clock |
 | **White key 16** | **DROP**: a build from the next bar (snare roll, the filter rising), then the drop |
 | **White key 1** | **NEW TRACK**: a new teuf track from the next bar line (no drop: that's DROP's) |
 
@@ -38,8 +37,8 @@ and [fm1-base](https://github.com/charlesvestal/fm1-base). The breaks are gone: 
 | 7 | HATS | on / off |
 | 8 | CLAP | the clap and the snare on / off |
 | 9 | ACID +12 | held: the acid an octave up |
-| 10 | SQUELCH | held: the acid's filter wide open, screaming |
-| 11 | SLIDE | held: every acid note slides into the next |
+| 10 | SQUELCH | held: every note accented, the acid's filter swept from low, screaming |
+| 11 | SLIDE | held: every acid note slides into the next, at full level |
 | 12 | FILL | held: a snare roll, the hats rolling; let go, the drums as they were |
 | 13 | ECHO | held: the dub echo |
 | 14 | LOCK | lit: the music held as it is (no variation, no new section at a drop) |
@@ -51,9 +50,20 @@ offbeat, gallop, bounce), the hats (by the energy, the open one alone, tss-ts, r
 the pickups), the clap (none, on 2 and 4, on 4), ENERGY, ACID, BASS, MUTATION and the key. Playing, it comes in on the next bar
 line, with no drop of its own (in a build: on its drop). The autopilot makes every fourth drop a new track (LOCK: never).
 
-**FLESH** (the default skin): dark glossy flesh cells behind the screen, zooming and blurring on every kick, foil on
-the blocks, the acrylic pour's cells on what sounds. **MEAT** (GLOBAL's skins): the clean one, paper with #SWAG in raw
-meat behind, zooming on the kick too.
+**The look: "La chair qui danse".** Dried blood bordeaux, rotten wood, red bark, a relic behind each page (the lips,
+the Buddha, the hands, the OM, the starburst, the rose, the waves), the words painted and dripping. Nothing moves
+unless you ask: SYSTEM › SETUP K1 **BOUNCE** makes the ground breathe on the kick. The top of HOME shows what plays:
+the key, the groove, the acid's sound, the pattern and track, and a roll of the kick, hats, clap, bass and acid.
+
+**SYNTH** (HOME's third page, ALGORITHM for its tabs): **ACID** CUTOFF, RESO, ENV MOD, DECAY; **BASS** CUTOFF, PUNCH,
+DECAY, DRIVE; **MOD** an LFO on the clock (RATE 1/16 to 32 bars, DEPTH, DEST acid cutoff, resonance, envelope or bass
+cutoff, SHAPE sine, triangle, saws, square, random). They sit over the macros, the middle changes nothing. NEW TRACK
+draws them with the rest; NEW ACID and NEW BASS keep the sound; a kept track and SAVE keep them.
+
+**The drops.** SONG › BUILD, K1: SNARE ROLL, KICK ROLL, KICK+SNARE, STUTTER, SWEEP ONLY, **ACID RISE** (the acid opens,
+SQUELCH at the end), **PITCH UP** (the bass and acid rise an octave), **BLACKOUT** (a bar of silence), **TAPE STOP**,
+**HALF TIME**, **TRIBE** (3-3-2, then 16ths, then 32nds), **NOISE** (a wall of noise), RANDOM (any of them). The DROP
+BANK keeps sixteen drops ready.
 
 **Compositions.** AKUSTISCHE INTOXIKATION (Massette pointerolle, CC BY-NC 4.0, 155 BPM, the BOUNCE F# kick) and
 Candy from the lost and found (Massette pointerolle, CC BY-NC 4.0 a strudel.cc track, 150 BPM) come on GENERATOR's last free keys (15, 14) at the first power on. 
@@ -80,7 +90,7 @@ everything, the ARP page), TRI X4 X2 (the kick in triplets, on every 16th, doubl
 and the acid), KIL (the kicks quiet while held).
 
 Everything else is LOAF BREAKER's and still there: the KICK menu (EDIT: twenty kicks, DISTO, TERROR, the KICK LAB),
-the drums, the 64-step sequencer, the FX chain, the MIXER (LFO: BREAK is the bass and acid's fader), SONG's builds and
+the drums, the 64-step sequencer, the FX chain, the MIXER (SYNTH is the bass and acid's fader), SONG's builds and
 drops (ENV), SAVE.
 
 **The drums and SEQ.** The generator writes its hats, claps and snares into the pattern playing (an empty pattern gets
@@ -115,6 +125,8 @@ sh tests/scenarios.sh   # every scenario on the simulator
 | `app/dsp/teuf.c` | The rolling bass, the 303 acid and the generator (platform-free, tested in `tests/engine`) |
 | `app/ui/teuf.c` | Its glue: settings, the variations on the bars, the autopilot, the white keys, HOME's knobs |
 | `app/app.c`, `app/ui/*.c` | The firmware (LOAF BREAKER's, TAWA's changes marked "TAWA") |
+| `MANUAL.md` | The manual, in French |
+| `app/site/` | The installer's look (`theme.css`, `theme.html`) and its pictures |
 | `tools/make_tawa_art.py` | The look ("La chair qui danse"): palette, textures, relics, painted words, splash (`app/art_data.h`) |
 | `.github/workflows/teuf.yml` | CI: engine tests, the FM-1 build and its size, every scenario, sanitizers, a soak |
 
@@ -140,7 +152,14 @@ python3 tools/soak_allnighter.py --minutes 10 --seed 7 > soak.txt   # random pla
 
 ## Licence and credits
 
-MPL-2.0 ([LICENSE](LICENSE)), as LOAF BREAKER, CHOPPAH and fm1-base. TAWA is built on LOAF BREAKER by FLEXOR, on CHOPPAH
-by Laurens Profittlich, on fm1-base by Charles Vestal and felucca-bsp, from Felucca by Leo Kuroshita (Hügelton
-Instruments). Its bass and acid are written from scratch for it. M-VAVE and FM-1 are trademarks of their owners; TAWA
-is not affiliated with M-VAVE, FLEXOR or Laurens Profittlich.
+MPL-2.0 ([LICENSE](LICENSE)). TAWA's bass, acid, generator, SYNTH page, drops and look are its own. Under them it
+stands on other people's work:
+
+- [LOAF BREAKER](https://github.com/FLEXOR-R/loaf-breaker) by FLEXOR: the kick synth, the drums, the sequencer, the
+  effects, the builds and drops, the pages TAWA kept;
+- [CHOPPAH](https://github.com/profikid/fm1-break-choppah) by Laurens Profittlich, which LOAF BREAKER is built on;
+- [fm1-base](https://github.com/charlesvestal/fm1-base) by Charles Vestal and felucca-bsp, from Felucca by Leo
+  Kuroshita (Hügelton Instruments): the platform, the simulator, the installer;
+- the font [Rubik Wet Paint](https://fonts.google.com/specimen/Rubik+Wet+Paint) (SIL OFL 1.1, `tools/fonts/`).
+
+M-VAVE and FM-1 are trademarks of their owners; TAWA is not affiliated with M-VAVE, FLEXOR or Laurens Profittlich.

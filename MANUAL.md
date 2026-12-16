@@ -1,0 +1,137 @@
+# TAWA : mode d'emploi
+
+TAWA transforme le M-VAVE FM-1 en machine à teuf générative : un kick qui tape à la noire, une basse qui roule
+contre lui, une ligne d'acid 303, des charleys, des claps et des caisses claires. Tout part d'une graine (le *seed*)
+et tout bouge tout seul : toutes les 8 mesures quelques notes changent, le filtre de l'acid dérive, et le pilote
+automatique fait monter et tomber des drops. Toi, tu tournes quatre potards et tu appuies sur seize touches.
+
+## Démarrer en une minute
+
+1. Allume le FM-1 : l'écran de départ, puis HOME.
+2. **PLAY** : ça joue. En haut de l'écran, la ligne d'info dit la tonalité, le groove de la basse, le son de l'acid,
+   le pattern et la track ; en dessous, le *roll* montre ce qui joue (kick, charleys, clap, basse, acid), le passé
+   en clair, ce qui arrive en sombre.
+3. **K1 ENERGY** : de maigre à plein (la basse passe d'offbeat à gallop à des doubles croches qui roulent, les
+   charleys et les claps suivent).
+4. **K2 ACID** : la 303 d'étouffée à hurlante.
+5. **Touche blanche 16, DROP** : une montée dès la mesure suivante, puis le drop.
+6. **Touche blanche 1, NEW TRACK** : un nouveau morceau à la prochaine barre de mesure.
+
+## HOME : trois pages
+
+Appuie sur **HOME** pour passer de PERFORM à GENERATOR puis à SYNTH, et revenir.
+
+### PERFORM
+
+| Potard | Ce qu'il fait |
+| --- | --- |
+| K1 ENERGY | l'énergie : le groove de la basse, les charleys, les claps, la saturation |
+| K2 ACID | cutoff, résonance et enveloppe de l'acid ensemble |
+| K3 FILTER | un filtre DJ sur la basse et l'acid (à gauche passe-bas, à droite passe-haut) |
+| K4 DRUM FLT | le même sur la batterie |
+
+### GENERATOR
+
+| Potard | Ce qu'il fait |
+| --- | --- |
+| K1 MUTATION | combien ça change toutes les 8 mesures, et jusqu'où dérive le filtre de l'acid |
+| K2 BASS | le filtre et le punch de la basse |
+| K3 KEY | la tonalité |
+| K4 AUTO DROP | le pilote automatique : off, un drop toutes les 32, 64 ou 128 mesures (PARTY : en plus, un nouveau morceau un drop sur deux) |
+
+**ALGORITHM** sur HOME choisit le groove de la basse : AUTO (selon l'énergie), ROLL, OFFBEAT, GALLOP, BOUNCE. Sur
+GENERATOR il choisit le son de la basse (SYNTH, REESE, FM BASS) ; **SEL + ALGORITHM** le son de l'acid (303, RAVE
+FOLD, FM LEAD, SUPERSAW).
+
+Les touches blanches de GENERATOR sont **tes morceaux** (1 à 15) : un clic sur une touche vide garde le morceau qui
+joue, un clic sur une touche pleine le rejoue (à la barre suivante), tenir 2 s écrase l'ancien, un double clic
+l'efface. La touche 16, **BACK**, revient au morceau d'avant (quatre en mémoire). Tout est gardé dans le FM-1 au
+prochain STOP.
+
+### SYNTH : sculpter l'acid et la basse
+
+Trois onglets, que tu changes avec **ALGORITHM** : ACID, BASS et MOD. Les réglages s'ajoutent par-dessus les
+macros (ENERGY, ACID, BASS) : le milieu ne change rien.
+
+| Onglet | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| ACID | CUTOFF | RESO | ENV MOD | DECAY |
+| BASS | CUTOFF | PUNCH | DECAY | DRIVE |
+| MOD | RATE | DEPTH | DEST | SHAPE |
+
+**MOD** est un LFO calé sur le tempo. RATE va de 1/16 à 32 mesures ; DEPTH 0 le coupe ; DEST choisit ce qu'il
+bouge (ACID CUT, ACID RESO, ACID ENV, BASS CUT) ; SHAPE sa forme (SINE, TRIANGLE, SAW UP, SAW DOWN, SQUARE, RANDOM).
+
+**NEW TRACK** tire tous ces réglages au hasard avec le reste. **NEW ACID** et **NEW BASS** changent les notes mais
+gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page SYNTH.
+
+## Les seize touches blanches (pages de jeu)
+
+| Touche | Nom | |
+| --- | --- | --- |
+| 1 | NEW TRACK | un morceau neuf : acid ou pas, groove de la basse, charleys, caisse claire, clap, potards, tonalité, page SYNTH |
+| 2 | NEW ACID | une autre ligne d'acid, le reste gardé |
+| 3 | NEW BASS | une autre ligne de basse |
+| 4 | NEW DRUMS | d'autres charleys et claps |
+| 5 | ACID | on / off (allumée : on) |
+| 6 | BASS | on / off |
+| 7 | HATS | on / off |
+| 8 | CLAP | clap et caisse claire on / off |
+| 9 | ACID +12 | tenue : l'acid une octave au-dessus |
+| 10 | SQUELCH | tenue : toutes les notes accentuées, le filtre balayé depuis le bas, ça couine |
+| 11 | SLIDE | tenue : chaque note glisse dans la suivante, sans perdre de niveau |
+| 12 | FILL | tenue : roulement de caisse claire et de charleys ; relâchée, la batterie revient comme avant |
+| 13 | ECHO | tenue : l'écho dub |
+| 14 | LOCK | allumée : la musique figée (pas de variation, pas de nouvelle section au drop) |
+| 15 | BREAKDOWN | tenue : kick et basse coupés, l'acid et les charleys restent |
+| 16 | DROP | la montée, puis le drop |
+
+**Les touches noires** : R8 R16 R32 font rouler le kick, DUB, deux touches ARP (seize effets sur tout), TRI X4 X2
+(le kick en triolets, à chaque double croche, doublé), FLT (un filtre jeté sur la basse et l'acid), KIL (les kicks
+coupés tant que tenue).
+
+## Les drops
+
+Dans **SONG** (la page des morceaux) : onglet **BUILD**, K1 choisit le style de la montée ; **DROP BANK** garde
+seize drops tout prêts. Les styles :
+
+| Style | |
+| --- | --- |
+| SNARE ROLL, KICK ROLL, KICK+SNARE | le roulement classique, de caisse claire, de kick, ou les deux |
+| STUTTER | la batterie qui bégaie |
+| SWEEP ONLY | juste le filtre qui monte, la batterie continue |
+| ACID RISE | l'acid qui s'ouvre jusqu'au bout, SQUELCH sur la fin |
+| PITCH UP | la basse et l'acid montent d'une octave en accélérant |
+| BLACKOUT | tout coupé avant le drop, un silence d'une mesure |
+| TAPE STOP | la bande qui ralentit et s'arrête sur la dernière mesure |
+| HALF TIME | la batterie à mi-vitesse |
+| TRIBE | un roulement tribal 3-3-2, puis doubles, puis triples croches |
+| NOISE | un mur de bruit qui monte, l'acid coupée |
+| RANDOM | un style au hasard à chaque drop |
+
+## La batterie et SEQ
+
+Le générateur écrit ses charleys, claps et caisses claires dans le pattern qui joue. Si tu modifies la batterie dans
+SEQ, elle est à toi : les variations, les drops et les potards n'y touchent plus, jusqu'à NEW DRUMS ou NEW TRACK.
+Le kick n'est jamais touché : quatre à la noire seulement si le pattern n'en a pas.
+
+**Les kicks** (KICK › PRESET, ou SEL + PRESETS sur HOME) : HARDTEK, TEKNO A, KICKBASS D#, BOUNCE F# (ceux qui ont une
+tonalité suivent celle du morceau), puis les 909 du synthé. EDIT sur un kick samplé : DRIVE, DISTO, TAIL (sa
+longueur), P DROP (sa hauteur).
+
+## Le look : « La chair qui danse »
+
+Rouge sang séché, bois pourri, écorce, une relique par page (les lèvres, le bouddha, les mains, le OM, l'étoile, la
+rose, les vagues). **SYSTEM › SETUP, K1 BOUNCE** : le fond respire sur le kick (off par défaut).
+
+## Installer
+
+Ouvre la page d'installation dans Chrome ou Edge, le FM-1 branché en USB :
+<https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/>. Le firmware d'origine de M-VAVE se remet de la même façon
+([docs/FLASHING.md](docs/FLASHING.md)). À tes risques, comme tout firmware maison.
+
+## Crédits
+
+TAWA est construit sur LOAF BREAKER de FLEXOR, lui-même sur CHOPPAH de Laurens Profittlich, sur fm1-base de Charles
+Vestal et felucca-bsp, tiré de Felucca de Leo Kuroshita (Hügelton Instruments). La basse, l'acid, le générateur, la
+page SYNTH et le look sont propres à TAWA. Police Rubik Wet Paint (SIL OFL 1.1). Licence MPL-2.0.

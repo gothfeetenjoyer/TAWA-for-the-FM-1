@@ -10,6 +10,7 @@ Sixteen colours, dried blood to bone (ART_PAL); every picture is 4 bits a pixel 
   WORD     the header's word for each part (LIVE, SONG ...), Rubik Wet Paint (tools/fonts, OFL)
   SPLASH   the start (the starburst, the hands, the mouth, the rose, the name dripping)
   DRIP     how far the header drips, column by column
+and for the web (the installer, the site's front page): app/site/tawa_splash.png (SPLASH x3), tawa_bark.png (BARK x4)
 
 The photos are not in the repository (the player's own): python3 tools/make_tawa_art.py PHOTOS_DIR [--preview DIR]
 """
@@ -243,6 +244,10 @@ def main():
     out.append(carr("DRIP", bytes(drip)))
     (ROOT / "app/art_data.h").write_text("\n".join(out) + "\n")
     print("art_data.h written:", (ROOT / "app/art_data.h").stat().st_size, "B of source")
+    site = ROOT / "app/site"             # the installer's and the site's pictures (theme.css, tools/site_index.html)
+    site.mkdir(exist_ok=True)
+    splash.convert("RGB").resize((splash.width * 3, splash.height * 3), Image.NEAREST).save(site / "tawa_splash.png")
+    bark.convert("RGB").resize((bark.width * 4, bark.height * 4), Image.NEAREST).save(site / "tawa_bark.png")
     if prev:
         prev.mkdir(parents=True, exist_ok=True)
         for n, im in (("ground", ground), ("wood", wood), ("bark", bark), ("splash", splash)):
