@@ -44,11 +44,6 @@ extern uint32_t lb_bank_len;
 #define BANK_NSLOTS BANK_SLOTS
 #define BANK_PCM16(s) 0
 #endif
-#if CH_LOGO
-#include "splash_data.h"            /* LOAF BREAKER: the splash and the title (tools/make_egg.py) */
-#include "title_data.h"
-#include "face_data.h"              /* LOAF BREAKER (0.9.30): the face on VINYL BREAK's record (tools/make_face.py) */
-#endif
 
 /* ------------------------------------------------------------------ settings --- */
 #define SET_MAGIC 0x31464554u            /* "TEF1" (TEUF: LOAF BREAKER's CHP7 not read, a TEUF starts on its own
@@ -1023,7 +1018,7 @@ static void settings_defaults(void)
     set.wzoom = 3u;                      /* (the scrolling wave: a bar across, as it was) */
     led_defaults();                      /* (0.9.57: SYSTEM › LIGHTS) */
     bk_defaults();                       /* (LOAF BREAKER: the black keys: CHOPPAH) */
-    set.skin = 0x8Au;                    /* (LOAF BREAKER, 0.240: RED, common.c's SKIN_NEW | SKIN_DEFAULT) */
+    set.skin = 0u;                       /* (TAWA: one look; bit 6 BOUNCE, off) */
 #if defined(PLAT_HOST) && !defined(PLAT_WEB)
     set.novice = 0u;                     /* (TEST: the simulator's scenarios and the manual's screens see it all: EXPERT;
                                           * a scenario turns GLO MORE's K1 for BEGINNER) */
@@ -1134,7 +1129,6 @@ static uint32_t snap_index(void) { return set.snap && set.snap <= SNAPS ? set.sn
 
 static void skin_apply(uint32_t s);    /* (ui/common.c) */
 static void tf_boot(void);              /* (TEUF: ui/teuf.c) */
-static uint32_t skin_old(uint32_t s); /* (ui/common.c: an older save's skin, 0..17, to the 1.0's) */
 /* LOAF BREAKER: the FX chain's part of settings_apply (its four slots and the kick's two, their extras), and the
  * kick's (its layers, SYNTH, MORPH, CLEAN SUB, BASS, EQ, the ARP's REESE in its key): a knob of theirs applies them
  * alone (changed_fx, changed_kick) */
@@ -2412,9 +2406,6 @@ void app_init(void)
             set.novice = 0u;             /* (TEST: a save from before the MODE: its owner knows the way, EXPERT) */
         if (set.magic == SET_MAGIC && sz <= (int)offsetof(settings_t, tut))
             set.tut = 0u;
-        if (set.magic == SET_MAGIC && !(set.skin & 0x80u))   /* (LOAF BREAKER, 0.237: a save from before the 1.0's
-                                          * skins: its place in the 18 before, the nearest kept) */
-            set.skin = (uint8_t)(0x80u | skin_old(set.skin));
         if (set.pxv != PX_OK) {          /* (LOAF BREAKER: a save from before the drums' extras: smem the MELODY's
                                           * leftovers, cleared) */
             memset(set.smem, 0, sizeof set.smem);

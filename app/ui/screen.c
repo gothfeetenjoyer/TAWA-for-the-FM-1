@@ -33,7 +33,6 @@ static const char *hdr_brk_name(void)
     return t;
 }
 static const uint8_t MARK_H[16] = {30, 12, 26, 10, 34, 14, 11, 20, 12, 22, 28, 24, 34, 10, 13, 22};
-#include "pp_wave.h"                     /* (LOAF BREAKER: PRESS PLAY's picture, tools/make_pp_wave.py) */
 static void mark(int32_t y0, uint32_t shown, const uint8_t (*px)[BLK_W])
 {
     uint32_t k, c;
@@ -87,11 +86,9 @@ static void version_text(char *t)
 }
 
 
-/* GLOUPI BREAKS: a grey picture (tools/make_egg.py: a byte a run, bits 0-3 the grey, 4-7 the length less one) at
- * x0, y0 on the screen, w x h, in strips of 60 rows, each the screen's width (its sides black) */
+/* the start-up glitch (splash_draw) */
 static int32_t gl_amt;                   /* LOAF BREAKER TEST: the start-up glitch: how far rows jump (0: none), its seed */
 static uint32_t gl_seed;
-static int32_t gl_band = -1;             /* (LOAF BREAKER: VHS: the tracking band's top row, -1 none) */
 static int32_t gl_shift(int32_t row)     /* a band of rows: shifted, or not (a third of the bands) */
 {
     uint32_t h = ((uint32_t)row / 5u + gl_seed) * 2654435761u;
@@ -99,152 +96,92 @@ static int32_t gl_shift(int32_t row)     /* a band of rows: shifted, or not (a t
         return 0;
     return (int32_t)((h >> 8) % (uint32_t)(2 * gl_amt + 1)) - gl_amt;
 }
-static void grey_draw(const uint8_t *rle, uint32_t len, const uint16_t *pal, int32_t w, int32_t h, int32_t x0,
-                      int32_t y0)
+
+
+
+/* TAWA: a word of art_data.h's (Rubik Wet Paint) at x, y in colour c */
+static void cv_word(int32_t x, int32_t y, uint32_t wd, uint16_t c)
 {
-    int32_t r, sh;
-    for (r = 0; r < h; r += sh) {
-        uint32_t i;
-        int32_t x = 0, row = 0;
-        sh = h - r < 60 ? h - r : 60;
-        cv_begin(240, (uint32_t)sh, C_BLACK);
-        for (i = 0; i < len && row < r + sh; i++) {
-            uint32_t b = rle[i], c = b & 15u;
-            int32_t n = (int32_t)(b >> 4) + 1;
-            if (c && row >= r) {
-                int32_t g = gl_shift(row);   /* (the glitch: the band shifted, its light greyed) */
-                cv_rect(x0 + x + g, row - r, n, 1, g ? (g & 1 ? RGB(150, 150, 156) : pal[c]) : pal[c]);
-            }
-            x += n;
-            if (x >= w) {
-                x = 0;
-                row++;
-            }
-        }
-        if (gl_amt) {                    /* (LOAF BREAKER: VHS: the tracking band rolling down, a smear of grey
-                                          * noise, the row above it dark; specks here and there) */
-            int32_t k;
-            for (k = 0; k < sh; k++) {
-                int32_t row = r + k, in = row >= gl_band && row < gl_band + 7;
-                uint32_t hsh = ((uint32_t)row * 2246822519u) ^ (gl_seed * 3266489917u), m;
-                if (row == gl_band - 1)
-                    cv_rect(0, k, 240, 1, C_BLACK);
-                for (m = 0; m < (in ? 26u : 2u); m++) {
-                    uint32_t q = (hsh += 0x9E3779B9u) * 2654435761u, lv = 90u + (q >> 25);
-                    cv_rect((int32_t)((q >> 8) % 240u), k, in ? 2 + (int32_t)((q >> 4) & 7u) : 1, 1,
-                            RGB(lv, lv, lv + 6u));
-                }
-            }
-        }
-        cv_blit(0, (uint32_t)(y0 + r));
+    uint32_t r, k, w = WORD[wd].w, bpr = (w + 7u) >> 3;
+    const uint8_t *p = WORD_BITS + WORD[wd].at;
+    for (r = 0; r < WORD[wd].h; r++)
+        for (k = 0; k < w; k++)
+            if (p[r * bpr + (k >> 3)] & 0x80u >> (k & 7u))
+                cv_pset(x + (int32_t)k, y + (int32_t)r, c);
+}
+static int word_of(const char *s)        /* (the header's word for a domain, -1 none) */
+{
+    static const char *const N[WD_TAWA] = {"LIVE", "SONG", "SOUNDS", "MIX", "EFFECTS", "SYSTEM", "PATTERN", "ARP",
+                                           "KICK", "DRUMS"};
+    uint32_t i, k;
+    for (i = 0; i < WD_TAWA; i++) {
+        for (k = 0; N[i][k] && N[i][k] == s[k]; k++)
+            ;
+        if (!N[i][k] && !s[k])
+            return (int)i;
     }
+    return -1;
 }
-
-
-
-/* fm1-base's first screen at power-on, while the breaks are decoded (APP_SPLASH): the mark and the name (LOAF
- * BREAKER: its picture, nearly the whole screen, the version at the top right; held 1.5 s, app_frame) */
+/* fm1-base's first screen at power-on (APP_SPLASH): TAWA's picture (art_data.h SPLASH_4B: the starburst, the hands,
+ * the mouth, the rose, the name dripping), the version at the top right; held 1.5 s (app_frame), its rows jumping as
+ * it settles, its red off */
 static uint32_t splash_t;                /* when it was drawn (0: gone) */
-static void splash_glitch(uint32_t age)  /* LOAF BREAKER TEST: the start-up picture, its rows jumping, settling by 700 ms */
+static void splash_draw(uint32_t age)
 {
-#if CH_LOGO
-    gl_amt = age < 700u ? (int32_t)((700u - age) * 24u / 700u) + 1 : 0;
+    uint32_t r, x, band;
+    int32_t amt = age < 700u ? (int32_t)((700u - age) * 12u / 700u) : 0;
+    gl_amt = amt;
     gl_seed = age / 40u;
-    sfx_splash_d = (uint8_t)(2 + gl_amt / 4);   /* (LOAF BREAKER: its red off, the more as it jumps) */
-    gl_band = age < 700u ? (int32_t)(age * (uint32_t)SPLASH_H / 560u) - 8 : -1;   /* (rolling down the picture) */
-    grey_draw(SPLASH_RLE, sizeof SPLASH_RLE, SPLASH_PAL, SPLASH_W, SPLASH_H, (240 - SPLASH_W) / 2, 240 - SPLASH_H);
+    sfx_splash_d = (uint8_t)(amt ? 2 + amt / 4 : 255);
+    for (band = 0; band < 4u; band++) {
+        cv_begin(240, 60, C_BLACK);
+        for (r = 0; r < 60u; r++) {
+            uint32_t y = band * 60u + r;
+            int32_t g = gl_shift((int32_t)y);
+            for (x = 0; x < 240u; x++) {
+                int32_t sx = (int32_t)x - g;
+                cv_px[r * 240u + x] = swap16(ART_PAL[sx < 0 || sx >= 240 ? A_BLOOD0 : art4(SPLASH_4B, 240u, (uint32_t)sx, y)]);
+            }
+        }
+        if (!band) {
+            char t[24];
+            version_text(t);
+            cv_text(234 - text_w(&FONT_T, t), 1, &FONT_T, t, C_GRAY);
+        }
+        cv_blit(0, band * 60u);
+    }
     gl_amt = 0;
-    gl_band = -1;
     sfx_splash_d = 0u;
-#else
-    (void)age;
-#endif
 }
+static void splash_glitch(uint32_t age) { splash_draw(age); }
 void app_splash(void)
 {
-    lcd_fill(0, 0, 240, 240, C_BLACK);
-#if CH_LOGO
-    sfx_splash_d = 2u;                   /* (LOAF BREAKER: the picture's red two pixels off) */
-    grey_draw(SPLASH_RLE, sizeof SPLASH_RLE, SPLASH_PAL, SPLASH_W, SPLASH_H, (240 - SPLASH_W) / 2, 240 - SPLASH_H);
-    sfx_splash_d = 0u;
-    {
-        char t[24];                     /* (a TEST's "0.268 TEST 12" too) */
-        version_text(t);
-        cv_begin(240, 240 - SPLASH_H, C_BLACK);
-        cv_text(234 - text_w(&FONT_T, t), 1, &FONT_T, t, C_GRAY);
-        cv_blit(0, 0);
-    }
+    splash_draw(0u);
     splash_t = plat_ms() | 1u;
-#else
-    cv_begin(240, 60, C_BLACK);
-    mark(10, 16u, 0);
-    cv_blit(0, 50);
-    cv_begin(240, 56, C_BLACK);
-    title(0);
-    cv_blit(0, 118);
-    {
-        char t[24];
-        version_text(t);
-        cv_begin(240, 20, C_BLACK);
-        cv_text((240 - text_w(&FONT_T, t)) / 2, 2, &FONT_T, t, C_GRAY);
-        cv_blit(0, 210);
-    }
-#endif
 }
 
-static void intro_draw(uint32_t now)
+static void intro_draw(uint32_t now)       /* TAWA: PRESS PLAY, the name dripping over the lips' relic */
 {
-    uint32_t shown = (now - ui.intro_t0) / INTRO_STEP + 1u;
     char t[32];
-    if (shown > 16u)
-        shown = 16u;
-    if (!ui.intro_drawn)                 /* GLOUPI BREAKS: the splash's picture away first (this screen draws in bands) */
-        lcd_fill(0, 0, 240, 240, C_BLACK);
-    if (shown != ui.intro_drawn) {       /* LOAF BREAKER: a bar of APACHE with the kick on 1 and 9 through SUB DRIVE,
-                                          * as the CDJ view draws it (pp_wave.h: the lows red, the mids green, the highs
-                                          * blue), across the screen, nearly as tall as it goes, coming in a step at a
-                                          * time, clean of the screen effects */
-        uint32_t x, band;
-        ui.intro_drawn = (uint8_t)shown;
-        for (band = 0; band < 2u; band++) {   /* (y 38..110, two bands of 36 about y 74) */
-            cv_begin(240, 36, C_BLACK);
-            for (x = 0; x < shown * 15u && x < 240u; x++) {
-                const uint8_t *v = PP_WAVE[x];
-                uint32_t m = v[0] > v[1] ? v[0] : v[1], br = 110u + (uint32_t)v[3] * 145u / 255u;
-                int32_t h = (int32_t)((uint32_t)v[3] * 32u / 255u);
-                if (v[2] > m)
-                    m = v[2];
-                if (m && h)
-                    cv_rect((int32_t)x, 36 - (int32_t)band * 36 - h, 1, 2 * h + 1,
-                            RGB(v[0] * 255u / m * br / 255u, v[1] * 255u / m * br / 255u, v[2] * 255u / m * br / 255u));
-            }
-            sfx_splash_d = 255u;         /* (no screen effect on it: its colours clean) */
-            cv_blit(0, 38u + band * 36u);
-            sfx_splash_d = 0u;
+    (void)now;
+    if (!ui.intro_drawn || ui.redraw & RG_HEAD) {
+        uint32_t band;
+        ui.intro_drawn = 16u;
+        for (band = 0; band < 4u; band++) {
+            int32_t y0 = (int32_t)band * 60;
+            cv_begin(240, 60, C_BLACK);
+            cv_oy = -y0;
+            version_text(t);
+            cv_text((240 - text_w(&FONT_T, t)) / 2, 34, &FONT_T, t, C_GRAY);
+            cv_word((240 - (int32_t)WORD[WD_TAWA].w) / 2 + 3, 66, WD_TAWA, ART_PAL[A_BLOOD0]);
+            cv_word((240 - (int32_t)WORD[WD_TAWA].w) / 2, 62, WD_TAWA, C_HI);
+            cv_text((240 - text_w(&FONT_XS, "FREE PARTY TECHNO")) / 2, 150, &FONT_XS, "FREE PARTY TECHNO", C_WHITE);
+            cv_text((240 - text_w(&FONT_B, "PRESS PLAY")) / 2, 172, &FONT_B, "PRESS PLAY", C_HI);
+            cv_text((240 - text_w(&FONT_T, "BUILT ON LOAF BREAKER BY FLEXOR")) / 2, 222, &FONT_T,
+                    "BUILT ON LOAF BREAKER BY FLEXOR", C_DIM);
+            cv_oy = 0;
+            cv_blit(0, (uint32_t)y0);
         }
-    }
-    if (ui.redraw & RG_HEAD) {
-        const brk_break_t *b = brk_get_break();
-        cv_begin(240, 20, C_BLACK);      /* the version, at the top */
-        version_text(t);
-        cv_text((240 - text_w(&FONT_T, t)) / 2, 2, &FONT_T, t, C_GRAY);
-        cv_blit(0, 16);
-#if CH_LOGO                              /* LOAF BREAKER: its lettering */
-        grey_draw(TITLE_RLE, sizeof TITLE_RLE, TITLE_PAL, TITLE_W, TITLE_H, (240 - TITLE_W) / 2, 114);
-#else
-        cv_begin(240, 56, C_BLACK);
-        title(0);
-        cv_blit(0, 118);
-#endif
-        cv_begin(240, 50, C_BLACK);
-        t[0] = 0;
-        (void)b;
-        text_cat(t, "FREE PARTY TECHNO");   /* (TEUF: what it plays, no break's name) */
-        cv_text((240 - text_w(&FONT_XS, t)) / 2, 2, &FONT_XS, t, C_GRAY);
-        cv_text((240 - text_w(&FONT_T, "PRESS PLAY")) / 2, 20, &FONT_T, "PRESS PLAY", C_AMB);
-        cv_text((240 - text_w(&FONT_T, "BASED ON LOAF BREAKER BY FLEXOR")) / 2, 36, &FONT_T,
-                "BASED ON LOAF BREAKER BY FLEXOR", C_DIM);
-        cv_blit(0, 190);
         ui.redraw = 0u;
     }
 }
@@ -395,86 +332,128 @@ static void draw_batt(int32_t x, int b)
         cv_rect(x + 2, 15 - i * 4, BATT_W - 4, 3, b <= 1 ? BATT_LOW : C_HI);
 }
 
+static void page_name(char *t);
+static const char *dom_name(void);
+static int32_t text_fit(int32_t x, int32_t y, int32_t room, const char *s, uint16_t c)   /* (FONT_B, or XS, or cut) */
+{
+    char u[48];
+    uint32_t n = 0u;
+    if (text_w(&FONT_B, s) <= room)
+        return cv_text(x, y, &FONT_B, s, c);
+    while (s[n] && n < sizeof u - 1u) {
+        u[n] = s[n];
+        n++;
+    }
+    u[n] = 0;
+    while (n && text_w(&FONT_XS, u) > room)
+        u[--n] = 0;
+    return cv_text(x, y + 3, &FONT_XS, u, c);
+}
+
+/* the header (TAWA): on the rotten wood, the domain's word dripping, the page and its part in bile; or a message for a
+ * moment; the tempo at the right, a play mark, the level meter (draw_meter) between */
 static void draw_head(const brk_status_t *st, const brk_break_t *b, uint32_t now)
 {
-    char t[24];
+    char t[48];
+    (void)b;
     cv_begin(240, 28, C_BLACK);
-    ui.meter_x = 0;
+    ui.meter_x = 126;
     if (now < ui.msg_until) {
-        int32_t x = cv_text(8, 6, &FONT_B, ui.msg[0], C_WHITE);
-        cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
+        int32_t x = text_fit(6, 6, 118, ui.msg[0], C_WHITE);
+        if (x < 118)
+            text_fit(x + 6, 6, 120 - x, ui.msg[1], C_HI);
     } else {
-        if (st->playing) {               /* a play triangle, or a stop square */
-            int32_t r;
-            for (r = 0; r < 6; r++)
-                cv_rect(8 + r, 8 + r, 1, 13 - 2 * r, C_HI);
-        } else
-            cv_rect(8, 9, 10, 10, C_DIM);
-        {                                /* the break, the pattern (> one queued), REC */
-            int32_t x = cv_text(24, 6, &FONT_B, b ? hdr_brk_name() : "SYNTH",   /* (amber: still to come) */
-                                brk_next >= 0 ? C_AMB : C_WHITE);
-            t[0] = 'P';
-            int_text((int32_t)pat_cur() + 1, t + 1);
-            if (pat_next >= 0)
-                text_cat(t, ">");
-            x = cv_text(x + 6, 10, &FONT_T, t, pat_next >= 0 ? C_AMB : C_GRAY);
-            if (ui.trk_on) {             /* LOAF BREAKER: a track playing: "T1" */
-                t[0] = 'T';
-                int_text((int32_t)set.trk + 1, t + 1);
-                x = cv_text(x + 5, 10, &FONT_T, t, C_HI);
-            }
-            if (ui.rec)
-                cv_text(x + 5, 10, &FONT_T, "REC", C_AMB);
+        int w = word_of(dom_name());
+        int32_t x = 5;
+        if (w >= 0) {
+            int32_t y = (28 - (int32_t)WORD[w].h) / 2;
+            cv_word(x + 1, y + 1, (uint32_t)w, ART_PAL[A_BLOOD0]);   /* (its shadow: it reads on the wood) */
+            cv_word(x, y, (uint32_t)w, C_WHITE);
+            x += (int32_t)WORD[w].w + 6;
         }
-        tenths_text(set.tempo_x10, t);
-        cv_text(222 - text_w(&FONT_B, t), 6, &FONT_B, t,   /* (LOAF BREAKER: 10 left, the battery's room; TEST: white
-                                          * on each beat) */
-                st->playing && st->bar16 >= 0 && !(st->bar16 & 3) ? C_WHITE : C_HI);
-        ui.meter_x = (int16_t)(218 - text_w(&FONT_B, t) - text_w(&FONT_T, "BPM") - 12);   /* left of BPM */
-        cv_text(218 - text_w(&FONT_B, t) - text_w(&FONT_T, ext_active() ? "EXT" : "BPM"), 10, &FONT_T,
-                ext_active() ? "EXT" : "BPM", ext_active() ? C_AMB : C_GRAY);
+        page_name(t);
+        text_fit(x, 6, 122 - x, t, C_HI);
     }
+    if (st->playing) {                   /* a play triangle, or a stop square */
+        int32_t r;
+        for (r = 0; r < 6; r++)
+            cv_rect(138 + r, 8 + r, 1, 13 - 2 * r, C_HI);
+    } else
+        cv_rect(138, 9, 9, 10, C_DIM);
+    cv_text(149, 10, &FONT_T, ext_active() ? "EXT" : "BPM", ext_active() ? C_AMB : C_GRAY);
+    tenths_text(set.tempo_x10, t);
+    cv_text(224 - text_w(&FONT_B, t), 6, &FONT_B, t,
+            st->playing && st->bar16 >= 0 && !(st->bar16 & 3) ? C_HI : C_WHITE);   /* (bile on each beat) */
     draw_batt(229, plat_battery());      /* LOAF BREAKER: the battery (CHOPPAH 1.0's), always at the right end */
-    cv_rect(0, 27, 240, 1, now - ui.kick_t < 90u ? C_HI : C_LINE);   /* (TEST: lit on each kick) */
-    if (st->playing && st->bar16 >= 0)   /* (TEST: the bar's beats, four ticks under the header, the one now lit) */
+    cv_rect(0, 27, 240, 1, now - ui.kick_t < 90u ? C_HI : ART_PAL[A_BLOOD0]);   /* (lit on each kick) */
+    if (st->playing && st->bar16 >= 0)   /* (the bar's beats, four ticks, the one now lit) */
         cv_rect(2 + (st->bar16 >> 2) * 60, 26, 56, 1, C_GRAY);
     cv_blit(0, 0);
 }
 
-/* the whole break: its waveform, the slice markers, the slice sounding lit, the playhead (44 rows, under the tab
- * bar) */
+/* TAWA: what plays, under the tabs (44 rows; the break's waveform was here, empty since the break is the clock alone):
+ * a line of what the track is (its key, the bass's groove, the sounds, the pattern, a track, REC; at the right a build,
+ * the drop to come, or the bar), and the last two bars and the next one rolling under a playhead: the kick, the hats,
+ * the claps and snares, the bass, the acid at its notes (accents taller, slides joined); played bright, to come dark */
 static void draw_wave(const brk_status_t *st, const brk_break_t *b)
 {
-    uint32_t i;
+    static const int32_t HEAD = 158, SW = 5;   /* (the playhead's x, a step's width) */
+    char t[40], u[12];
+    int32_t d, now = st->bar64 >= 0 ? st->bar64 : 0;
+    uint32_t f = set2.tf[TS_FLAGS];
+    const tf_pat_t *pb = tf_playing(TF_BASS), *pa = tf_playing(TF_ACID);
+    (void)b;
     cv_begin(240, 44, C_BLACK);
-    if (b && b->len) {
-        int32_t lit_a = -1, lit_z = -1;
-        if (st->slice >= 0) {
-            lit_a = (int32_t)(b->slice[st->slice] * 240u / b->len);
-            lit_z = (int32_t)(b->slice[st->slice + 1] * 240u / b->len);
-            cv_rect(lit_a, 1, lit_z - lit_a, 42, C_BLOCK);
-            if (set.gate && set.gate < 100u && st->key < 0)   /* gated: only the part that sounds lit */
-                lit_z = lit_a + ((lit_z - lit_a) * (int32_t)set.gate + 99) / 100;
-        }
-        if (strip_style() == SS_GREY)    /* (GREY: as it always was, the peaks) */
-            for (i = 0; i < 240u; i++) {
-                int32_t h = wave_px[i] * 5 / 6;
-                cv_rect((int32_t)i, 22 - h, 1, 2 * h + 1, (int32_t)i >= lit_a && (int32_t)i < lit_z ? C_HI : C_DIM);
-            }
-        else {                           /* (0.9.70, FLEXOR: in colour, by its level as heard; the beats behind, the
-                                          * bar's first brighter; out of the slice sounding a little darker) */
-            uint32_t nb = (b->bars ? b->bars : 2u) * 4u, k;
-            for (k = 1u; k < nb; k++)
-                cv_rect((int32_t)(k * 240u / nb), 6, 1, 38, k % 4u ? C_LINE : C_DIM);
-            for (i = 0; i < 240u; i++)
-                wave_col((int32_t)i, 22, wave_b[i][0], wave_b[i][1], wave_b[i][2], wave_b[i][3],
-                         (int32_t)i >= lit_a && (int32_t)i < lit_z ? 255u : 185u, SS_WS[strip_style()], 0);
-        }
-        for (i = 1; i < b->nslices; i++)
-            cv_rect((int32_t)(b->slice[i] * 240u / b->len), 0, 1, 5, C_GRAY);
-        if (st->slice >= 0)
-            cv_rect((int32_t)((uint32_t)st->pos * 240u / b->len), 0, 1, 44, C_WHITE);
+    t[0] = 0;
+    text_cat(t, TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
+    text_cat(t, " / ");
+    text_cat(t, TFB_NAME[set2.tf[TS_STYLE] % TFB_N]);
+    text_cat(t, " / ");
+    text_cat(t, f & TFF_ACID_OFF ? "NO ACID" : TF_ASND_NAME[set2.tf[TS_SMP] >> 6]);
+    text_cat(t, " / P");
+    int_text((int32_t)pat_cur() + 1, t + text_n(t));
+    if (pat_next >= 0)
+        text_cat(t, ">");
+    if (ui.trk_on) {
+        text_cat(t, " / T");
+        int_text((int32_t)set.trk + 1, t + text_n(t));
     }
+    cv_text(4, 0, &FONT_T, t, C_GRAY);
+    u[0] = 0;
+    if (build_p >= 0.0f) {
+        text_cat(u, "BUILD ");
+        int_text((int32_t)(build_p * 100.0f), u + text_n(u));
+        text_cat(u, "%");
+    } else if (ui.rec)
+        text_cat(u, "REC");
+    else if (st->playing) {
+        int_text((int32_t)(st->bar % 999u) + 1, u);
+        text_cat(u, ".");
+        int_text(st->bar16 >= 0 ? st->bar16 / 4 + 1 : 1, u + text_n(u));
+    }
+    cv_text(236 - text_w(&FONT_T, u), 0, &FONT_T, u, build_p >= 0.0f || ui.rec ? C_HI : C_WHITE);
+    for (d = -HEAD / SW; d <= (240 - HEAD) / SW; d++) {
+        uint32_t n = (uint32_t)(now + d + 6400) & 63u, s = n & 15u, bar = n >> 4, ab, bs;
+        int32_t x = HEAD + d * SW;
+        int past = d <= 0 && st->playing;
+        if (drum_now[DR_KICK][bar] >> s & 1u)
+            cv_rect(x, 13, 4, 4, past ? C_WHITE : C_LINE);
+        if (drum_now[DR_HAT][bar] >> s & 1u)
+            cv_rect(x + 1, 19, 2, 3, past ? C_GRAY : C_LINE);
+        if ((drum_now[DR_CLAP][bar] | drum_now[DR_SNARE][bar]) >> s & 1u)
+            cv_rect(x, 23, 4, 3, past ? ART_PAL[A_FLESH] : C_LINE);
+        bs = pb->len >= 1u && pb->len <= TF_STEPS ? n % pb->len : s;
+        if (!(f & TFF_BASS_OFF) && pb->fl[bs] & TF_ON)
+            cv_rect(x, 28, SW - 1, 3, past ? ART_PAL[A_RUST] : ART_PAL[A_BORD2]);
+        ab = pa->len >= 1u && pa->len <= TF_STEPS ? n % pa->len : s;
+        if (!(f & TFF_ACID_OFF) && pa->fl[ab] & TF_ON) {
+            int32_t nt = pa->note[ab], y = 41 - (nt < -12 ? -12 : nt > 24 ? 24 : nt + 12) / 4;
+            int acc = (pa->fl[ab] & TF_ACC) != 0u;
+            cv_rect(x, y - acc, pa->fl[ab] & TF_SLIDE ? SW : SW - 1, 2 + acc,
+                    past ? (acc ? C_HI : ART_PAL[A_PUS]) : ART_PAL[A_BILE2]);
+        }
+    }
+    cv_rect(HEAD + SW, 12, 1, 32, C_HI);   /* (the playhead: after the step now) */
     cv_blit(0, 44);
 }
 
