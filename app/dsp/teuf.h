@@ -55,6 +55,8 @@ void tf_set(const tf_sound_t *s);
 void tf_speed(float sp);
 /* main loop: voice v's pattern, in at the next bar line (at once while stopped) */
 void tf_pattern(uint32_t v, const tf_pat_t *p);
+/* main loop: voice v's pattern playing (to show it) */
+const tf_pat_t *tf_playing(uint32_t v);
 /* the audio interrupt: n samples ADDED into out; the steps begun in this block at off[] (rising), their place in four
  * bars idx[] (0..63, as brk_step_events gives them); step_len a 16th in samples */
 void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, uint32_t ne, float step_len,

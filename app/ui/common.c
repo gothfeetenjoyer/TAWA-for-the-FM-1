@@ -17,8 +17,8 @@ static const char *const CDJ_ZNAME[CDJ_ZN] = {"1/2 BAR", "2/3 BAR", "5/6 BAR", "
  * VHS: bands that slip sideways, more on a kick; GRAIN: specks that move; RGB: the red a few pixels off the rest;
  * SHAKE: the strip pushed aside on a kick, hard at the drop; STROBE: the colours turned over at the drop (and on the
  * kicks, past half); 8-BIT: fewer colours. The kick and the drop are seen through kick_hit_n and build_p (app.c) */
-enum { SFX_OFF, SFX_CRT, SFX_VHS, SFX_GRAIN, SFX_RGB, SFX_SHAKE, SFX_STROBE, SFX_8BIT, SFX_RAIN, SFX_N };
-static const char *const SFX_NAME[SFX_N] = {"OFF", "CRT", "VHS", "GRAIN", "RGB", "SHAKE", "STROBE", "8-BIT", "LOAF LORD"};
+enum { SFX_OFF, SFX_CRT, SFX_VHS, SFX_GRAIN, SFX_RGB, SFX_SHAKE, SFX_STROBE, SFX_8BIT, SFX_N };
+static const char *const SFX_NAME[SFX_N] = {"OFF", "CRT", "VHS", "GRAIN", "RGB", "SHAKE", "STROBE", "8-BIT"};
 static uint32_t sfx_rand(void)
 {
     static uint32_t x = 0x9E3779B9u;
@@ -66,71 +66,6 @@ static int sfx_live(uint32_t now)       /* a kick's or a drop's moment of SHAKE,
     return ((SFX_ON(SFX_SHAKE) || SFX_ON(SFX_VHS)) && (km || dm)) ||
            (SFX_ON(SFX_STROBE) && ((set.sfx_drop && sd < sfx_win(160u)) || (set.sfx_kick > 50u && km)));
 }
-/* LOAF BREAKER (0.9.87, FLEXOR: "LOAF RAIN, une pluie de loaf lord pixélisés ... pleuvoir et rebondir ... tomberont en bas
- * de l'écran après leur premier rebond"; then "moins pixélisées": his choice C): SCREEN FX's eighth (LOAF LORD on the screen, FLEXOR), LOAF LORDS falling
- * from the top, bouncing once on the screen's bottom, then through it. Each the LOAF LORD's face (the VST's
- * loaflord_face.png, its shadows lifted, the whole face from the dome to the chin, the mouth
- * centred: FLEXOR, "il manque un bout du bas de son visage"; its outline the photo's own, the dome over the slice:
- * "moins droits, comme sur le dessin original"; under the
- * crust its right side the left's mirror, the dip under the cheek too: "exactement comme le coté gauche",
- * "mirror aussi le renfoncement", a pixel lower: "un tout petit peu plus bas"), 32 x 32 at the screen's own pixels, 4 bits a pixel (0 none, 1..15 a tone of
- * LOAF_PAL from near black to bone; LOAF_PX's rows of 16 bytes, the left pixel the low bits; 512 B), drawn over every
- * strip in crt_blit (under the other effects); main.c's rain_frame moves them and redraws the parts of the screen they
- * cross. AMOUNT a steady rain (0: none), ON A KICK a loaf a kick at that chance, AT THE DROP a burst. RAM only */
-static const uint16_t LOAF_PAL[15] = {0x1081u, 0x20E2u, 0x3164u, 0x41C5u, 0x5A47u, 0x6AC8u, 0x7B2Au, 0x8BABu, 0x9C2Du, 0xACB0u, 0xB532u, 0xC5B4u, 0xD636u, 0xE6B8u, 0xEF3Au};
-static const uint8_t LOAF_PX[512] = {
-    0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x11u, 0x11u, 0x11u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
-    0x00u, 0x00u, 0x00u, 0x00u, 0x10u, 0x11u, 0x54u, 0x55u, 0x55u, 0x11u, 0x11u, 0x00u, 0x00u, 0x00u, 0x00u, 0x00u,
-    0x00u, 0x00u, 0x00u, 0x10u, 0x71u, 0xA9u, 0xCBu, 0xCCu, 0xBCu, 0x9Au, 0x57u, 0x11u, 0x00u, 0x00u, 0x00u, 0x00u,
-    0x00u, 0x00u, 0x00u, 0x91u, 0xECu, 0xFFu, 0xEFu, 0xEEu, 0xEEu, 0xEEu, 0xCEu, 0x79u, 0x01u, 0x00u, 0x00u, 0x00u,
-    0x00u, 0x00u, 0x11u, 0xEDu, 0xEFu, 0xEEu, 0xDDu, 0xDDu, 0xDDu, 0xEEu, 0xFEu, 0xDEu, 0x1Bu, 0x01u, 0x00u, 0x00u,
-    0x00u, 0x10u, 0xEAu, 0xFFu, 0xDEu, 0xCDu, 0xCCu, 0xCCu, 0xCCu, 0xDCu, 0xEDu, 0xEEu, 0xEEu, 0x1Au, 0x00u, 0x00u,
-    0x00u, 0x91u, 0xFEu, 0xEEu, 0xCDu, 0xCCu, 0xBBu, 0xBBu, 0xBBu, 0xCBu, 0xCCu, 0xEDu, 0xFEu, 0xDEu, 0x01u, 0x00u,
-    0x00u, 0xD1u, 0xEFu, 0xDDu, 0xCCu, 0xBBu, 0xAAu, 0xAAu, 0xAAu, 0xAAu, 0xBBu, 0xCCu, 0xEDu, 0xDFu, 0x1Cu, 0x00u,
-    0x10u, 0xEAu, 0xDEu, 0xBCu, 0xBBu, 0xAAu, 0xAAu, 0x99u, 0x9Au, 0x9Au, 0xB9u, 0xBBu, 0xDCu, 0xEDu, 0xADu, 0x01u,
-    0x10u, 0xEDu, 0xCDu, 0xBBu, 0xABu, 0xAAu, 0x99u, 0x99u, 0x99u, 0x98u, 0x88u, 0xA8u, 0xCBu, 0xDCu, 0xBEu, 0x01u,
-    0x10u, 0xECu, 0xCDu, 0x7Au, 0x88u, 0x66u, 0x65u, 0x88u, 0x88u, 0x88u, 0x99u, 0x78u, 0xA8u, 0xCBu, 0xCEu, 0x01u,
-    0x10u, 0xCBu, 0xBBu, 0x8Au, 0x76u, 0x57u, 0x63u, 0x87u, 0x66u, 0x86u, 0xAAu, 0x9Au, 0x99u, 0xBAu, 0xBCu, 0x01u,
-    0x10u, 0xC9u, 0x7Au, 0x76u, 0x33u, 0x84u, 0x67u, 0xA9u, 0x37u, 0x76u, 0x76u, 0x89u, 0x99u, 0xA9u, 0xBBu, 0x01u,
-    0x10u, 0xA7u, 0x9Bu, 0x26u, 0x21u, 0x36u, 0x97u, 0x99u, 0x69u, 0x15u, 0x21u, 0x64u, 0x95u, 0xBAu, 0x8Au, 0x01u,
-    0x00u, 0xB1u, 0xCCu, 0x68u, 0x44u, 0x67u, 0x96u, 0x78u, 0x99u, 0x45u, 0x32u, 0x32u, 0x96u, 0xAAu, 0x19u, 0x00u,
-    0x00u, 0xB1u, 0xDEu, 0xACu, 0x99u, 0x98u, 0xAAu, 0x68u, 0x89u, 0x87u, 0x77u, 0x57u, 0xBAu, 0xBBu, 0x16u, 0x00u,
-    0x00u, 0xC1u, 0xEEu, 0xDEu, 0xBBu, 0xCCu, 0xACu, 0x89u, 0xA9u, 0x9Au, 0x68u, 0xB7u, 0xDDu, 0xACu, 0x14u, 0x00u,
-    0x00u, 0xB1u, 0xDDu, 0xCDu, 0xBCu, 0xABu, 0xBAu, 0xBBu, 0xBAu, 0xCCu, 0xBBu, 0xDBu, 0xCCu, 0xBCu, 0x16u, 0x00u,
-    0x00u, 0xA1u, 0xBBu, 0xABu, 0x78u, 0x97u, 0xBBu, 0xBBu, 0xBBu, 0xACu, 0xAAu, 0xBBu, 0xCCu, 0xBBu, 0x15u, 0x00u,
-    0x00u, 0x91u, 0x99u, 0x89u, 0x56u, 0x56u, 0x96u, 0xAAu, 0x8Au, 0x87u, 0x88u, 0xA9u, 0xBBu, 0xAAu, 0x16u, 0x00u,
-    0x00u, 0x41u, 0x54u, 0x66u, 0x35u, 0x41u, 0x9Au, 0x88u, 0xB9u, 0x37u, 0x97u, 0x99u, 0x99u, 0x99u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0x22u, 0x22u, 0x11u, 0x51u, 0x34u, 0x33u, 0x34u, 0x14u, 0x52u, 0x87u, 0x77u, 0x77u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0x23u, 0x22u, 0x52u, 0x58u, 0x11u, 0x11u, 0x11u, 0x74u, 0x12u, 0x53u, 0x66u, 0x56u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0x45u, 0x33u, 0x72u, 0x8Au, 0x23u, 0x23u, 0x22u, 0xA7u, 0x38u, 0x32u, 0x44u, 0x44u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0x98u, 0x25u, 0x62u, 0x89u, 0x34u, 0x33u, 0x43u, 0xA9u, 0x48u, 0x33u, 0x43u, 0x44u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0xA9u, 0x47u, 0x34u, 0x75u, 0x35u, 0x44u, 0x53u, 0x67u, 0x34u, 0x33u, 0x44u, 0x44u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0x99u, 0x99u, 0x79u, 0x45u, 0x34u, 0x44u, 0x33u, 0x34u, 0x44u, 0x54u, 0x55u, 0x56u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0x99u, 0xABu, 0x89u, 0x76u, 0x57u, 0x54u, 0x76u, 0x88u, 0x88u, 0x8Au, 0x66u, 0x57u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0xA9u, 0xABu, 0x8Au, 0x34u, 0x55u, 0x55u, 0x87u, 0x57u, 0xA9u, 0xAAu, 0x79u, 0x55u, 0x01u, 0x00u,
-    0x00u, 0x10u, 0x98u, 0xAAu, 0x99u, 0x57u, 0x44u, 0x44u, 0x44u, 0x74u, 0xAAu, 0xBBu, 0x8Au, 0x16u, 0x00u, 0x00u,
-    0x00u, 0x00u, 0x91u, 0x99u, 0x89u, 0x88u, 0x45u, 0x54u, 0x54u, 0x97u, 0xAAu, 0x99u, 0x78u, 0x15u, 0x00u, 0x00u,
-    0x00u, 0x00u, 0x10u, 0x11u, 0x11u, 0x11u, 0x11u, 0x11u, 0x11u, 0x11u, 0x11u, 0x11u, 0x11u, 0x01u, 0x00u, 0x00u,
-};
-#define RAIN_N 8u                        /* (loaves at once) */
-#define RAIN_PX 32                       /* (a loaf's size on the screen) */
-static struct { float x, y, vx, vy; int16_t sx, sy; uint8_t on, hop; } rain[RAIN_N];
-static void rain_put(int32_t sx, int32_t sy, int32_t x0, int32_t y0)   /* a loaf at screen (sx, sy), into the strip
-                                          * whose top left is screen (x0, y0) */
-{
-    int32_t r, c, px, py;
-    for (r = 0; r < RAIN_PX; r++) {
-        py = sy + r - y0;
-        if (py < 0 || py >= (int32_t)cv_h)
-            continue;
-        for (c = 0; c < RAIN_PX; c++) {
-            uint32_t k = (uint32_t)LOAF_PX[r * 16 + (c >> 1)] >> ((c & 1) * 4) & 15u;
-            px = sx + c - x0;
-            if (k && px >= 0 && px < (int32_t)cv_w)
-                cv_px[(uint32_t)py * cv_w + (uint32_t)px] = swap16(LOAF_PAL[k - 1u]);
-        }
-    }
-}
 static uint32_t ui_blits;                /* LOAF BREAKER: the strips sent to the screen (GLO MORE's METER) */
 /* LOAF BREAKER: what each screen row shows, as a hash of its pixels (0: not known): a full-width strip sends only its
  * rows that changed (none: nothing sent). A narrower strip, a fill, a page's whole redraw forget the rows they touch */
@@ -167,17 +102,15 @@ static void rows_send(uint32_t x, uint32_t y)
         lcd_blit(x, y + r0, 240u, r1 - r0, cv_px + r0 * 240u);
     }
 }
-/* TEUF: FLESH's textures (the inspirations: foil, an acrylic pour's cells, glossy flesh): the blocks' ground foil,
- * what sounds (acid green) the pour's cells, the red flesh, dark glossy flesh behind the screen (its black pixels); MEAT:
- * paper behind, #SWAG in raw meat on it. Both: at
- * every kick a zoom that blurs, from
- * the screen's middle, gone in 110 ms (main.c redraws the whole screen as it starts and ends: meat_live) */
-#include "../meat_data.h"
-#define SKIN_CHAIR 10u                  /* (FLESH) */
-#define SKIN_MEAT 24u
-static uint32_t skin_idx(void);
-static uint16_t skin_block, skin_hi;    /* (defined with the skins, below) */
+/* TAWA, "La chair qui danse" (art_data.h, tools/make_tawa_art.py, from the player's photos): every pixel a page
+ * leaves black (0) is its ground: the rotten wood under the header, its drips, the blood wall, the page's relic dark on
+ * it (SYSTEM › SETUP K1 BOUNCE: jumping on each kick, main.c redrawing the screen as it starts and ends); the boxes'
+ * ground (C_BLOCK) the red bark. Nothing in RAM: all of it read from flash as each strip goes out */
+#include "../art_data.h"
+static uint16_t skin_block = RGB(56, 16, 16), skin_hi = RGB(206, 198, 88), skin_white = RGB(232, 216, 186);
+static int art_relic(void);              /* (the page's relic, -1 none: below, after the pages) */
 static uint32_t meat_t;                  /* the last kick (plat_ms | 1; 0 none) */
+static int art_bounce(void) { return (set.skin & 0x40u) != 0u; }
 static int meat_live(uint32_t now)
 {
     static uint32_t kseen;
@@ -185,72 +118,78 @@ static int meat_live(uint32_t now)
         kseen = kick_hit_n;
         meat_t = now | 1u;
     }
-    return (skin_idx() == SKIN_CHAIR || skin_idx() == SKIN_MEAT) && meat_t && now - meat_t < 110u ? 2 : 0;
+    return art_bounce() && art_relic() >= 0 && meat_t && now - meat_t < 110u ? 2 : 0;
 }
-static uint16_t swag_at(int32_t u, int32_t v)   /* MEAT: the paper, or #SWAG's meat (16.16, 4096 + the screen's) */
+static inline uint32_t art4(const uint8_t *px, uint32_t w, uint32_t x, uint32_t y)
 {
-    uint32_t x = ((uint32_t)u >> 16) - 4096u, y = ((uint32_t)v >> 16) - 4096u;
-    if (x < 240u && y < 240u && SWAG_BITS[y * 30u + x / 8u] >> (x & 7u) & 1u)
-        return RAW_PX[(y & (TEX_N - 1u)) * TEX_N + (x & (TEX_N - 1u))];
-    return RGB(244, 241, 238);
+    uint32_t v = px[(y * w + x) >> 1];
+    return x & 1u ? v & 15u : v >> 4;
+}
+static void rot_edge(int32_t x, int32_t y, int32_t w, int32_t h)   /* a box's edges eaten, 0..2 pixels: the ground
+                                          * through (the same bites every time: from where they are) */
+{
+    int32_t i;
+    for (i = 0; i < w; i++) {
+        uint32_t a = (uint32_t)(x + i) * 2654435761u, t = a >> 30, b = (a >> 27) & 3u;
+        t = t == 3u ? 1u : t;
+        b = b == 3u ? 0u : b;
+        cv_rect(x + i, y, 1, (int32_t)t, C_BLACK);
+        cv_rect(x + i, y + h - (int32_t)b, 1, (int32_t)b, C_BLACK);
+    }
+    for (i = 0; i < h; i++) {
+        uint32_t a = (uint32_t)(y + i + 77) * 2246822519u, l = a >> 30, r = (a >> 27) & 3u;
+        l = l == 3u ? 0u : l;
+        r = r == 3u ? 1u : r;
+        cv_rect(x, y + i, (int32_t)l, 1, C_BLACK);
+        cv_rect(x + w - (int32_t)r, y + i, (int32_t)r, 1, C_BLACK);
+    }
 }
 static void meat_under(uint32_t x0, uint32_t y0)
 {
-    uint32_t dt = meat_t ? plat_ms() - meat_t : 999u, r, i;
-    int32_t k = dt < 110u ? (int32_t)(110u - dt) : 0, s1 = 65536 - k * 60, s2 = s1 - k * 30;
-    const uint16_t kb = swap16(skin_block), kh = swap16(skin_hi), km = swap16(pal[3]);   /* (pal[3]: C_MID) */
-    if (skin_idx() == SKIN_MEAT) {       /* (MEAT: only the black, #SWAG zoomed round the middle) */
-        for (r = 0; r < cv_h; r++) {
-            uint16_t *p = cv_px + r * cv_w;
-            int32_t dy = (int32_t)(y0 + r) - 120, dx = (int32_t)x0 - 120;
-            int32_t v1 = ((4096 + 120) << 16) + dy * s1, v2 = ((4096 + 120) << 16) + dy * s2,
-                    u1 = ((4096 + 120) << 16) + dx * s1, u2 = ((4096 + 120) << 16) + dx * s2;
-            for (i = 0; i < cv_w; i++, u1 += s1, u2 += s2)
-                if (!p[i]) {
-                    uint16_t c = swag_at(u1, v1);
-                    if (k)
-                        c = (uint16_t)(((c & 0xF7DEu) >> 1) + ((swag_at(u2, v2) & 0xF7DEu) >> 1));
-                    p[i] = swap16(c);
-                }
-        }
-        return;
-    }
-    for (r = 0; r < cv_h; r++) {         /* (a tile's place, 16.16, around the middle: 4096 keeps it positive) */
+    int rl = art_relic();
+    int32_t up = art_bounce() && meat_t && plat_ms() - meat_t < 110u ? 2 : 0;   /* (BOUNCE: the relic up, lighter) */
+    const uint16_t kb = swap16(skin_block);
+    uint32_t r, i;
+    for (r = 0; r < cv_h; r++) {
         uint16_t *p = cv_px + r * cv_w;
-        int32_t dy = (int32_t)(y0 + r) - 120, dx = (int32_t)x0 - 120;
-        int32_t v1 = (4096 << 16) + dy * s1, v2 = (4096 << 16) + dy * s2, u1 = (4096 << 16) + dx * s1,
-                u2 = (4096 << 16) + dx * s2;
-        const uint16_t *t1 = MEAT_PX + ((uint32_t)v1 >> 16 & (MEAT_N - 1u)) * MEAT_N,
-                       *t2 = MEAT_PX + ((uint32_t)v2 >> 16 & (MEAT_N - 1u)) * MEAT_N;
-        const uint32_t ty = (y0 + r) % TEX_N * TEX_N;
-        for (i = 0; i < cv_w; i++, u1 += s1, u2 += s2) {
-            uint16_t c;
-            if (p[i]) {                  /* (the blocks' ground foil, what sounds the pour's cells, the red flesh) */
-                const uint16_t *t = p[i] == kb ? FOIL_PX : p[i] == kh ? CELL_PX : p[i] == km ? FLESH_PX : 0;
-                if (t)
-                    p[i] = swap16(t[ty + (x0 + i) % TEX_N]);
+        uint32_t y = y0 + r;
+        int32_t ry = rl >= 0 ? (int32_t)y + up - RELIC[rl].y : -1;
+        const uint8_t *rb = rl >= 0 && ry >= 0 && ry < RELIC[rl].h ? RELIC_BITS + RELIC[rl].at +
+                            (uint32_t)ry * ((RELIC[rl].w + 7u) >> 3) : 0;
+        if (y >= 240u)
+            break;
+        for (i = 0; i < cv_w; i++) {
+            uint32_t x = x0 + i, k;
+            if (x >= 240u)
+                break;
+            if (p[i] == kb) {
+                p[i] = swap16(ART_PAL[art4(BARK_4B, 64u, x & 63u, y & 63u)]);
                 continue;
             }
-            c = t1[(uint32_t)u1 >> 16 & (MEAT_N - 1u)];
-            if (k)                       /* (the blur: two zooms mixed) */
-                c = (uint16_t)(((c & 0xF7DEu) >> 1) + ((t2[(uint32_t)u2 >> 16 & (MEAT_N - 1u)] & 0xF7DEu) >> 1));
-            p[i] = swap16(c);
+            if (p[i])
+                continue;
+            if (y < 28u)
+                k = art4(WOOD_4B, 240u, x, y);
+            else if (y - 28u < DRIP[x])
+                k = A_BORD2;
+            else {
+                uint32_t rx = x - RELIC[rl < 0 ? 0 : rl].x;
+                k = art4(GROUND_4B, 240u, x, y);
+                if (rb && rx < RELIC[rl].w && rb[rx >> 3] & 0x80u >> (rx & 7u))
+                    k = RELIC[rl].col + (up ? 2u : 0u);
+            }
+            p[i] = swap16(ART_PAL[k]);
         }
     }
 }
-static void crt_blit(uint32_t x, uint32_t y)   /* (the effects on, in this order: LOAF RAIN, 8-BIT, GRAIN, CRT, RGB, VHS, SHAKE,
+static void crt_blit(uint32_t x, uint32_t y)   /* (the effects on, in this order: 8-BIT, GRAIN, CRT, RGB, VHS, SHAKE,
                                           * STROBE) */
 {
     uint32_t amt = set.scrfx > 100u ? 100u : set.scrfx, now = plat_ms(), r, i;
     uint32_t sinc_kick = sfx_kick_t ? now - sfx_kick_t : 99999u, sinc_drop = sfx_drop_t ? now - sfx_drop_t : 99999u;
     uint32_t ks = set.sfx_kick > 100u ? 100u : set.sfx_kick, ds = set.sfx_drop > 100u ? 100u : set.sfx_drop;
     int km = ks && sinc_kick < sfx_win(100u), dm = ds && sinc_drop < sfx_win(300u);
-    if (skin_idx() == SKIN_CHAIR || skin_idx() == SKIN_MEAT)   /* (TEUF: the textures first, the effects over them) */
-        meat_under(x, y);
-    if (SFX_ON(SFX_RAIN))            /* (0.9.87: the LOAF LORDS falling, the effects after over them too) */
-        for (i = 0; i < RAIN_N; i++)
-            if (rain[i].on)
-                rain_put(rain[i].sx, rain[i].sy, (int32_t)x, (int32_t)y);
+    meat_under(x, y);                /* (TAWA: the grounds first, the effects over them) */
     if (SFX_ON(SFX_8BIT)) {          /* 3 bits a colour, or 2 past half */
         uint16_t m = amt > 50u ? 0xC618u : 0xE71Cu;
         for (i = 0; i < cv_w * cv_h; i++)
@@ -310,49 +249,11 @@ static void scr_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 }
 #define lcd_fill scr_fill
 
-/* ---------------------------------------------------------------- skins --- */
-/* GLOUPI BREAKS: the screen's colours, picked on GLOBAL's MORE page (K1) and saved (set.skin). fm1-base's palette
- * (gfx.c pal[]: rules, dim, labels, secondary, values) and the app's own (a block's ground, the block sounding, the
- * white, TAP TEMPO's unlit segments and metronome) from one table */
-#define NSKINS 25u
-/* LOAF BREAKER (FLEXOR, 11 Nov 2026, 0.237: the 1.0's skins, picked, ordered and named by him on listening-page style
- * checklists from 48 rendered on the simulator; two rows of twelve swatches on SETUP). Saved as SKIN_NEW | its place:
- * an older save's place in the 18 before is mapped (SKIN_OLD) to the nearest kept */
-#define SKIN_NEW 0x80u
-#define SKIN_DEFAULT 10u                 /* (TEUF: CHAIR, in LOAF BREAKER's RED's place) */
-static const char *const SKIN_NAME[NSKINS] = {"CHROME", "FIRE&ICE", "CHOPPAH", "GLOUPI", "TESS", "OUTRUN", "THUNDER", "CYBERPUNK", "MC SALO", "ACID", "FLESH", "GARRY", "PIP-BOY", "NEON", "BLACKLIGHT", "PATINA", "SYNTHWAVE", "MIAMI", "ELECTRIC", "ARCTIC", "BREADCRUMBZ", "IRIS", "GLUCKSMAN", "MAXENCE", "MEAT"};
-static const uint8_t SKIN_OLD[18] = {10u, 2u, 19u, 12u, 21u, 23u, 15u, 20u, 0u, 23u, 16u, 17u, 11u, 17u, 3u, 6u, 3u, 9u};   /* (RED AMBER ICE-BLUE PIP-BOY IRIS
-                                          * PINK MINT WHITE BLOOD MAXENCE SYNTHWAVE VAPOR TOXIC MIAMI LAVA GOLD BLAZE ACID) */
-/* each: line, dim, gray, mid (secondary), hi (values), block, white */
-static const uint8_t SKIN_RGB[NSKINS][7][3] = {
-    {{41, 41, 48}, {101, 101, 116}, {198, 198, 208}, {255, 40, 60}, {235, 240, 250}, {21, 21, 24}, {253, 254, 254}}   /* CHROME: chrome white and hot red on black */,
-    {{36, 36, 48}, {89, 89, 116}, {191, 191, 208}, {255, 60, 40}, {130, 230, 255}, {18, 18, 24}, {242, 252, 255}}   /* FIRE&ICE: icy cyan against fire red */,
-    {{34, 34, 40}, {74, 74, 82}, {150, 150, 158}, {232, 136, 30}, {255, 184, 70}, {24, 24, 30}, {255, 255, 255}}   /* CHOPPAH: AMBER until 0.236, CHOPPAH's own: orange */,
-    {{48, 24, 20}, {100, 56, 44}, {190, 160, 150}, {230, 30, 60}, {255, 140, 20}, {24, 10, 8}, {255, 240, 220}}   /* GLOUPI: LAVA until 0.236: molten orange over crimson */,
-    {{41, 14, 48}, {101, 39, 116}, {198, 159, 208}, {245, 60, 130}, {255, 196, 90}, {21, 7, 24}, {255, 249, 238}}   /* TESS: golden peach and magenta, a violet night */,
-    {{21, 10, 48}, {54, 31, 116}, {169, 155, 208}, {180, 60, 255}, {255, 140, 40}, {10, 5, 24}, {255, 244, 234}}   /* OUTRUN: retro orange and violet on a blue night */,
-    {{13, 17, 48}, {37, 47, 116}, {158, 165, 208}, {40, 120, 255}, {255, 240, 60}, {7, 9, 24}, {255, 254, 236}}   /* THUNDER: lightning yellow and electric blue */,
-    {{10, 43, 48}, {30, 105, 116}, {154, 201, 208}, {0, 240, 255}, {255, 236, 40}, {5, 22, 24}, {255, 253, 234}}   /* CYBERPUNK: neon yellow and cyan on a teal night */,
-    {{36, 48, 18}, {89, 116, 48}, {191, 208, 165}, {40, 255, 120}, {255, 225, 0}, {18, 24, 9}, {255, 252, 230}}   /* MC SALO: hazard yellow and radioactive green */,
-    {{46, 42, 14}, {98, 92, 40}, {196, 190, 140}, {255, 64, 28}, {255, 234, 0}, {22, 20, 6}, {255, 255, 228}}   /* ACID: acid yellow, a red-orange beside it */,
-    {{52, 14, 22}, {120, 50, 62}, {214, 186, 190}, {225, 40, 80}, {176, 255, 64}, {30, 8, 14}, {255, 238, 240}}   /* CHAIR: TEUF's own, the default: raw meat's reds, the fat's pale pink, acid green for what moves (LOAF BREAKER's RED was here) */,
-    {{24, 40, 20}, {60, 90, 50}, {160, 190, 150}, {170, 60, 255}, {190, 255, 40}, {10, 18, 8}, {235, 255, 220}}   /* GARRY: TOXIC until 0.239: acid green, poison purple */,
-    {{14, 44, 22}, {30, 100, 54}, {80, 180, 110}, {40, 220, 100}, {140, 255, 170}, {8, 28, 14}, {200, 255, 210}}   /* PIP-BOY: an old terminal's green */,
-    {{48, 48, 48}, {116, 116, 116}, {208, 208, 208}, {20, 180, 60}, {60, 255, 40}, {24, 24, 24}, {236, 255, 234}}   /* NEON: neon green on pure black (its pink gone, 0.9.83, FLEXOR: a deeper green) */,
-    {{28, 12, 48}, {71, 35, 116}, {179, 157, 208}, {60, 255, 100}, {200, 100, 255}, {14, 6, 24}, {250, 240, 255}}   /* BLACKLIGHT: UV violet and fluorescent green */,
-    {{48, 41, 34}, {116, 101, 85}, {208, 198, 188}, {225, 115, 55}, {60, 225, 195}, {24, 21, 17}, {236, 252, 249}}   /* PATINA: verdigris and copper */,
-    {{44, 22, 82}, {96, 58, 150}, {186, 160, 226}, {255, 46, 170}, {40, 236, 255}, {20, 8, 44}, {255, 214, 236}}   /* SYNTHWAVE: neon cyan and hot magenta on indigo */,
-    {{20, 40, 56}, {50, 90, 110}, {150, 190, 200}, {0, 210, 200}, {255, 110, 150}, {8, 22, 32}, {255, 240, 230}}   /* MIAMI: hot coral on deep teal, turquoise */,
-    {{16, 16, 48}, {44, 44, 116}, {163, 163, 208}, {255, 40, 150}, {70, 170, 255}, {8, 8, 24}, {236, 246, 255}}   /* ELECTRIC: electric blue and hot pink */,
-    {{13, 22, 48}, {37, 58, 116}, {158, 172, 208}, {60, 130, 255}, {190, 245, 255}, {6, 11, 24}, {248, 254, 255}}   /* ARCTIC: ice white and steel blue, a polar night */,
-    {{34, 34, 40}, {74, 74, 82}, {150, 150, 158}, {196, 196, 202}, {236, 236, 240}, {24, 24, 30}, {255, 255, 255}}   /* BREADCRUMBZ: WHITE until 0.236: white and greys */,
-    {{34, 32, 44}, {76, 72, 90}, {152, 148, 166}, {150, 100, 240}, {196, 166, 255}, {24, 22, 34}, {255, 255, 255}}   /* IRIS: iris violet */,
-    {{21, 11, 48}, {56, 32, 116}, {170, 155, 208}, {255, 90, 200}, {140, 90, 255}, {11, 5, 24}, {244, 238, 255}}   /* GLUCKSMAN: deep violet and UV pink */,
-    {{60, 12, 48}, {130, 36, 110}, {240, 170, 225}, {255, 0, 170}, {255, 70, 215}, {44, 0, 34}, {255, 232, 250}}   /* MAXENCE: a very loud pink, neon on plum */,
-    {{190, 150, 150}, {170, 120, 124}, {90, 50, 56}, {200, 40, 60}, {170, 20, 44}, {232, 222, 220}, {34, 16, 20}}   /* MEAT: TEUF's clean one: paper, #SWAG in raw meat behind (ui/common.c meat_under), dark words, raw red */};
-static uint32_t skin_idx(void) { return (set.skin & 0x7Fu) % NSKINS; }
-static uint32_t skin_old(uint32_t s) { return s < 18u ? SKIN_OLD[s] : SKIN_DEFAULT; }
-static uint16_t skin_block = RGB(24, 24, 30), skin_hi = RGB(255, 132, 112), skin_white = 0xFFFFu;
+/* ---------------------------------------------------------------- colours --- */
+/* TAWA: one look, its colours from art_data.h's sixteen: fm1-base's five (rules BORD, dim ROSE, labels WOOD, secondary
+ * PUS, values BILE), the boxes' ground (a colour of its own, the bark drawn in its place), the lit block BILE, the
+ * white BONE. No pure black, no pure white */
+
 /* LOAF BREAKER: SERATO's colours for a wave's column: its lows, mids and highs (0..255 each) as one hue, red (the lows)
  * through yellow, green (the mids), cyan to blue (the highs), at full saturation, br bright (0..255) */
 static uint16_t serato_col(uint32_t lo, uint32_t mi, uint32_t hi, uint32_t br)
@@ -386,9 +287,9 @@ static uint16_t serato_col(uint32_t lo, uint32_t mi, uint32_t hi, uint32_t br)
  * DISPLAY K2): RGB (rekordbox's, as ever; REKORDBOX until 0.9.69), SERATO, 3 BAND (rekordbox's: the lows blue behind, the
  * mids orange, the highs white in front), BLUE (rekordbox's classic: blue, lighter where there are highs). wave_col draws
  * one column of a coloured wave in it: the CDJ view, the kick's and the drums' pictures, the strip (strip_style) */
-enum { WS_RGB, WS_SERATO, WS_3BAND, WS_BLUE, WS_N };
-static const char *const WS_NAME[WS_N] = {"RGB", "SERATO", "3 BAND", "BLUE"};
-static uint32_t ws_style(void) { return set.wstyle < WS_N ? set.wstyle : WS_RGB; }
+enum { WS_FLESH, WS_RGB, WS_SERATO, WS_3BAND, WS_BLUE, WS_N };   /* (TAWA: FLESH first, the look's own) */
+static const char *const WS_NAME[WS_N] = {"FLESH", "RGB", "SERATO", "3 BAND", "BLUE"};
+static uint32_t ws_style(void) { return set.wstyle < WS_N ? set.wstyle : WS_FLESH; }
 static void wave_col(int32_t x, int32_t mid, int32_t h, uint32_t lo, uint32_t mi, uint32_t hi, uint32_t br, uint32_t st,
                      int sq)                /* (sq: RGB's bands squared, saturated, as the kick's and the drums' pictures) */
 {
@@ -396,7 +297,13 @@ static void wave_col(int32_t x, int32_t mid, int32_t h, uint32_t lo, uint32_t mi
     m = hi > m ? hi : m;
     if (!m || h <= 0)
         return;
-    if (st == WS_SERATO) {
+    if (st == WS_FLESH) {                /* (TAWA: the lows bone, the mids rust, the highs bile, mixed) */
+        static const uint8_t C[3][3] = {{232, 216, 186}, {142, 58, 36}, {206, 198, 88}};
+        uint32_t s = lo + mi + hi, k, c[3];
+        for (k = 0; k < 3u; k++)
+            c[k] = (lo * C[0][k] + mi * C[1][k] + hi * C[2][k]) / s * br / 255u;
+        cv_rect(x, mid - h, 1, 2 * h + 1, RGB(c[0], c[1], c[2]));
+    } else if (st == WS_SERATO) {
         cv_rect(x, mid - h, 1, 2 * h + 1, serato_col(lo, mi, hi, br));
     } else if (st == WS_3BAND) {         /* (each band as tall as it is against the strongest, the lows behind) */
         static const uint8_t C[3][3] = {{36, 104, 255}, {255, 150, 40}, {245, 245, 245}};
@@ -435,19 +342,14 @@ static uint32_t strip_style(void)
     return (set.bta_codec & 0xF0u) == 0xC0u && (set.bta_codec & 15u) < SS_N ? set.bta_codec & 15u : SS_RGB;
 }
 static void strip_put(uint32_t s) { set.bta_codec = (uint8_t)(0xC0u | s % SS_N); }
-static uint16_t skin_rgb(const uint8_t *c, uint32_t pct)   /* a colour at pct % of its brightness */
-{
-    return RGB(c[0] * pct / 100u, c[1] * pct / 100u, c[2] * pct / 100u);
-}
 static void skin_apply(uint32_t s)
 {
-    const uint8_t (*c)[3] = SKIN_RGB[s % NSKINS];
-    uint32_t k;
-    for (k = 0; k < 5u; k++)             /* fm1-base's five (C_LINE .. C_HI) */
-        pal[k] = skin_rgb(c[k], 100u);
-    skin_block = skin_rgb(c[5], 100u);
-    skin_hi = skin_rgb(c[4], 100u);
-    skin_white = skin_rgb(c[6], 100u);
+    (void)s;
+    pal[0] = ART_PAL[A_BORD];
+    pal[1] = ART_PAL[A_ROSE];
+    pal[2] = ART_PAL[A_WOOD];
+    pal[3] = ART_PAL[A_PUS];
+    pal[4] = ART_PAL[A_BILE];
 }
 #undef C_WHITE                           /* (the app's white is the skin's: put back after the UI, app.c's end) */
 #define C_WHITE skin_white
@@ -608,6 +510,19 @@ static struct {
     float reel;                          /* the tape stop's reels, turns */
     uint8_t redraw;                      /* RG_* bits: the regions to draw again */
 } ui;
+static int art_relic(void)               /* (TAWA: each page's relic, behind it) */
+{
+    switch (ui.page) {
+    case PG_HOME: return RL_LIPS;
+    case PG_GEN: return RL_BUDDHA;
+    case PG_SYN: return RL_HANDS;
+    case PG_TRACK: return RL_OM;
+    case PG_KICK: case PG_PERC: case PG_KEQ: return RL_STAR;
+    case PG_MIX: return RL_ROSE;
+    case PG_FX: case PG_OVL: return RL_WAVES;
+    default: return -1;
+    }
+}
 /* the white keys play slices (or, on the SEQ, KICK and SNARE / HAT pages, steps) */
 static void page_say(void);              /* the header: the page's button and part, as its tabs (main.c) */
 #define SEQ_BRK (ui.seq_brk && !set.novice)

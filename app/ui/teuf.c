@@ -480,9 +480,11 @@ static void tf_kick_turn(int32_t d)
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
 /* the bass's sound (GENERATOR's ALGORITHM) and the acid's (SEL + ALGORITHM on HOME): their oscillators */
+static const char *const TF_BSND_NAME[TFM_N] = {"SYNTH", "REESE", "FM BASS"};
+static const char *const TF_ASND_NAME[TFA_N] = {"303", "RAVE FOLD", "FM LEAD", "SUPERSAW"};
 static void tf_bsnd_turn(int32_t d)
 {
-    static const char *const N[TFM_N] = {"SYNTH", "REESE", "FM BASS"};
+    const char *const *N = TF_BSND_NAME;
     uint32_t b = (set2.tf[TS_SMP] >> 4 & 3u) % TFM_N;
     b = (b + (d > 0 ? 1u : TFM_N - 1u)) % TFM_N;
     set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 0xCFu) | b << 4);
@@ -491,7 +493,7 @@ static void tf_bsnd_turn(int32_t d)
 }
 static void tf_asnd_turn(int32_t d)
 {
-    static const char *const N[TFA_N] = {"303", "RAVE FOLD", "FM LEAD", "SUPERSAW"};
+    const char *const *N = TF_ASND_NAME;
     uint32_t a = set2.tf[TS_SMP] >> 6;
     a = (a + (d > 0 ? 1u : TFA_N - 1u)) % TFA_N;
     set2.tf[TS_SMP] = (uint8_t)((set2.tf[TS_SMP] & 0x3Fu) | a << 6);

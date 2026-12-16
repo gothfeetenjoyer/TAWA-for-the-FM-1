@@ -924,21 +924,11 @@ static void vn_band(const brk_status_t *st, int32_t top)
     fx_disc(VN_CX, VN_CY, VN_R - 21, C_BLACK);
     for (r = VN_R - 25; r > 40; r -= 5)
         vn_circle(r, 0.0f, 3, C_LINE, top, 1);
-    fx_disc(VN_CX, VN_CY, 36, C_HI);     /* the label: the face, turning with the record */
-    for (y = VN_CY - 32; y < VN_CY + 32; y++) {
-        if (y < top || y >= top + FX_BAND)
-            continue;
-        for (x = -32; x < 32; x++) {
-            int32_t dy = y - VN_CY, sx = (int32_t)(ca * (float)x - sa * (float)dy) + 32,
-                    sy = (int32_t)(sa * (float)x + ca * (float)dy) + 32;
-            uint32_t v;
-            if ((uint32_t)sx >= FACE_N || (uint32_t)sy >= FACE_N)
-                continue;
-            v = FACE_PX[((uint32_t)sy * FACE_N + (uint32_t)sx) >> 1];
-            v = sx & 1 ? v & 15u : v >> 4;
-            if (v)
-                cv_pset(VN_CX + x, y, (uint16_t)((v * 2u) << 11 | (v * 4u) << 5 | v * 2u));
-        }
+    fx_disc(VN_CX, VN_CY, 36, C_HI);     /* the label (TAWA: a bar of dried blood across it, turning with the record) */
+    for (x = -30; x <= 30; x++) {
+        y = VN_CY + (int32_t)(sa * (float)x);
+        if (y >= top - 2 && y < top + FX_BAND + 2)
+            cv_rect(VN_CX + (int32_t)(ca * (float)x) - 2, y - 2, 5, 5, ART_PAL[A_BLOOD1]);
     }
     fx_disc(VN_CX, VN_CY, 2, C_BLACK);
     cv_rect(VN_CX + (int32_t)(68.0f * brk_sin_turns(0.25f + ui.reel * 3.0f)) - 1,

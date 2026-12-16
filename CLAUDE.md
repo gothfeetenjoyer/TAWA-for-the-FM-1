@@ -36,6 +36,13 @@ below.
   sixteen tweaks (`tf_key`, `TW_*`): NEW TRACK, NEW ACID, NEW BASS, NEW DRUMS, ACID, BASS, HATS, CLAP (switches),
   ACID +12, SQUELCH, SLIDE (held), FILL (held: the snare and hats saved, put back), ECHO (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
+- **SYNTH** (HOME's third page, `PG_SYN`, ALGORITHM its tabs ACID, BASS, MOD): fine offsets over the macros
+  (`tf_sound_t.syn[TFX_*]`) and an LFO on the clock (`lrate`, `ldepth`, `ldest`, `lshape`), in `set2.syn[SY_*]` (the
+  rate stored as (idx+6)%10: 0 is 1 bar); NEW TRACK draws them (`tf_pick`), NEW ACID / NEW BASS keep them, saved
+  tracks and favourites (`set2.sfav`) carry them. SQUELCH: every note accented, the filter swept from low; SLIDE: the
+  slid notes hold their level.
+- **The drop bank** (`DS_*`, TRACK › DROP BANK): SNARE, KICK, BOTH, STUTTER, SWEEP, ACID RISE, PITCH UP, BLACKOUT,
+  TAPE STOP, HALF TIME, TRIBE, NOISE, RANDOM (among all, last in the turn order `DS_ORD`).
 - **Samples** (`app/samples_data.h`, `tools/make_samples.py`, mu-law 44.1 kHz): four kicks (`kick_set_sample`: the
   kick engine plays the sample from each hit, its synth idle). **Oscillators** (`tf_sound_t.bmodel`, `amodel`): the
   bass SAW, REESE (a second saw in `s3`), FM; the acid SAW, FOLD, FM, SUPER (a second saw in `a3`). `set2.tf[TS_SMP]`:
@@ -47,7 +54,13 @@ below.
   first question, the DEMO; their code too (SPLIT, CHAOS, the TUTORIAL: 4 Dec), the BREAK part's few branches left. The break's channel, which carries TEUF's synths, is named SYNTH.
 - **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909
-  DRIVE, `tf_kick_start`), 175 BPM, skin CHAIR (index 10). The art: `tools/make_teuf_art.py` (procedural, no photo).
+  DRIVE, `tf_kick_start`), 175 BPM.
+- **The look, "La chair qui danse"** (dried blood bordeaux, textured, no black and white, no skins):
+  `app/art_data.h` from `tools/make_tawa_art.py PHOTOS_DIR` (the user's photos, not committed; the font Rubik Wet
+  Paint, OFL, in `tools/fonts/`): a 16-colour palette `ART_PAL` (`A_*`), the wood header, the blood wall with a relic a
+  page (`art_relic`), the drips, the bark under the boxes (`meat_under`, `skin_block` its sentinel), the painted words,
+  the splash. SETUP K1 BOUNCE (`set.skin` bit 6): the ground breathes on the beat. HOME's top: what plays (an info
+  line and a roll of the kick, hats, clap, bass and acid, `tf_playing`).
 
 ## ALL NIGHTER (allnighter/): the second firmware
 
@@ -123,7 +136,7 @@ scripts/bootstrap.sh    # once: fm1-base (submodule), JieLi toolchain, AC79 SDK 
 ./build.sh --host       # host simulator: app/build/host/tawa_host SCENARIO OUTDIR
 sh tests/scenarios.sh   # every scenario
 ./build.sh flash        # install over USB-MIDI (docs/FLASHING.md)
-python3 tools/make_teuf_art.py --preview /tmp/art   # the splash, the title, the record's label
+python3 tools/make_tawa_art.py PHOTOS --preview /tmp/art   # app/art_data.h: the palette, textures, relics, words, splash
 ```
 
 ## Platform facts (fm1-base 317cb86)

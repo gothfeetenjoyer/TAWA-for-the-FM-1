@@ -8,7 +8,7 @@ expect tf_energy 65
 expect tf_clap1 4112
 expect kslot 1
 expect tempo10 1750
-expect skin 10
+expect skin 0
 expect n_breaks 1
 peakreset
 wav teuf.wav

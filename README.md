@@ -115,7 +115,7 @@ sh tests/scenarios.sh   # every scenario on the simulator
 | `app/dsp/teuf.c` | The rolling bass, the 303 acid and the generator (platform-free, tested in `tests/engine`) |
 | `app/ui/teuf.c` | Its glue: settings, the variations on the bars, the autopilot, the white keys, HOME's knobs |
 | `app/app.c`, `app/ui/*.c` | The firmware (LOAF BREAKER's, TAWA's changes marked "TAWA") |
-| `tools/make_teuf_art.py` | The splash, the title and the record's label, drawn from code |
+| `tools/make_tawa_art.py` | The look ("La chair qui danse"): palette, textures, relics, painted words, splash (`app/art_data.h`) |
 | `.github/workflows/teuf.yml` | CI: engine tests, the FM-1 build and its size, every scenario, sanitizers, a soak |
 
 ## ALL NIGHTER (the second firmware)

@@ -93,96 +93,6 @@ static void perc_clip(void)
     changed();
     ui.redraw |= RG_BLOCKS | RG_FOOT;
 }
-/* LOAF BREAKER (0.9.87): LOAF RAIN's loaves moved, 30 times a second at most (common.c, rain_put): a new one now and then
- * by AMOUNT (AMOUNT / 25 a second), on a kick by ON A KICK's chance, 1 + DROP / 20 at the drop; each falls (700 px/s
- * down), bounces once on the screen's bottom (0.6 of its speed) and then falls through it. Returns the parts of the
- * screen (RG_*) to draw again: where each loaf was and is */
-static uint32_t rain_mask(int32_t y)
-{
-    uint32_t m = 0u;
-    if (y < 28)
-        m |= RG_HEAD;
-    if (y + RAIN_PX > 28 && y < 206)
-        m |= RG_WAVE | RG_BLOCKS | (ui.shown != -1 ? RG_FX : 0u);
-    if (y + RAIN_PX > 188)
-        m |= RG_FOOT;
-    return m;
-}
-static void rain_add(void)
-{
-    uint32_t i;
-    for (i = 0; i < RAIN_N; i++)
-        if (!rain[i].on) {
-            rain[i].on = 1u;
-            rain[i].hop = 0u;
-            rain[i].x = (float)(sfx_rand() % (uint32_t)(241 - RAIN_PX));
-            rain[i].y = (float)-RAIN_PX;
-            rain[i].vx = (float)((int32_t)(sfx_rand() % 81u) - 40);
-            rain[i].vy = (float)(sfx_rand() % 80u);
-            rain[i].sx = (int16_t)rain[i].x;
-            rain[i].sy = (int16_t)-RAIN_PX;
-            return;
-        }
-}
-static uint32_t rain_frame(uint32_t now)
-{
-    static uint32_t last, acc, kseen, dseen;
-    uint32_t i, m = 0u, dt = now - last, on = set.sfx_on && SFX_ON(SFX_RAIN);
-    float t;
-    if (dt < 33u)
-        return 0u;
-    last = now;
-    if (!on) {                           /* (off: the loaves gone, where they were drawn again) */
-        for (i = 0; i < RAIN_N; i++)
-            if (rain[i].on) {
-                rain[i].on = 0u;
-                m |= rain_mask(rain[i].sy);
-            }
-        kseen = sfx_kick_t;
-        dseen = sfx_drop_t;
-        acc = 0u;
-        return m;
-    }
-    dt = dt > 100u ? 100u : dt;
-    acc += dt * (set.scrfx > 100u ? 100u : set.scrfx);
-    if (acc >= 25000u) {
-        acc -= 25000u;
-        rain_add();
-    }
-    if (sfx_kick_t != kseen) {           /* (sfx_live, earlier in the frame, saw the kick) */
-        kseen = sfx_kick_t;
-        if (sfx_rand() % 100u < set.sfx_kick)
-            rain_add();
-    }
-    if (sfx_drop_t != dseen) {
-        dseen = sfx_drop_t;
-        for (i = set.sfx_drop ? 1u + set.sfx_drop / 20u : 0u; i; i--)
-            rain_add();
-    }
-    t = (float)dt * 0.001f;
-    for (i = 0; i < RAIN_N; i++) {
-        if (!rain[i].on)
-            continue;
-        m |= rain_mask(rain[i].sy);
-        rain[i].vy += 700.0f * t;
-        rain[i].y += rain[i].vy * t;
-        rain[i].x += rain[i].vx * t;
-        if (!rain[i].hop && rain[i].y >= (float)(240 - RAIN_PX)) {   /* (the floor: one bounce) */
-            rain[i].y = (float)(240 - RAIN_PX);
-            rain[i].vy *= -0.6f;
-            rain[i].vx *= 0.7f;
-            rain[i].hop = 1u;
-        }
-        if (rain[i].y >= 240.0f || rain[i].x <= (float)-RAIN_PX || rain[i].x >= 240.0f) {
-            rain[i].on = 0u;
-            continue;
-        }
-        rain[i].sx = (int16_t)rain[i].x;
-        rain[i].sy = (int16_t)rain[i].y;
-        m |= rain_mask(rain[i].sy);
-    }
-    return m;
-}
 static uint32_t blk_draws;               /* (0.9.86: the page's strip drawn: the simulator's checks) */
 static int sel_bt_page(void)             /* (0.9.26, FLEXOR: the pages where SEL + ALGORITHM is BREAK TIME) */
 {
@@ -2086,8 +1996,14 @@ static int32_t tab_pad(int32_t x, const char *s, int on, int32_t pad, int32_t ga
     lb_cap_tab(s, on);
 #endif
     int32_t w = text_w(&FONT_T, s) + 2 * pad;
-    cv_rect(x, 0, w, 13, on ? C_HI : C_BLOCK);
-    cv_text(x + pad, 1, &FONT_T, s, on ? C_BLACK : C_GRAY);
+    if (on) {                            /* (TAWA: the one you are on a bile pill, the others bare on the ground) */
+        cv_rect(x, 0, w, 13, C_HI);
+        cv_rect(x, 0, 1, 1, C_BLACK);
+        cv_rect(x + w - 1, 0, 1, 1, C_BLACK);
+        cv_rect(x, 12, 1, 1, C_BLACK);
+        cv_rect(x + w - 1, 12, 1, 1, C_BLACK);
+    }
+    cv_text(x + pad, 1, &FONT_T, s, on ? ART_PAL[A_BLOOD1] : C_GRAY);
     return x + w + gap;
 }
 static int32_t tab(int32_t x, const char *s, int on) { return tab_pad(x, s, on, 4, 3); }
@@ -2126,11 +2042,8 @@ static void draw_tabs(void)
     {                                    /* (LOAF BREAKER: the domain; SOUNDS: the source, KICK, DRUMS, BREAK) */
         const char *lab = ui.page == PG_KICK || ui.page == PG_KEQ || IS_KFX() ? "KICK" : ui.page == PG_PERC
                           ? "DRUMS" : dom_name();
-        x = ui.page == PG_TRACK || ui.page == PG_KICK || ui.page == PG_KEQ || IS_KFX() ||
-            (ui.page == PG_OVL && !set.novice) || ui.page == PG_HSET ||
-            (ui.page == PG_GLOBAL && ui.gpage != GP_FILL) ? 2   /* (0.9.50: ARP's four tabs want the room too) */   /* (LOAF BREAKER: the
-                                          * KICK menu's six sections want the room; its picture says KICK n) */
-            : cv_text(4, 1, &FONT_T, lab, C_WHITE) + 6;
+        x = 2;                           /* (TAWA: the domain in the header's word; LOAF BREAKER's label here) */
+        (void)lab;
     }
     if (HOME_PG(ui.page)) {              /* HOME: PERFORM, GENERATOR (0.9.56, FLEXOR: SETTINGS in SYSTEM); SPLIT (0.9.71,
                                           * EXPERT) */
@@ -2228,9 +2141,8 @@ static void draw_tabs(void)
 
 /* the header, when a page opens or turns to another part: the button as printed and the part as its tab shows it
  * ("GLO PITCH", "EDIT KICK SUB FX", "FX SLOT 2 TREMOLO", "SEQ HAT", "ENV TAP TEMPO") */
-static void page_say(void)
+static void page_name(char *t)           /* (TAWA: the page and its part, as the header names it; 48 bytes) */
 {
-    char t[48];                          /* (0.9.78: "KICK FX 1 MAGIC MBC X-OVER" is 26: 24 overflowed; app_say keeps 23) */
     t[0] = 0;
     switch (ui.page) {
     case PG_HOME: text_cat(t, "PERFORM"); break;
@@ -2266,6 +2178,11 @@ static void page_say(void)
         text_cat(t, PPAGE_NAME[perc_pg()]);
         break;
     }
+}
+static void page_say(void)
+{
+    char t[48];                          /* (0.9.78: "KICK FX 1 MAGIC MBC X-OVER" is 26: 24 overflowed; app_say keeps 23) */
+    page_name(t);
     app_say(dom_name(), t);
 }
 
@@ -2387,7 +2304,7 @@ static const char *knob_name(int i)
     static const char *const KN_GROOVE[4][4] = {{"FX", "DRUMS", "DUCKS", "ROLL"}, {"COMP", "RATIO", "DUCK", "MAX OUT"},
                                                 {"C ATTACK", "C RELEASE", "D RELEASE", "DUCKS"},
                                                 {"SYNTH FLT", "DRUM FLT", "RESO", "KICK SW"}};   /* (0.9.97: FILTERS) */
-    static const char *const KN_MORE[3][4] = {{"SKIN", "KICK EQ", "MODE", "AUTO SAVE"},   /* SETUP (K2 WAVE ZOOM: HOME's
+    static const char *const KN_MORE[3][4] = {{"BOUNCE", "KICK EQ", "MODE", "AUTO SAVE"},   /* SETUP (K2 WAVE ZOOM: HOME's
                                       * SETTINGS, 0.9.2) */
                                               {"EFFECT", "ON / OFF", "", ""},   /* (LOAF BREAKER: EFFECTS; K3 DRUM FILTER, K4 KICK
                                           * SWITCH until 0.9.96: MIX › FILTERS since, FLEXOR; */
@@ -2463,6 +2380,7 @@ static void foot_card(uint32_t i, const char *name, uint16_t ncol, const char *v
 {
     int32_t x = 2 + (int32_t)i * 60;
     cv_rect(x, 15, 56, 33, C_BLOCK);     /* (0.9.83, FLEXOR: a few pixels more, the value off its fader) */
+    rot_edge(x, 15, 56, 33);             /* (TAWA: the bark's edges eaten) */
     if (name[0])
         cv_text(x + 3, 15, &FONT_T, name, ncol);
     if (v[0]) {
@@ -2473,7 +2391,7 @@ static void foot_card(uint32_t i, const char *name, uint16_t ncol, const char *v
     }
     if (norm >= 0.0f) {
         int32_t w = (int32_t)(50.0f * brk_clampf(norm, 0.0f, 1.0f) + 0.5f);
-        cv_rect(x + 3, 44, 50, 2, C_BLACK);
+        cv_rect(x + 3, 44, 50, 2, ART_PAL[A_BLOOD0]);
         if (bip) {                       /* (both ways: from the middle, its notch) */
             cv_rect(x + 3 + (w < 25 ? w : 25), 44, w < 25 ? 25 - w : w - 25, 2, C_HI);
             cv_rect(x + 27, 43, 2, 4, C_GRAY);
@@ -2505,12 +2423,15 @@ static void draw_foot(const brk_status_t *st)
         if (sq)
             ed = 1;                      /* (no keys' row below) */
     }
+    if (!ed)                             /* (TAWA: the black keys on a bruise) */
+        cv_rect(0, 0, 240, 14, ART_PAL[A_BRUISE]);
     for (i = 0; !ed && i < 11u; i++) {   /* (LOAF BREAKER: each key's function, the layout's) */
         uint32_t f = bk_fn_shown(i);
         int on = f == BKF_ARP ? arpk_on(i) : bkf_lit(f, st);
         int32_t x = 2 + (int32_t)i * 21;
-        cv_rect(x, 0, 20, 14, on ? C_HI : C_BLOCK);
-        cv_text(x + (20 - text_w(&FONT_T, BKF_NAME[f])) / 2, 1, &FONT_T, BKF_NAME[f], on ? C_BLACK : C_GRAY);
+        if (on)
+            cv_rect(x, 0, 20, 14, C_HI);
+        cv_text(x + (20 - text_w(&FONT_T, BKF_NAME[f])) / 2, 1, &FONT_T, BKF_NAME[f], on ? ART_PAL[A_BLOOD1] : C_WHITE);
     }
     for (i = 0; i < 4u; i++) {
         const char *name = knob_name((int)i);
@@ -2594,7 +2515,7 @@ void app_frame(void)
 {
     brk_status_t st;
     const brk_break_t *b;
-    uint32_t now = plat_ms(), hdr, rain_m;
+    uint32_t now = plat_ms(), hdr;
     spk_poll();                          /* (0.9.98: MIX › LEVELS K4 SPEAKER) */
     if (park.on && !playing_now() && !wiped)   /* (0.9.99: a group left changed while playing, written once stopped) */
         (void)park_save();
@@ -2982,9 +2903,6 @@ void app_frame(void)
         ui.kick_seen = kick_hit_n;
         ui.kick_t = now;
     }
-    rain_m = rain_frame(now);            /* (0.9.87: LOAF RAIN moved before the header is drawn, so the header and the
-                                          * rest show the loaves in the same place) */
-    ui.redraw |= (uint8_t)(rain_m & RG_HEAD);
     hdr = (uint32_t)st.playing | (uint32_t)set.tempo_x10 << 1 | (uint32_t)set.brk << 13 | (b ? 1u : 0u) << 20 |
           (uint32_t)ext_active() << 21 | (uint32_t)set.pattern << 22 | (uint32_t)ui.rec << 26 |
           (uint32_t)(pat_next >= 0) << 27 | (uint32_t)(now - ui.kick_t < 90u) << 28 |
@@ -3014,8 +2932,6 @@ void app_frame(void)
             forget_t = now;
         }
     }
-    ui.redraw |= (uint8_t)rain_m;        /* (0.9.87: LOAF RAIN: where the loaves were and are drawn again; after the
-                                          * forgetting above, so the rows they leave alone are not sent again) */
     if (ui.shown != -1)                  /* (0.9.86, FLEXOR: "utiliser des touches noires par dessus la waveform, les eq,
                                           * ou le xsub fait un flickering bizarre": a black key's picture (or a key's, the
                                           * help) holds the strip; the page's own, asked for since (the kick's picture a
@@ -4314,7 +4230,7 @@ int app_expect(const char *what, int *got)
     v[121] = set.auto_save;
     v[122] = set.bkeys.bk[BK_BHALF] & 1u;
     v[123] = wiped ? 2 : wipe_at ? 1 : 0;   /* (the host keeps the store apart: the erase itself is the FM-1's) */
-    v[124] = (int32_t)skin_idx();
+    v[124] = art_bounce();               /* (TAWA: BOUNCE; the skins' until LOAF BREAKER) */
     v[125] = build_p >= 0.0f && b_stut;
     v[126] = build_p >= 0.0f ? b_gapm : 0;
     {
@@ -4470,12 +4386,8 @@ int app_expect(const char *what, int *got)
     for (i = 0; i < MO_N; i++)
         v[239] |= mo_used(i) << i;
     v[240] = (int)mo_set();
-    v[241] = 0;                          /* (0.9.87: LOAF RAIN's loaves falling, and those past their bounce) */
+    v[241] = 0;                          /* (0.9.87: LOAF RAIN's, gone in TAWA) */
     v[242] = 0;
-    for (i = 0; i < RAIN_N; i++) {
-        v[241] += rain[i].on;
-        v[242] += rain[i].on && rain[i].hop;
-    }
     v[243] = kpx_at(set.kslot)->eq_qe[0];   /* (0.9.87: PRL's and PRH's Q) */
     v[244] = kpx_at(set.kslot)->eq_qe[1];
     v[245] = kpx_at(set.kslot)->xoff >> 1 & 1u;   /* (0.9.93: the PEQ switch off) */

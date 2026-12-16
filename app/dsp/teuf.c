@@ -112,6 +112,7 @@ BRK_COLD void tf_pattern(uint32_t v, const tf_pat_t *p)
     pend[v] = 1u;
     busy[v] = 0u;
 }
+const tf_pat_t *tf_playing(uint32_t v) { return &pats[v % TF_VOICES][front[v % TF_VOICES] & 1u]; }
 static void swap_due(void)               /* (the render: the patterns waiting come in) */
 {
     uint32_t v;

@@ -97,7 +97,7 @@ static void global_value(int i, char *t)
     if (ui.gpage == 2u) {                /* SETUP (FLEXOR, 0.213: the knobs in the screen's order, top to bottom): K1 SKIN,
                                           * K2 WAVE ZOOM, K3 MODE, K4 AUTO SAVE */
         if (i == 0)                      /* (LOAF BREAKER, 0.237: the names nine letters at most, to fit its column) */
-            text_cat(t, SKIN_NAME[skin_idx()]);
+            text_cat(t, art_bounce() ? "ON" : "OFF");   /* (TAWA: BOUNCE, the skins gone) */
         else if (i == 1)                 /* (0.9.57, FLEXOR: KICK EQ, EXPERT's; WAVE ZOOM until 0.9.1) */
             text_cat(t, keq_flat ? "OFF (FLAT)" : "ON");
         else if (i == 2)                 /* (TUTORIAL, left of BEGINNER) */
@@ -239,9 +239,9 @@ static void global_turn(int i, int32_t d)
     }
     if (ui.gpage == 2u) {                /* SETUP: K1 the skin, the whole screen in its colours at once */
         if (i == 0) {
-            set.skin = (uint8_t)(SKIN_NEW | (skin_idx() + (d > 0 ? 1u : NSKINS - 1u)) % NSKINS);
-            changed();                   /* (settings_apply: skin_apply) */
-            app_say("SKIN", SKIN_NAME[skin_idx()]);
+            set.skin = (uint8_t)((set.skin & ~0x40u) | (d > 0 ? 0x40u : 0u));   /* (TAWA: BOUNCE, the relic on the kick) */
+            changed();
+            app_say("BOUNCE", art_bounce() ? "ON" : "OFF");
             ui.redraw = RG_ALL;
         } else if (i == 1) {             /* (0.9.57, FLEXOR: K2 KICK EQ, every kick's EQ on (right) or left out, flat
                                           * (left); the EQs untouched, nothing saved: ON at every start. K2 WAVE ZOOM
@@ -379,8 +379,6 @@ static void sfx_cards(int32_t top)
                 for (i = 0; i < 53; i++)
                     p[i] = p[i - (int32_t)cv_w];   /* (3 x 3 blocks, the row above's) */
         }
-        if (f == SFX_RAIN)               /* (a LOAF LORD over the picture) */
-            rain_put(x + 11, y + 10, 0, top);
         cv_rect(x, y + 53, 55, 17, SFX_ON(f) ? C_HI : C_BLOCK);
         text_cat(n, SFX_NAME[f]);
         cv_text(x + 3, y + 55, text_w(&FONT_T, n) <= 50 ? &FONT_T : &FONT_XS, n, SFX_ON(f) ? C_BLACK : C_GRAY);
@@ -604,20 +602,11 @@ static void draw_global(const brk_status_t *st)
         }
         return;
     }
-    if (ui.gpage == 2u) {                /* MORE: the skin, and every skin's colours to pick from (K4) */
-        uint32_t s;
-        cv_text(6, 1, &FONT_T, "K1 SKIN", C_GRAY);
-        cv_text(96, 1, &FONT_T, SKIN_NAME[skin_idx()], C_HI);
-        for (s = 0; s < NSKINS; s++) {   /* a swatch each: its value colour on its ground, the one on outlined */
-            int32_t x = 6 + (int32_t)(s % 12u) * 19, y = 18 + (int32_t)(s / 12u) * 13;   /* (LOAF BREAKER, 0.237:
-                                          * two rows of twelve, FLEXOR's) */
-            const uint8_t (*c)[3] = SKIN_RGB[s];
-            if (s == skin_idx())
-                cv_rect(x - 2, y - 2, 21, 15, C_WHITE);
-            cv_rect(x, y, 17, 11, skin_rgb(c[5], 100u));
-            cv_rect(x + 2, y + 2, 13, 4, skin_rgb(c[4], 100u));
-            cv_rect(x + 2, y + 7, 13, 2, skin_rgb(c[3], 100u));
-        }
+    if (ui.gpage == 2u) {                /* MORE: BOUNCE (TAWA: the skins gone, one look) */
+        cv_text(6, 1, &FONT_T, "K1 BOUNCE", C_GRAY);
+        cv_text(96, 1, &FONT_T, art_bounce() ? "ON" : "OFF", art_bounce() ? C_HI : C_DIM);
+        cv_text(96, 14, &FONT_XS, "THE PAGE'S RELIC JUMPS", C_DIM);
+        cv_text(96, 26, &FONT_XS, "ON EACH KICK", C_DIM);
         cv_blit(0, 44);
         cv_begin(240, 52, C_BLACK);
         cv_text(6, 2, &FONT_T, "K2 KICK EQ", C_GRAY);   /* (0.9.57, FLEXOR: every kick's EQ, or none) */
