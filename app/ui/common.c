@@ -529,10 +529,6 @@ static struct {
     uint8_t touched;                     /* a key, button or encoder moved since app_frame last looked */
     uint32_t panel_drawn;                /* the GLOBAL panel's, the MB COMP meter's last frame */
     int8_t pad_focus;                    /* the pad held last (its animation, K1-K4 tune it); -1 none */
-    int8_t key_focus;                    /* the white key held that loops (its view, K1-K4 tune it); -1 none */
-    uint8_t key_layer;                   /* K1-K4 on a key held: 0 its loop, 1 its slice's effect (FX flips) */
-    uint8_t key_turned;                  /* a knob turned while it is held: its view at once */
-    uint32_t key_since;                  /* when it was pressed */
     int16_t shown;                       /* the strip shows: -1 the blocks, 0..10 a pad, 100 + k white key k */
     uint8_t gpage;                       /* the GLOBAL page's part: 0 MIDI and Bluetooth, 1 pitch, 2 BT audio */
     uint8_t bta_sel, bta_booted;         /* BT AUDIO: the device chosen in its list; the boot's reconnect done */
