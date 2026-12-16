@@ -477,6 +477,9 @@ static klab_obj_t klab;
 /* LOAF BREAKER (0.9.95, FLEXOR: "le nouvel objet de réglages"): the settings past settings_t's 3840 bytes, saved after
  * the KICK LAB in its object (OBJ_KLAB: 136 B of its 3840 used before; an older firmware reads klab alone, the store
  * cutting the rest). Grows at its end, each field's default 0: a shorter (older) one keeps its own and 0 after it */
+/* TAWA's SYNTH page: ACID's four, BASS's four (dsp/teuf.h's TFX_*, -50..50), the LFO's rate (stored + 6 mod 10: 0 is
+ * a bar), depth 0..100, destination, shape */
+enum { SY_LRATE = TFX_N, SY_LDEPTH, SY_LDEST, SY_LSHAPE, SY_N };
 #define S2_MAGIC 0x3253424Cu             /* "LBS2" */
 typedef struct {
     uint32_t magic;
@@ -496,6 +499,8 @@ typedef struct {
     uint8_t rsv[9];
     uint8_t fav[15][16];                 /* TEUF: the saved tracks (GENERATOR's white keys 1-15), each a copy of tf,
                                           * [TS_TAG] TF_FAV when kept (an older save: none) */
+    int8_t syn[SY_N];                    /* TAWA: the SYNTH page (SY_*; all 0: the macros' sound alone, as before) */
+    int8_t sfav[15][SY_N];               /* each saved track's */
 } set2_t;
 enum { TS_TAG, TS_ENERGY, TS_ACID, TS_BASS, TS_MUT, TS_ROOT, TS_STYLE, TS_FLAGS, TS_SEED0, TS_SEED1, TS_AUTO, TS_TA,
        TS_TB, TS_TD, TS_KIND, TS_SMP, TS_N };            /* (TS_TA, TB, TD: the acid's, the bass's, the drums' takes, NEW ACID ...) */

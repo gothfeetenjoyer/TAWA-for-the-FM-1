@@ -452,8 +452,8 @@ static void skin_apply(uint32_t s)
 #undef C_WHITE                           /* (the app's white is the skin's: put back after the UI, app.c's end) */
 #define C_WHITE skin_white
 
-enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_KICK, PG_MIX, PG_SEQ, PG_PERC, PG_TRACK, PG_OVL, PG_KEQ, PG_HSET, NPAGES };   /* (TEUF: SPLIT, CHAOS gone) */
-#define HOME_PG(p) ((p) == PG_HOME || (p) == PG_GEN)   /* (HOME's parts: PERFORM, GENERATOR) */
+enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_KICK, PG_MIX, PG_SEQ, PG_PERC, PG_TRACK, PG_OVL, PG_KEQ, PG_HSET, PG_SYN, NPAGES };   /* (TEUF: SPLIT, CHAOS gone) */
+#define HOME_PG(p) ((p) == PG_HOME || (p) == PG_GEN || (p) == PG_SYN)   /* (HOME's parts: PERFORM, GENERATOR, SYNTH) */
 /* (LOAF BREAKER, 0.9.2, FLEXOR: PG_HSET, HOME's SETTINGS after PERFORM and GENERATOR) */
                                          /* (LOAF BREAKER: PG_KEQ, HOME's third part, the KICK EQ; PG_TRACK, ENV's
                                           * TRACKS, PLAY, DROP where TAP TEMPO was) */
@@ -519,6 +519,7 @@ static struct {
                                           * when, which */
     uint8_t aud_d;
     uint8_t chpg;                        /* (0.9.95: HOME's CHAOS page: 0 CHAOS, 1 CHAOS+) */
+    uint8_t stab;                        /* (TAWA: HOME › SYNTH's part: 0 ACID, 1 BASS, 2 MOD) */
     uint8_t opage, bk_sel;               /* LOAF BREAKER: the ARP page's tab (0 ARP EFFECTS, 1 BLACK KEYS, 2 MORE;
                                           * BEGINNER: the first only), the key BLACK KEYS edits (0..10) */
     uint8_t pad_more;                    /* LOAF BREAKER: the ARP key's knobs: 0 MAIN, 1 MORE (FX while it is held) */

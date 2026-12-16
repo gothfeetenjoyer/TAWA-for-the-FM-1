@@ -99,6 +99,9 @@ expect tf_bass 0
 turn K2 60 10
 expect tf_bass 100
 tap HOME
+wait 600
+expect page 12
+tap HOME
 wait 200
 expect page 0
 key w15 down

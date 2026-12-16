@@ -1,0 +1,79 @@
+# TAWA: HOME's third part, SYNTH: ALGORITHM its parts (ACID, BASS, MOD), K1-K4 theirs; a saved track (GENERATOR's
+# white key 1) keeps them, NEW TRACK draws new ones, the saved track brings them back; SAVE and a restart keep them.
+#   app/build/host/tawa_host tests/scenarios/teuf_synth.txt app/build/scenarios
+wait 4200
+expect syn_acut 0
+expect syn_ldepth 0
+expect syn_lrate 4
+tap PLAY
+wait 500
+expect page 0
+tap HOME
+wait 600
+expect page 1
+tap HOME
+wait 600
+expect page 12
+expect stab 0
+turn K1 12 10
+wait 200
+expect syn_acut 12
+shot synth_acid.png
+turn ALGO 1 10
+wait 200
+expect stab 1
+turn K4 -60 10
+wait 200
+expect syn_bdrv -50
+shot synth_bass.png
+turn ALGO 1 10
+wait 200
+expect stab 2
+turn K2 20 10
+turn K1 2 10
+wait 200
+expect syn_ldepth 40
+expect syn_lrate 6
+shot synth_mod.png
+turn ALGO 1 10
+wait 200
+expect stab 0
+wait 3000
+expect peak_db_min -30
+# saved on GENERATOR's key 1 (empty: a click keeps the one playing)
+tap HOME
+wait 600
+expect page 0
+tap HOME
+wait 600
+expect page 1
+key w0 down
+key w0 up
+wait 600
+expect fav0_acut 12
+# NEW TRACK (PERFORM's white key 1): a new SYNTH drawn
+tap HOME
+wait 600
+tap HOME
+wait 600
+expect page 0
+key w0 down
+key w0 up
+wait 300
+expect tf_nh 1
+# the saved track again: its SYNTH back
+tap HOME
+wait 600
+expect page 1
+key w0 down
+key w0 up
+wait 800
+expect syn_acut 12
+expect syn_bdrv -50
+expect syn_ldepth 40
+tap SAVE
+wait 1500
+reboot
+wait 4200
+expect syn_acut 12
+expect syn_ldepth 40
