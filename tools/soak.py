@@ -27,6 +27,8 @@ def main():
             out.append(f"turn {r.choice(KNOBS)} {r.choice([-1, 1]) * r.randint(1, 6)} 10")
         elif x < 0.62:                                # a white key: a slice, a loop held
             k, h = r.randint(0, 15), r.choice([30, 30, 300, 1200])
+            if k in (4, 5):                           # (TAWA: not ACID / BASS, switches: both left off, with KIL and
+                k = 15 - k                            # the drums muted, the end was silent for good reason)
             out += [f"key w{k} down", f"wait {h}", f"key w{k} up"]
             t += h
         elif x < 0.72:                                # a pad held, its knobs turned
