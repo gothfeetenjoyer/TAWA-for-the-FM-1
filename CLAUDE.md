@@ -64,31 +64,48 @@ below.
 
 ## ALL NIGHTER (allnighter/): the second firmware
 
-A firmware of its own beside TAWA (decided 4 Dec 2026, the project's `claude/all-nighter.md`): Strudel's sound module,
-theme "Nuit d'extase" (black and white, 4 greys, the user's photos full screen, boxes with torn edges: `rough`; the
-mock-up's FIRST version is the one chosen). Its own identity (`FM-1_2556`, files `allnighter*`), settings
-(`OBJ_SETTINGS` at 0xB4000: never TAWA's offsets; the panel's 0xDC000 shared), no Bluetooth. It builds TAWA's
-`app/dsp` sound files as its o2 units (`../app/dsp/...`: a change there changes both firmwares; no `brk.c`, no
-`brk_fx.c`). `tf_note_on` / `tf_note_off` (teuf.c) play the bass and the acid from MIDI.
+A firmware of its own beside TAWA (decided 4 Dec 2026), theme "Nuit d'extase" (black and white, 4 greys, the user's
+photos full screen, boxes with torn edges: `rough`; the mock-up's FIRST version is the one chosen). Its own identity
+(`FM-1_2556`, files `allnighter*`), settings (`OBJ_SETTINGS` at 0xB4000, `SET_MAGIC` "ALN3": never TAWA's offsets; the
+panel's 0xDC000 shared), no Bluetooth.
 
-- `allnighter/app.c`: settings (scenes: `scene_t`, the live one `set.cur`), MIDI in (in the render, notes placed a
-  block late where they landed: `LAT`), SOLO (TAWA's generator on its own 16ths), the mix (five buses, the dub echo in
-  the pool, the DJ filter, the LFO), `apply` (the knobs to the engines). It includes `ui/vox.c` (the voices: a
-  directory at 0x93000, zones 0x94000..0xB3FFF and XDATA1, append-only to a high water written at BEGIN; SysEx 7D 'A'
-  'N'; writes refused while anything plays) and `ui/screen.c` (the pages, every control, `app_expect`).
-- The manual: `allnighter/MANUAL.md` (French, the user's). The VOX page: `allnighter/site/vox.html`. Strudel:
-  `allnighter/strudel/*.js`; the kit `allnighter/strudel/fm1.js` (on the site as `fm1.js`, loaded by a fetch + eval
-  line): `fm1(pattern)` routes plain Strudel (s("bd"), s("bass"), s("vox:3") ...) to the FM-1's channels and notes,
-  `FM1CC` names the CC. The FM-1 makes the sound: Strudel's own sounds driven from the FM-1 (a controller, 5 Dec) or
-  played through it over USB (the hybrid) lagged or failed on the user's PC and were taken out.
-- Checks: `allnighter/tests/basic.txt`, `allnighter/tests/vox.txt` (`tools/make_vox_scenario.py` writes it), a soak
-  (`tools/soak_allnighter.py`), all under the sanitizers in CI. `./build.sh allnighter [--host]`; the art
+**Since 2.0 (19 Dec 2026, the user's plan `notes/plan-fm1-controleur-strudel.md` in the project files): Strudel's
+controller.** The computer makes all the sound (Strudel, the user's own samples); the FM-1 has no sound engine
+(`app_render` is silence, nothing of `app/dsp` built in, no voices, no SOLO) and only sends and shows. The 5 Dec
+attempts (the FM-1 sending CC that the code read with `midin`: too late, Strudel schedules 0.1 s ahead and a sound
+keeps its values to its end; the "hybrid", Strudel's audio through the FM-1 over USB: no sound on the user's PC) stay
+out. What makes 2.0 work is the kit's **direct path**:
+
+- The kit, `allnighter/strudel/fm1ctl.js` (on the site as `fm1ctl.js`), one line at the top of the code:
+  `await (async () => { globalThis.FM1 || (0, eval)(await (await fetch('…/fm1ctl.js')).text()); })();` (loaded once,
+  kept across evaluations; **`FM1`, not `fm1`: Strudel has a control named `fm1`**). It hooks superdough's
+  `SuperdoughAudioController.getOrbit` so each track's orbit (101..108, pads 109) goes through a console strip (HP, LP,
+  LFO filter, level, gate for mute and solo, echo and reverb sends), and `SuperdoughOutput.destinationGain` into its
+  master (blackout gate, the returns, a 3-band EQ for the kills, the DJ filter, drive, ROLL as a delay line looped
+  on itself, TAPE STOP as a delay whose time grows, a limiter). The FM-1's MIDI goes straight to these nodes
+  (Web MIDI, not `midin`): 3 to 17 ms measured against 250 ms to 1.3 s through the scheduler.
+- The musical path: `FM1.piste(n, 'NAME', pat | {A..H})` (variations latched at the cycle: `latch`),
+  `FM1.k(n, knob, 'NAME')` (a macro, a signal 0..1), `FM1.pads([...])` (played by `superdough` at once),
+  `FM1.sections([...], {every})`. A clock (`pure().segment(16).onSchedule(tick, true)`, registered as the label
+  `fm1clock` whenever the code has a label, and stacked in each piste as a fallback) gives the bar's audio time: mutes
+  at the bar, the LFOs, the roll's grid, REC, the beat to the FM-1's screen (SysEx stamped to the audio's time).
+- The protocol is in `allnighter/app.c`'s header and the manual: the FM-1 sends CC (track n on channel n, globals on
+  16, pads notes 36..51 on 16); the kit sends SysEx `7D 41 4E` 10 hello (the FM-1 answers 50 and dumps its state), 11
+  names, 12 meters, 13 beat, 14 text. The FM-1 owns the state (scenes, morph, saved); the kit mirrors it.
+- `allnighter/app.c`: settings (`scene_t`: tracks' values `tp[8][NTP]`, variations, globals `g[NGP]`, mutes, solos),
+  the MIDI out queue (`midi_put`, `midi_flush` by `plat_midi_out_room`), the kit's SysEx (`app_sysex`). `ui/screen.c`:
+  the pages MIX, PISTE, MOTIFS, PADS, MACROS, FX, SET, every control, `app_expect`.
+- The manual: `allnighter/MANUAL.md` (French, the user's). Templates `allnighter/strudel/01-demo.js`, `02-nuit.js`.
+- Checks: `allnighter/tests/basic.txt` (the kit's SysEx played by hand, what goes out checked), a soak
+  (`tools/soak_allnighter.py`), all under the sanitizers in CI; the kit itself in Chromium against Strudel's engine:
+  `sh allnighter/tests/kit/run.sh` (not in CI: npm). `./build.sh allnighter [--host]`; the art
   `tools/make_allnighter_art.py` (commits `allnighter/art_data.h`). CI builds both; Pages: `index.html`
-  (`tools/site_index.html`) links `tawa.html`, `allnighter.html` and `vox.html`. The site is in "Nuit d'extase" too:
-  the front page, VOX, and ALL NIGHTER's installer (`allnighter/site/theme.css` and `theme.html`, which
-  `tools/make_installer.py` puts into fm1-base's installer page, its pictures inside as data: URLs). TAWA's installer is in its own look
-  (`app/site/theme.css`, `theme.html`, `tawa_splash.png`, `tawa_bark.png`: the art script writes the pictures); its
-  manual is `MANUAL.md` (French). The photos for the web: `allnighter/site/nuit1..4.png` (the art script writes them).
+  (`tools/site_index.html`) links `tawa.html`, `allnighter.html` and `fm1ctl.js`. The site is in "Nuit d'extase" too:
+  the front page and ALL NIGHTER's installer (`allnighter/site/theme.css` and `theme.html`, which
+  `tools/make_installer.py` puts into fm1-base's installer page, its pictures inside as data: URLs). TAWA's installer is
+  in its own look (`app/site/theme.css`, `theme.html`, `tawa_splash.png`, `tawa_bark.png`: the art script writes the
+  pictures); its manual is `MANUAL.md` (French). The photos for the web: `allnighter/site/nuit1..4.png` (the art script
+  writes them).
 
 ## Checks before anything ships
 

@@ -1,0 +1,61 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- ALL NIGHTER: the kit against Strudel's engine, a fake FM-1 (allnighter/tests/kit/run.sh) -->
+<!doctype html><meta charset=utf-8>
+<script>
+window.sent = [];
+const fakeIn = new EventTarget(); fakeIn.name = 'ALL NIGHTER FM-1'; fakeIn.manufacturer = 'ALL NIGHTER';
+const fakeOut = { name: 'ALL NIGHTER FM-1', send(d, ts) { window.sent.push([Array.from(d), ts || 0]); } };
+navigator.requestMIDIAccess = async () => { const a = new EventTarget(); a.inputs = new Map([['i', fakeIn]]); a.outputs = new Map([['o', fakeOut]]); return a; };
+window.midi = (bytes) => { const e = new Event('midimessage'); e.data = new Uint8Array(bytes); fakeIn.dispatchEvent(e); };
+</script>
+<script src="strudel.js"></script>
+<script>
+const REC = `class R extends AudioWorkletProcessor { process(i){ const x=i[0][0]; let s=0; if(x){for(let k=0;k<x.length;k++) s+=x[k]*x[k]; s=Math.sqrt(s/x.length);} this.port.postMessage([currentTime, s]); return true; } } registerProcessor('rec', R);`;
+window.run = async () => {
+  const out = {};
+  initStrudel({ audioContext: new AudioContext() });
+  await new Promise(r => setTimeout(r, 1500));
+  const ctx = getAudioContext(); await ctx.resume();
+  const kit = await (await fetch('fm1ctl.js')).text();
+  const head = `await (async () => { globalThis.FM1 || (0, eval)(await (await fetch('fm1ctl.js')).text()); })();\nsetcpm(175/4)\n`;
+  await evaluate(head + `$: FM1.piste(1,'LONG', note("c2").s("sawtooth").slow(8))\n$: FM1.piste(2,'OLD16', note("c2*16").s("sawtooth").gain(FM1.k(2,1)))\n$: FM1.piste(3,'OLDBAR', note("c2").s("square").gain(FM1.k(3,1)))`);
+  await new Promise(r => setTimeout(r, 1000));
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([REC], {type: 'text/javascript'})));
+  const tr = []; const node = new AudioWorkletNode(ctx, 'rec'); node.port.onmessage = e => tr.push(e.data);
+  const strips = FM1.node(); // master out
+  // per-strip analysis: re-tap each strip's gate through the master is mixed; so solo one track at a time with mutes
+  strips.connect(node);
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function measure(label, setup, act, back, n, pre) {
+    const res = [];
+    await setup(); await wait(1200);
+    for (let k = 0; k < n; k++) {
+      await wait(pre ? pre() : 300 + Math.random() * 400);
+      const win = tr.slice(-35); const before = Math.max(...win.map(x => x[1]));
+      const t0 = ctx.currentTime;
+      act(k);
+      const t1 = performance.now();
+      let hit = null;
+      await wait(1400);
+      for (let i = tr.findIndex(x => x[0] >= t0); i >= 0 && i < tr.length - 14; i++) {
+        let ok = true; for (let j = i; j < i + 14; j++) if (tr[j][1] > 0.3 * before) { ok = false; break; }
+        if (ok) { hit = tr[i][0] - t0; break; }
+      }
+      res.push(hit == null ? null : Math.round(hit * 1000 * 10) / 10);
+      await wait(250); back(k); await wait(400);
+    }
+    out[label] = res;
+  }
+  const solo = (n) => { for (let t = 1; t <= 3; t++) midi([0xB0 | (t - 1), 20, t === n ? 0 : 127]); };
+  // direct: mute the long note
+  await measure('direct_mute', () => solo(1), () => midi([0xB0, 20, 127]), () => midi([0xB0, 20, 0]), 12);
+  await measure('direct_level', () => solo(1), () => midi([0xB0, 7, 20]), () => midi([0xB0, 7, 100]), 12);
+    await measure('blackout', () => solo(1), () => midi([0xBF, 40, 127]), () => midi([0xBF, 40, 0]), 12);
+  // the Dec 5 path: a value read by the pattern (16ths), and on bar-long notes
+  await measure('pattern_16ths', () => { solo(2); midi([0xB1, 16, 127]); }, () => midi([0xB1, 16, 0]), () => midi([0xB1, 16, 127]), 12);
+  await measure('pattern_bar_notes', () => { solo(3); midi([0xB2, 16, 127]); }, () => midi([0xB2, 16, 0]), () => midi([0xB2, 16, 127]), 6, () => 500 + Math.random() * 1300);
+  out.baseLatency = ctx.baseLatency; out.outputLatency = ctx.outputLatency; out.sampleRate = ctx.sampleRate;
+  out.sent = window.sent.length; out.sentKinds = [...new Set(window.sent.map(s => s[0][4]))];
+  return out;
+};
+</script>

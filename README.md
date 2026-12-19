@@ -132,13 +132,15 @@ sh tests/scenarios.sh   # every scenario on the simulator
 
 ## ALL NIGHTER (the second firmware)
 
-`allnighter/` is a firmware of its own in this repository: **ALL NIGHTER**, "Nuit d'extase". The FM-1 becomes a sound
-module for [Strudel](https://strudel.cc): Strudel writes the set and sends notes over USB-MIDI, the FM-1 plays them
-with TAWA's sounds (`app/dsp`, shared) and keeps the live controls, Digitakt-like: eight tracks (kick, snare, clap,
-hats, bass, acid, two voice tracks) with four knobs each, mutes, 16 scenes, a DJ filter and a dub echo, eleven
-performance keys, the section and the variation sent back to Strudel. Alone, PLAY runs TAWA's generator (SOLO) until
-Strudel's first note. Your own voices go in from the VOX page (`allnighter/site/vox.html`, on the site as `vox.html`).
-The installer page offers TAWA or ALL NIGHTER; each keeps its own saves.
+`allnighter/` is a firmware of its own in this repository: **ALL NIGHTER**, "Nuit d'extase". Since 2.0 the FM-1 is
+a full controller for [Strudel](https://strudel.cc): the computer makes the sound (your own samples, no limit), the
+FM-1 mixes and plays it, Digitakt-like: eight tracks (a Strudel orbit each) with mutes, solos, a DJ filter, echo and
+reverb sends and four macros, eight variations per track switched at the bar line, 16 scenes and a morph between two,
+rolls, tape stop, kills and a blackout on the black keys, 16 pads, and a screen that shows what plays. The kit,
+`allnighter/strudel/fm1ctl.js` (on the site as `fm1ctl.js`), loads with one line at the top of the Strudel code and
+puts a console strip on each orbit, so the controls act at once on the sound already playing (3 to 17 ms measured,
+against 250 ms to 1.3 s through Strudel's scheduler). The installer page offers TAWA or ALL NIGHTER; each keeps its
+own saves.
 
 The manual (French): [allnighter/MANUAL.md](allnighter/MANUAL.md). Strudel templates: `allnighter/strudel/`.
 
@@ -146,7 +148,6 @@ The manual (French): [allnighter/MANUAL.md](allnighter/MANUAL.md). Strudel templ
 ./build.sh allnighter           # allnighter/build/allnighter.fwsc
 ./build.sh allnighter --host    # allnighter/build/host/allnighter_host allnighter/tests/basic.txt OUTDIR
 python3 tools/make_allnighter_art.py      # its pictures (allnighter/art: the photos, Anton) into allnighter/art_data.h
-python3 tools/make_vox_scenario.py        # allnighter/tests/vox.txt: a voice sent as the VOX page sends it
 python3 tools/soak_allnighter.py --minutes 10 --seed 7 > soak.txt   # random play, for the simulator
 ```
 

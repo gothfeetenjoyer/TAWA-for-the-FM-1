@@ -1,156 +1,380 @@
-# ALL NIGHTER in the host simulator: ./build.sh allnighter --host, then
+# ALL NIGHTER 2 in the host simulator: ./build.sh allnighter --host, then
 #   allnighter/build/host/allnighter_host allnighter/tests/basic.txt OUTDIR
+# The kit (allnighter/strudel/fm1ctl.js) is played here by hand: its SysEx in, what the FM-1 sends out checked
 wait 600
 shot an_boot.png
 expect page 0
 wait 3000
 expect page 1
-expect solo 0
-peakreset
+expect pc 0
+shot an_mix_nopc.png
+# the kit says hello: the FM-1 answers, then sends its whole state
+sysex_out
+out
+sysex F0 7D 41 4E 10 02 00 F7
 wait 300
-expect peak_db_max -80
-# SOLO: TAWA's generator
-tap PLAY
-wait 2500
-expect solo 1
-expect hits0 >3
-expect hits3 >1
-expect hits4 >1
-expect peak_db_min -20
-shot an_solo.png
-# a tap mutes, held + a knob edits
+expect_sysex F0 7D 41 4E 50 02 00 F7
+expect pc 1
+expect_out USB B0 07 64
+expect_out USB B7 4A 40
+expect_out USB BF 01 40
+expect_out USB BF 0D 00
+# names, variations, macros, pads
+sysex F0 7D 41 4E 11 00 01 4B 49 43 4B F7
+sysex F0 7D 41 4E 11 01 03 48 41 54 53 F7
+sysex F0 7D 41 4E 11 02 02 41 43 49 44 F7
+sysex F0 7D 41 4E 11 03 01 4E 41 50 50 45 F7
+sysex F0 7D 41 4E 11 04 03 56 4F 49 58 F7
+sysex F0 7D 41 4E 11 28 00 43 55 54 F7
+sysex F0 7D 41 4E 11 10 00 42 44 3A 33 F7
+sysex F0 7D 41 4E 11 11 00 48 45 59 F7
+sysex F0 7D 41 4E 12 64 5A 50 00 3C 00 00 00 32 6E F7
+sysex F0 7D 41 4E 13 00 00 00 56 0D 00 00 00 00 00 00 00 00 00 F7
+wait 100
+expect name0 75
+expect nvar1 3
+expect nvar3 1
+expect playing 1
+expect bpm10 1750
+expect meter0 100
+shot an_mix.png
+# a tap mutes, held + a knob edits the track's strip
+out
 key w0 down
 wait 30
 key w0 up
 wait 30
 expect mutes 1
+expect_out USB B0 14 7F
 key w0 down
 wait 30
 key w0 up
 wait 30
 expect mutes 0
-key w4 down
+expect_out USB B0 14 00
+out
+key w2 down
 wait 30
-turn K2 4
+turn K2 -4
 wait 30
 shot an_held.png
-key w4 up
-wait 30
-expect mutes 0
-expect tp41 82
-turn K4 4
-wait 30
-expect bpm 154
-turn PRESET 1
-wait 30
-expect kick 1
-turn PRESET -1
-wait 30
-expect kick 0
-# the black keys
-key b3 down
-wait 30
-expect kill 1
-key b3 up
-wait 30
-expect kill 0
-key b10 down
-wait 30
-expect kill 255
-key b10 up
-wait 30
-out
-tap OCT+
-wait 30
-expect section 1
-expect_out USB BF 66 01
-# Strudel takes over
-midi USB 99 24 7F
-wait 30
-expect solo 0
-expect strudel 1
-midi USB B0 34 7F
-wait 300
-peakreset
-midi USB 90 24 7F
-midi USB 91 30 7F
-wait 200
-expect peak_db_min -30
-midi USB 80 24 00
-midi USB 81 30 00
-midi USB B0 34 00
-midi USB 99 26 64
-midi USB 99 27 64
-midi USB 99 2A 64
-midi USB 99 2E 64
-wait 300
-shot an_strudel.png
-midi USB B0 18 10
-wait 30
-expect tp10 16
-midi USB B0 34 7F
-wait 30
-expect mutes 1
-midi USB B0 34 00
-wait 30
-expect mutes 0
-peakreset
-midi USB 99 24 7F
-midi USB 90 21 7F
-wait 300
-expect peak_db_min -20
-# scenes: SEL + a key held stores, a tap recalls
-press SEL
-key w2 down
-wait 1700
 key w2 up
-release SEL
 wait 30
-expect scene 3
+expect mutes 0
+expect tp21 56
+expect_out USB B2 4A 38
+# solos on 9-16
+out
+key w9 down
+wait 30
+key w9 up
+wait 30
+expect solos 2
+expect_out USB B1 15 7F
+key w9 down
+wait 30
+key w9 up
+wait 30
+expect solos 0
+# the master's knobs
+out
+turn K1 -5
+wait 30
+expect g0 54
+expect_out USB BF 01 36
+turn K1 5
+wait 30
+expect g0 64
+# the black keys: held, let go
+out
+key b0 down
+wait 40
+expect_out USB BF 1E 7F
+key b0 up
+wait 40
+expect_out USB BF 1E 00
+out
+key b1 down
+wait 40
+expect_out USB BF 1F 7F
+key b1 up
+wait 40
+expect_out USB BF 1F 00
+out
+key b2 down
+wait 40
+expect_out USB BF 20 7F
+key b2 up
+wait 40
+expect_out USB BF 20 00
+out
+key b3 down
+wait 40
+expect_out USB BF 21 7F
+key b3 up
+wait 40
+expect_out USB BF 21 00
+out
+key b4 down
+wait 40
+expect_out USB BF 22 7F
+key b4 up
+wait 40
+expect_out USB BF 22 00
+out
+key b5 down
+wait 40
+expect_out USB BF 23 7F
+key b5 up
+wait 40
+expect_out USB BF 23 00
+out
+key b6 down
+wait 40
+expect_out USB BF 24 7F
+key b6 up
+wait 40
+expect_out USB BF 24 00
+out
+key b7 down
+wait 40
+expect_out USB BF 25 7F
+key b7 up
+wait 40
+expect_out USB BF 25 00
+out
+key b8 down
+wait 40
+expect_out USB BF 26 7F
+key b8 up
+wait 40
+expect_out USB BF 26 00
+out
+key b9 down
+wait 40
+expect_out USB BF 27 7F
+key b9 up
+wait 40
+expect_out USB BF 27 00
+out
+key b10 down
+wait 40
+expect_out USB BF 28 7F
+key b10 up
+wait 40
+expect_out USB BF 28 00
+expect black 0
+# mutes at the bar (SET K1), landing with the next bar
+tap GLO
+wait 50
+expect page 7
+turn K1 1
+wait 30
+expect mute_bar 1
+shot an_set.png
+tap HOME
+wait 30
+sysex F0 7D 41 4E 13 04 00 00 56 0D 00 00 00 00 00 00 00 00 00 F7
+out
 key w1 down
 wait 30
 key w1 up
 wait 30
 expect mutes 2
-press SEL
-key w2 down
-wait 100
-key w2 up
-release SEL
+expect pending 2
+expect_out USB B1 18 7F
+sysex F0 7D 41 4E 13 08 00 00 56 0D 00 00 00 00 00 00 00 00 00 F7
+wait 30
+expect pending 2
+sysex F0 7D 41 4E 13 00 01 00 56 0D 00 00 00 00 00 00 00 00 00 F7
+wait 30
+expect pending 0
+tap GLO
+wait 30
+turn K1 -1
+wait 30
+expect mute_bar 0
+tap HOME
+wait 30
+key w1 down
+wait 30
+key w1 up
 wait 30
 expect mutes 0
-# the pages
+# PISTE: the track, its variations (in at the bar), its strip
 tap EDIT
-wait 100
-expect page 2
-shot an_track.png
-tap SEQ
-wait 100
-expect page 3
-shot an_scenes.png
-tap ARP
-wait 100
-expect page 4
-shot an_vox.png
-tap ENV
-wait 100
-expect page 5
-shot an_soloedit.png
-tap FX
-wait 100
-expect page 6
-shot an_fx.png
-tap GLO
-wait 100
-expect page 7
-shot an_midi.png
-turn SELECT 1
-wait 100
-expect page 1
-tap SAVE
 wait 30
-expect store_writes 1
-reboot
-wait 600
-expect bpm 154
-expect scene 3
+expect page 2
+key w1 down
+wait 30
+key w1 up
+expect track 1
+out
+key w10 down
+wait 30
+key w10 up
+wait 30
+expect var1 2
+expect_out USB B1 16 02
+shot an_piste_wait.png
+key w15 down
+wait 30
+key w15 up
+wait 30
+expect var1 2
+sysex F0 7D 41 4E 13 00 02 00 56 0D 00 00 02 00 00 00 00 00 00 F7
+wait 60
+shot an_piste.png
+out
+turn K3 10
+wait 30
+expect tp12 30
+expect_out USB B1 0D 1E
+# MOTIFS, MACROS: the macros
+tap SEQ
+wait 30
+expect page 3
+turn ALGO 1
+wait 30
+expect track 2
+out
+turn K1 3
+wait 30
+expect tp24 73
+expect_out USB B2 10 49
+shot an_motifs.png
+tap ENV
+wait 30
+expect page 5
+shot an_macros.png
+# PADS: notes 36..51 on channel 16
+tap ARP
+wait 30
+expect page 4
+out
+key w0 down
+wait 30
+expect_out USB 9F 24 64
+shot an_pads.png
+key w0 up
+wait 30
+expect_out USB 8F 24 00
+key w15 down
+wait 30
+key w15 up
+wait 30
+expect_out USB 9F 33 64
+turn K2 4
+wait 30
+expect g9 76
+# FX
+tap FX
+wait 30
+expect page 6
+out
+turn K1 8
+wait 30
+expect_out USB BF 05 3A
+shot an_fx.png
+# LFO on the track, PLAY, REC, the section, the variation
+tap EDIT
+wait 30
+out
+tap LFO
+wait 30
+expect tp28 90
+expect_out USB B2 19 5A
+tap LFO
+wait 30
+expect tp28 0
+out
+tap PLAY
+wait 30
+expect_out USB BF 6E 7F
+tap REC
+wait 30
+expect_out USB BF 6F 7F
+tap OCT+
+wait 30
+expect section 1
+expect_out USB BF 66 01
+tap OCT-
+wait 30
+expect section 0
+tap HOME
+wait 30
+out
+turn ALGO 2
+wait 30
+expect_out USB BF 67 08
+# scenes: SEL + a key held stores, tapped recalls (only the changes go out); the morph between two
+press SEL
+key w0 down
+wait 1700
+key w0 up
+release SEL
+wait 30
+expect scene 1
+key w3 down
+wait 30
+turn K1 -10
+wait 30
+key w3 up
+wait 30
+expect tp30 70
+key w4 down
+wait 30
+key w4 up
+wait 30
+expect mutes 16
+press SEL
+key w1 down
+wait 1700
+key w1 up
+release SEL
+wait 30
+expect scene 2
+out
+press SEL
+key w0 down
+wait 30
+key w0 up
+release SEL
+wait 30
+expect scene 1
+expect tp30 100
+expect mutes 0
+expect_out USB B3 07 64
+expect_out USB B4 14 00
+expect_no_out USB B0 07 64
+out
+turn PRESET 16
+wait 30
+expect morph 64
+expect tp30 85
+expect mutes 16
+expect_out USB B4 14 7F
+turn PRESET 20
+wait 30
+expect morph 127
+expect tp30 70
+turn PRESET -40
+wait 30
+expect morph 0
+expect tp30 100
+expect mutes 0
+tap GLO
+wait 50
+shot an_scenes.png
+# Strudel stops: the screen says so; a text from the kit
+sysex F0 7D 41 4E 13 7F 00 00 00 00 00 00 00 00 00 00 00 00 00 F7
+wait 50
+expect playing 0
+sysex F0 7D 41 4E 14 52 45 43 20 43 4F 50 49 45 F7
+wait 50
+shot an_text.png
+# no word from the kit for 3 s: no PC
+wait 3200
+expect pc 0
+tap SAVE
+wait 100

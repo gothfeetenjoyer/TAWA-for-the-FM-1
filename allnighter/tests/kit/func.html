@@ -1,0 +1,104 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- ALL NIGHTER: the kit against Strudel's engine, a fake FM-1 (allnighter/tests/kit/run.sh) -->
+<!doctype html><meta charset=utf-8>
+<script>
+window.sent = []; window.logs = [];
+const fakeIn = new EventTarget(); fakeIn.name = 'ALL NIGHTER FM-1'; fakeIn.manufacturer = 'ALL NIGHTER';
+const fakeOut = { name: 'ALL NIGHTER FM-1', send(d, ts) { window.sent.push([Array.from(d), ts || 0, performance.now()]); } };
+navigator.requestMIDIAccess = async () => { const a = new EventTarget(); a.inputs = new Map([['i', fakeIn]]); a.outputs = new Map([['o', fakeOut]]); return a; };
+window.midi = (bytes) => { const e = new Event('midimessage'); e.data = new Uint8Array(bytes); fakeIn.dispatchEvent(e); };
+const ol = console.log; console.log = (...a) => { window.logs.push(a.join(' ')); ol(...a); };
+</script>
+<script src="strudel.js"></script>
+<script>
+const REC = `class R extends AudioWorkletProcessor { process(i){ const x=i[0][0]; let s=0; if(x){for(let k=0;k<x.length;k++) s+=x[k]*x[k]; s=Math.sqrt(s/x.length);} this.port.postMessage([currentTime, s]); return true; } } registerProcessor('rec', R);`;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+window.run = async () => {
+  const R = {}; const ok = (k, v) => { R[k] = v; };
+  initStrudel({ audioContext: new AudioContext() });
+  await wait(1500);
+  const ctx = getAudioContext(); await ctx.resume();
+  const head = `await (async () => { globalThis.FM1 || (0, eval)(await (await fetch('fm1ctl.js')).text()); })();\nsetcpm(175/4)\n`;
+  const code = head + `FM1.pads(['sawtooth', {s:'square', note: 60}])
+$: FM1.piste(1, 'Kick', note("c2").s("sawtooth").slow(8))
+$: FM1.piste(2, 'Hâts', { A: silence, B: note("c4*4").s("square").decay(.05).sustain(0) })
+$: FM1.piste(3, 'ACID', note("e3*8").s("sawtooth").lpf(FM1.k(3, 1, 'cut').range(300, 5000)))
+$: FM1.sections([silence, note("g5").s("triangle")], { every: 2 }).orbit(1)`;
+  await evaluate(code);
+  await wait(1000);
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([REC], {type: 'text/javascript'})));
+  const tr = []; const node = new AudioWorkletNode(ctx, 'rec'); node.port.onmessage = e => tr.push(e.data);
+  FM1.node().connect(node);
+  const st = FM1.state;
+  const rms = (a, b) => { const v = tr.filter(x => x[0] >= a && x[0] < b); return v.length ? Math.sqrt(v.reduce((s, x) => s + x[1] * x[1], 0) / v.length) : -1; };
+  // names sent
+  const names = window.sent.filter(s => s[0][4] === 0x11 && s[0][5] < 9).map(s => [s[0][5], s[0][6], String.fromCharCode(...s[0].slice(7, -1))]);
+  ok('names', names.filter(n => n[2]).map(n => n.join(':')).join(' '));
+  ok('macroName', window.sent.filter(s => s[0][4] === 0x11 && s[0][5] === 32 + 8).map(s => String.fromCharCode(...s[0].slice(7, -1))).pop());
+  const solo = n => { for (let t = 1; t <= 3; t++) midi([0xB0 | (t - 1), 20, t === n ? 0 : 127]); };
+  // variation latch: ask B mid-bar for track 2 -> the first beat reporting it is a step 0
+  solo(2); await wait(500);
+  const n0 = window.sent.length;
+  midi([0xB1, 22, 1]);
+  await wait(3500);
+  const beats = window.sent.slice(n0).filter(s => s[0][4] === 0x13 && s[0][5] < 16);
+  const first = beats.find(b => b[0][12] === 1);
+  ok('var_first_step', first ? first[0][5] : 'none');
+  const barLen = 4 * 60 / 175;
+  // the sound of variation B is there now
+  ok('var_B_sound', rms(ctx.currentTime - 1, ctx.currentTime).toFixed(3));
+  // queued mute: CC24 on track 2 -> silence starting at a bar line
+  const c = st.clk; const t0 = ctx.currentTime;
+  midi([0xB1, 24, 127]);
+  await wait(3000);
+  let last = null; for (const x of tr) if (x[0] >= t0 && x[1] > 0.01) last = x[0];
+  const phase = last == null ? null : (((last - c.t) * c.cps * 16) % 16 + 16) % 16;
+  ok('mute_last_hit_phase16', phase == null ? 'none' : phase.toFixed(2) + ' (12..13: the last hit is the 4th beat, the next bar silent)');
+  midi([0xB1, 20, 0]);
+  // roll: track 1 playing, roll 1/8 held, then track 1 muted: the loop keeps sounding
+  solo(1); await wait(800);
+  midi([0xBF, 34, 127]); await wait(300); midi([0xB0, 20, 127]); await wait(800);
+  ok('roll_rms_while_muted', rms(ctx.currentTime - 0.5, ctx.currentTime).toFixed(3));
+  midi([0xBF, 34, 0]); await wait(400);
+  ok('after_roll_rms', rms(ctx.currentTime - 0.2, ctx.currentTime).toFixed(3));
+  midi([0xB0, 20, 0]); await wait(600);
+  // tape stop: the sound slows and stops
+  midi([0xBF, 36, 127]); await wait(1800);
+  ok('tape_rms_end', rms(ctx.currentTime - 0.2, ctx.currentTime).toFixed(3));
+  midi([0xBF, 36, 0]); await wait(400);
+  ok('after_tape_rms', rms(ctx.currentTime - 0.2, ctx.currentTime).toFixed(3));
+  // kills, sweeps, throw, blackout, drive, master filter, reverb, echo: no error, sound comes back
+  for (const k of [30, 31, 32, 37, 38, 39, 40]) { midi([0xBF, k, 127]); await wait(250); midi([0xBF, k, 0]); await wait(100); }
+  for (const [cc, v] of [[1, 20], [1, 64], [4, 127], [4, 0], [8, 127], [5, 127], [6, 120], [2, 127], [9, 127]]) midi([0xBF, cc, v]);
+  midi([0xB0, 13, 127]); midi([0xB0, 91, 127]); midi([0xB0, 25, 90]); midi([0xB0, 74, 10]);
+  await wait(1500);
+  ok('fx_rms', rms(ctx.currentTime - 0.5, ctx.currentTime).toFixed(3));
+  midi([0xB0, 25, 0]); midi([0xB0, 74, 64]);
+  // sections: section 1 on, every 2 bars
+  solo(99); midi([0xB0, 20, 127]); await wait(500);
+  midi([0xBF, 102, 1]);
+  await wait(4500);
+  ok('section_rms', rms(ctx.currentTime - 0.5, ctx.currentTime).toFixed(3));
+  midi([0xBF, 102, 0]);
+  // pads: note on -> sound, its delay
+  solo(99); await wait(600);
+  let tp = ctx.currentTime; midi([0x9F, 36, 100]); await wait(400);
+  const pi = tr.findIndex(x => x[0] >= tp && x[1] > 0.01); ok('pad_delay_ms', pi < 0 ? 'none' : ((tr[pi][0] - tp) * 1000).toFixed(1));
+  // REC: pads in the next bar -> mini-notation
+  midi([0xBF, 111, 127]);
+  for (let i = 0; i < 10; i++) { midi([0x9F, 36 + (i % 2), 100]); await wait(barLen * 1000 / 4); }
+  await wait(1500);
+  ok('rec', window.logs.filter(l => /REC/.test(l)).pop());
+  // re-evaluate: kit kept, clock still there, names again
+  const nb = window.sent.length;
+  await evaluate(code.replace("'ACID'", "'ACID2'"));
+  await wait(2000);
+  ok('reeval_beats', window.sent.slice(nb).filter(s => s[0][4] === 0x13).length);
+  ok('reeval_name', window.sent.slice(nb).filter(s => s[0][4] === 0x11 && s[0][5] === 2).map(s => String.fromCharCode(...s[0].slice(7, -1))).pop());
+  // PLAY from the FM-1 (no strudel.cc button here: hush when stopping)
+  ok('kinds', [...new Set(window.sent.map(s => s[0][0] === 0xF0 ? 'sx' + s[0][4].toString(16) : 'm'))].join(','));
+  ok('timestamped_beats', window.sent.filter(s => s[0][4] === 0x13 && s[1] > 0).length + '/' + window.sent.filter(s => s[0][4] === 0x13).length);
+  ok('errors', window.logs.filter(l => /error|Error/.test(l)).slice(0, 3).join(' | '));
+  return R;
+};
+</script>

@@ -1,126 +1,154 @@
-# ALL NIGHTER — mode d'emploi
+# ALL NIGHTER 2 — mode d'emploi
 
-**Nuit d'extase.** Le FM-1 devient le module de sons de [Strudel](https://strudel.cc) : Strudel écrit le set et envoie
-des notes par USB, le FM-1 les joue avec les sons de TAWA et garde tout le contrôle live, façon Digitakt. Sans Strudel,
-**PLAY** lance SOLO : le générateur de TAWA joue tout seul. La première note de Strudel arrête SOLO, qui ne revient
-qu'avec PLAY. Il ne joue jamais par-dessus Strudel.
+**Nuit d'extase.** Le PC fait **tout le son** avec [Strudel](https://strudel.cc) et **tes samples**, sans limite de
+place. Le FM-1 devient une **machine de performance façon Digitakt** : 8 pistes avec mutes, solos, filtres, envois
+d'écho et de réverb, 4 macros chacune, des variations de motifs, 16 scènes et un morph entre deux, des effets de
+performance sur les touches noires, 16 pads, et un écran qui montre ce qui joue. Tout ça s'active avec **une ligne** en
+haut de ton code Strudel.
 
-Installation : https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/ (choisir ALL NIGHTER). TAWA et ALL NIGHTER gardent
-chacun leurs sauvegardes.
+Le FM-1 ne fait plus de son lui-même (pour une machine autonome, sans PC, il y a TAWA).
 
-## Les 8 pistes
+## Démarrer
 
-| Touche blanche | Piste | K1 | K2 | K3 | K4 |
-|---|---|---|---|---|---|
-| 1 | KICK | LEVEL | PITCH | TAIL | DRIVE |
-| 2 | SNARE | LEVEL | TUNE | DECAY | TONE |
-| 3 | CLAP | LEVEL | TUNE | DECAY | TONE |
-| 4 | HATS | LEVEL | TUNE | DECAY | TONE |
-| 5 | BASS | LEVEL | FILTER | DRIVE | SOUND (SAW, REESE, FM) |
-| 6 | ACID | LEVEL | CUTOFF | ECHO | SOUND (303, RAVE, FM, SUPER) |
-| 7 | VOX 1 | LEVEL | PITCH | LENGTH | ECHO |
-| 8 | VOX 2 | LEVEL | PITCH | LENGTH | ECHO |
+1. Installe ALL NIGHTER depuis https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/ (Chrome ou Edge). TAWA et
+   ALL NIGHTER gardent chacun leurs sauvegardes.
+2. Branche le FM-1 en USB. Sous Windows, ferme l'onglet d'installation et FL Studio : un seul programme à la fois
+   parle au FM-1.
+3. Ouvre https://strudel.cc dans Chrome et mets cette ligne tout en haut de ton code :
 
-Sur **LIVE** (HOME), une touche **tapée** coupe ou remet la piste. **Maintenue**, elle laisse ses 4 potards à K1-K4.
-Lâchée sans avoir tourné de potard, elle coupe la piste.
+   ```js
+   await (async () => { globalThis.FM1 || (0, eval)(await (await fetch('https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/fm1ctl.js')).text()); })();
+   ```
+
+4. **Ctrl+Entrée.** Chrome demande d'autoriser les appareils MIDI : accepte (avec les messages « SysEx », c'est ce
+   qui permet à l'écran du FM-1 de savoir ce qui joue). L'écran du FM-1 dit **STRUDEL OK**.
+5. Joue. Le son sort du PC.
+
+La ligne ne recharge pas le kit s'il est déjà là : elle marche même sans internet une fois chargée. Pour prendre une
+nouvelle version du kit, recharge la page de Strudel.
+
+Deux modèles à coller : [`strudel/01-demo.js`](strudel/01-demo.js) (tout joue) et
+[`strudel/02-nuit.js`](strudel/02-nuit.js) (un set en sections que tu fais avancer avec OCT+).
+
+## Ton code
+
+```js
+setcpm(175/4)                                   // un cycle = une mesure de 4 temps
+samples('github:ton-pseudo/tes-sons')           // tes samples (ou l'onglet « sounds » de strudel.cc : un dossier de ton PC)
+
+$: FM1.piste(1, 'KICK', s("kick*4"))            // la piste 1 du FM-1 s'appelle KICK
+$: FM1.piste(2, 'HATS', {                       // jusqu'à 8 variations (A à H), choisies sur le FM-1
+     A: s("~ hh").fast(4),
+     B: s("hh*16").gain(perlin.range(.5, 1)),
+   })
+$: FM1.piste(3, 'ACID', note("a1 a2 a1 c2").s("sawtooth")
+     .lpf(FM1.k(3, 1, 'CUT').range(300, 5000)))  // le potard 1 de la piste 3, nommé CUT sur l'écran
+FM1.pads(['kick:3', 'hey', 'siren', 'crash'])   // les pads (jusqu'à 16)
+```
+
+- **`FM1.piste(n, 'NOM', motif)`** : met le motif sur la piste n (1 à 8) du FM-1. Avec `{ A: ..., B: ... }`, chaque
+  lettre est une variation, et la variation choisie sur le FM-1 entre **à la mesure suivante**.
+- **`FM1.k(n, potard, 'NOM')`** : un des 4 potards « macro » de la piste n, de 0 à 1. Tu le mets où tu veux : `lpf`,
+  `lpq`, `speed`, `n`, `degradeBy`, `room`… (`.range(a, b)` pour l'échelle).
+- **`FM1.pads([...])`** : les 16 pads de la page PADS. Un nom de sample (`'bd:3'`) ou un objet (`{ s: 'cp', room: .5 }`).
+- **`FM1.sections([intro, montee, drop])`** : OCT+ / OCT- choisit la partie, qui change **toutes les 4 mesures**
+  (`FM1.sections([...], { every: 1 })` : à la mesure).
+- Garde les étiquettes `$:` (ou `nom:`) devant chaque ligne qui joue, comme d'habitude.
+- Ce que tu écris sans `FM1.piste` joue normalement, sans tranche sur le FM-1 (le master et les touches noires
+  l'atteignent quand même).
+
+## Pourquoi c'est instantané
+
+Le 5 décembre, une première « manette » avait été retirée : le son réagissait trop tard. Strudel prépare ses notes
+environ 0,1 s à l'avance, et un son déjà lancé garde ses réglages jusqu'à sa fin.
+
+ALL NIGHTER 2 passe par **deux chemins** :
+
+- **Le chemin direct.** Le kit branche une tranche de console sur chaque piste, directement dans le moteur audio du
+  navigateur. Volumes, mutes, solos, filtres, envois d'écho et de réverb, kills, ROLL, TAPE STOP, BLACKOUT agissent **à
+  l'instant, sur le son qui joue déjà**.
+- **Le chemin musical.** Variations, sections et macros passent par Strudel et tombent **à la mesure**, comme sur une
+  Digitakt : le petit retard de Strudel ne s'entend pas.
+
+Mesuré le 19 déc. 2026 avec le vrai moteur de Strudel (1.4) : **3 à 17 ms** par le chemin direct, contre **250 ms à
+1,3 s** par l'ancien chemin. S'y ajoute le retard de la carte son du PC : la console de Strudel l'affiche au chargement
+(`[fm1] console branchée (retard de sortie du navigateur : … ms)`). Une carte son USB le réduit.
+
+## Les pages
+
+**SELECT** tourne entre les pages ; chaque bouton saute à la sienne.
+
+| Bouton | Page | Touches 1-8 | Touches 9-16 | K1 | K2 | K3 | K4 |
+|---|---|---|---|---|---|---|---|
+| **HOME** | MIX | tapée : mute ; maintenue : ses potards sur K1-K4 | solo des pistes 1-8 | FILTRE master | ÉCHO (retour) | RÉVERB (retour) | DRIVE master |
+| **EDIT** | PISTE | choisir la piste | ses variations A-H | VOLUME | FILTRE | ÉCHO (envoi) | RÉVERB (envoi) |
+| **SEQ** | MOTIFS | choisir la piste | ses variations A-H | macro 1 | macro 2 | macro 3 | macro 4 |
+| **ARP** | PADS | les 16 pads | | VOLUME | PITCH | DÉCOUPE | ÉCHO |
+| **ENV** | MACROS | choisir la piste | mutes 1-8 | macro 1 | macro 2 | macro 3 | macro 4 |
+| **FX** | FX | comme MIX | comme MIX | ÉCHO TEMPS | ÉCHO RETOUR | RÉVERB TAILLE | LFO VITESSE |
+| **GLO** | SET | les 16 scènes | | MUTES (tout de suite / à la mesure) | MORPH A | MORPH B | MORPH |
+
+- **MIX** : maintiens une touche 1-8 et tourne K1-K4 pour sa tranche. Lâchée sans avoir tourné de potard, elle coupe
+  ou remet la piste. Le mute est instantané, ou **à la mesure** si tu l'as réglé sur SET (K1) : la piste clignote
+  jusqu'à ce qu'il tombe.
+- **FILTRE** (pistes et master) : au milieu OPEN ; à gauche passe-bas, à droite passe-haut, comme un filtre de table DJ.
+- **PISTE / MOTIFS** : la variation demandée clignote jusqu'à la mesure suivante. MOTIFS montre les variations de
+  toutes les pistes ; une lettre éteinte n'existe pas dans ton code.
+- **Les potards ne sautent jamais** : ce sont des encodeurs, ils partent de la valeur en cours.
 
 ## Les boutons
 
 | Bouton | |
 |---|---|
-| **PLAY** | SOLO marche / arrêt |
-| **HOME** | LIVE : les pistes, ce qui joue |
-| **EDIT** | TRACK : une piste à la fois (touches 1-8 ou ALGORITHM pour la choisir) |
-| **SEQ** | SCENES : 16 scènes |
-| **ARP** | VOX : tes 16 voix (touches 1-16 pour les écouter) |
-| **ENV** | SOLO : le générateur |
-| **FX** | FX : filtre, écho, et le plan des touches noires |
-| **GLO** | MIDI : ce que Strudel doit envoyer, et ce qui arrive |
-| **SAVE** | Garde tout (réglages, scènes) |
-| **REC** | Tap tempo (tape 3 fois en rythme) |
-| **LFO** | Le filtre qui respire sur 2 mesures (profondeur : LIVE K3) |
-| **OCT- / OCT+** | La SECTION envoyée à Strudel (CC 102) : ton set passe à la partie suivante |
-| **SEL** + touche blanche | Rappeler une scène ; maintenir 1,5 s : la garder |
-| **SELECT** (encodeur) | Change de page |
-| **PRESET** (encodeur) | Le kick : HARDTEK, TEKNO A, KICKBASS D#, BOUNCE F#, 909 DRIVE, 909, ROTTERDAM, GABBER |
-| **ALGORITHM** (encodeur) | LIVE : la VARIATION envoyée à Strudel (CC 103). TRACK : la piste. SOLO : le groove de la basse |
+| **PLAY** | lance ou arrête Strudel (le kit appuie sur son bouton) ; sinon Ctrl+Entrée et Ctrl+. |
+| **SAVE** | garde les scènes et réglages dans le FM-1 |
+| **REC** | enregistre tes pads pendant la mesure suivante : le kit l'écrit en mini-notation (`s("bd ~ [bd,hey] ~ …")`) dans la console de Strudel et le copie, à coller dans ton code |
+| **LFO** | un LFO calé sur le tempo sur le filtre de la piste choisie (ou maintenue) ; sa vitesse : FX K4 |
+| **OCT- / OCT+** | la SECTION (`FM1.sections`) |
+| **SEL** + touche blanche | rappeler une scène ; maintenue 1,5 s : la garder |
+| **PRESET** (encodeur) | le **morph** : tous les réglages glissent de la scène A à la scène B (choisies sur SET) |
+| **ALGORITHM** (encodeur) | MIX, PADS, FX, SET : la VARIATION globale (`FM1.variation()`) ; ailleurs : la piste |
 
-**Potards sur LIVE** (aucune piste maintenue) : K1 FILTER (à gauche passe-bas, à droite passe-haut), K2 ECHO, K3 LFO,
-K4 TEMPO. **FX** : K1 FILTER, K2 ECHO, K3 TIME (1/8, 3/16, 1/4, 3/8), K4 FEEDBACK. **SOLO** : K1 ENERGY, K2 ACID, K3 KEY,
-K4 GROOVE. **VOX** : les potards de VOX 1.
+## Les touches noires (maintenues, instantanées)
 
-**Touches blanches 9-16** (sauf SCENES et VOX) : des pads pour jouer à la main : KICK, SNARE, CLAP, HATS, puis tes voix
-1 à 4.
+De gauche à droite : **LOW-PASS** (le master se ferme en 2 temps), **HIGH-PASS**, **ECHO THROW** (tout part dans
+l'écho), **ROLL 1/4**, **ROLL 1/8**, **ROLL 1/16** (le son bégaie sur la dernière fraction de temps, calé sur la
+grille), **TAPE STOP** (le son ralentit et s'arrête), **KILL LOW**, **KILL MID**, **KILL HIGH** (les trois bandes,
+comme sur une table DJ), **BLACKOUT** (tout coupé, l'écho et la réverb résonnent : lâche pour le drop).
 
-**SOLO** (ENV) : touche 1 NEW TRACK, 2 NEW BASS, 3 NEW ACID, 4 NEW DRUMS. Toutes les 8 mesures, quelques notes changent.
-De temps en temps, une de tes voix tombe.
+## Scènes et morph
 
-## Les touches noires (maintenues)
+Une scène garde les mutes, les solos, tous les potards (pistes, macros, master, FX, pads) et les variations. Rappel :
+**SEL** + touche (ou une touche sur SET) ; maintenue 1,5 s : elle garde ce qui joue. Seul ce qui change part vers le PC.
 
-De gauche à droite : **LOW-PASS**, **HIGH-PASS**, **ECHO THROW** (tout part dans l'écho), **KILL KICK**,
-**KILL BASS**, **KILL ACID**, **KILL DRUMS**, **KILL VOX**, **BREAKDOWN** (kick et basse coupés), **FILL** (roulement de
-caisse claire en SOLO), **BLACKOUT** (tout coupé, l'écho résonne : lâche pour le drop).
+Le **morph** : choisis deux scènes sur SET (K2, K3) et tourne **PRESET** : tous les potards glissent de l'une à
+l'autre ; les mutes, solos et variations basculent au milieu. Une montée de 16 mesures d'un seul geste.
 
-## Scènes
+## L'écran
 
-Une scène garde les mutes, les 32 potards des pistes et les FX. Sur **SCENES** (SEQ), une touche la rappelle ;
-maintenue 1,5 s, elle garde ce qui joue. Partout ailleurs : **SEL** + touche. **SAVE** les garde à l'extinction.
+En haut : la page (ou le dernier réglage), le tempo de Strudel, la mesure et le temps, un point qui bat. **PAS DE PC**
+: le kit ne répond pas (Strudel fermé, pas évalué, ou le MIDI refusé dans Chrome). **STOP** : Strudel est arrêté.
 
-## Ce que Strudel envoie
+Les pistes portent les noms de ton code et un vumètre. Blanc : en solo (ou choisie) ; contour : coupée ; clignotant :
+en attente de la mesure.
 
-| Canal | Notes | Son |
-|---|---|---|
-| 10 | 36 kick, 38 snare, 39 clap, 42 hat, 46 hat ouvert | la batterie |
-| 1 | toutes | la basse (notes tenues : legato) |
-| 2 | toutes | l'acid (vélocité au-dessus de 100 : accent ; notes liées : glisse) |
-| 3 | 60 à 75 | VOX 1 : tes voix 1 à 16 |
-| 4 | 60 à 75 | VOX 2 : idem |
+## Le plan MIDI (pour bricoler)
 
-**CC** (n'importe quel canal) : **20 + 4 × piste + potard**, soit 20-23 KICK, 24-27 SNARE, 28-31 CLAP, 32-35 HATS,
-36-39 BASS, 40-43 ACID, 44-47 VOX 1, 48-51 VOX 2. Puis 52-59 les mutes (64 et plus : coupé), 74 FILTER, 75 ECHO.
+**Du FM-1 vers le PC.** Piste n sur le canal n (1 à 8) : CC 7 VOLUME, 74 FILTRE (64 ouvert), 13 ÉCHO, 91 RÉVERB,
+16-19 MACRO 1-4, 20 MUTE, 21 SOLO, 22 VARIATION (0-7), 24 MUTE À LA MESURE, 25 LFO. Canal 16 : CC 1 FILTRE, 2 ÉCHO, 3
+RÉVERB, 4 DRIVE, 5 ÉCHO TEMPS, 6 ÉCHO RETOUR, 8 RÉVERB TAILLE, 9 LFO VITESSE, 10-13 PADS (VOLUME, PITCH, DÉCOUPE,
+ÉCHO), 30-40 les touches noires (127 tenue, 0 lâchée), 102 SECTION, 103 VARIATION, 110 PLAY, 111 REC ; notes 36-51 les
+pads.
 
-**Du FM-1 vers Strudel**, canal 16 : CC 102 la SECTION (OCT- / OCT+), CC 103 la VARIATION (ALGORITHM). Une horloge MIDI
-(`$: midicmd("clock*96").midi('ALL NIGHTER FM-1')` : 24 par temps quand un cycle fait une mesure) règle le temps de
-l'écho ; sans elle, c'est le tempo du FM-1.
-
-**Le kit** : une ligne en haut de ton code, et tu écris ton Strudel comme d'habitude, entouré de `fm1(...)` :
-
-```js
-await (async () => { (0, eval)(await (await fetch('https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/fm1.js')).text()); })();
-setcpm(150/4)
-$: fm1(stack(
-  s("bd*4"), s("~ hh").fast(4), s("~ cp").fast(2),          // bd sd cp hh oh : la batterie du FM-1
-  note("[~ a1 a1 a1]*4").s("bass"),                          // bass : la basse ; acid : l'acid
-  s("<vox:0 ~ ~ ~>"),                                         // vox:0 à vox:15 (VOX 1), vox2:0… (VOX 2)
-))
-```
-
-Pour adapter un morceau existant : remplace ses noms de samples par ceux du FM-1 et entoure le tout de `fm1(...)`. Ce
-que le FM-1 n'a pas se tait, sans erreur. Les potards depuis Strudel : `.ccn(FM1CC.acid.cutoff).ccv(sine)` (aussi
-`FM1CC.filter`, `FM1CC.echo`, `FM1CC.kick.pitch`, `FM1CC.mute.bass`…). Tout se joue dans le FM-1 : ses mutes, ses
-touches noires et ses filtres agissent sans retard.
-
-Deux modèles à coller sur strudel.cc : [`strudel/01-demo.js`](strudel/01-demo.js) (tout joue) et
-[`strudel/02-nuit.js`](strudel/02-nuit.js) (un set en 6 sections que tu fais avancer avec OCT+).
-
-## Tes voix
-
-Page **VOX** : https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/vox.html (Chrome ou Edge, le FM-1 en USB, la
-musique arrêtée).
-
-1. Connecte le FM-1. Sous Windows, ferme d'abord Strudel et FL Studio : un seul programme à la fois parle au FM-1.
-2. Pour chaque emplacement : **● Micro** (4 secondes au plus) ou **Fichier** (WAV, MP3, M4A…).
-3. La page coupe les silences, met le volume à fond, convertit et envoie. Le FM-1 vérifie le son avant de le garder.
-
-16 emplacements, 3 secondes chacun au plus, environ 10 secondes en tout. **✕** efface une voix, mais sa place ne revient
-qu'avec **Tout effacer**.
-
-Pour de bonnes voix : courtes et sèches (cris, « hey », un mot, une phrase), sans réverbération (l'écho du FM-1 en
-ajoute), proches du micro sans saturer. Garde ta voix ou celle de tes potes : le dépôt est public.
+**Du PC vers le FM-1** (SysEx `F0 7D 41 4E …`) : 10 bonjour (le FM-1 répond et renvoie tout son état), 11 un nom, 12
+les vumètres, 13 la mesure, 14 un texte. Le kit : [`strudel/fm1ctl.js`](strudel/fm1ctl.js).
 
 ## Limites
 
-- Une voix de basse, une d'acid, une par piste VOX : une note nouvelle coupe la précédente.
-- La synchro par horloge MIDI de Strudel est capricieuse. Les notes, elles, arrivent avec un retard fixe de 6 ms, sans
-  à-coups.
-- Pas de Bluetooth : 150 à 300 ms de latence avec des écouteurs, et la mémoire va aux voix.
+- **Le son dépend du PC** : Chrome, la carte son, Windows. Pas de PC, pas de son.
+- **Un seul programme à la fois** parle au FM-1 sous Windows.
+- Les **macros** (`FM1.k`) passent par Strudel : elles agissent sur les notes suivantes (environ 0,1 s), pas sur un son
+  déjà lancé. Pour un geste instantané, utilise le filtre, le volume ou les envois de la piste.
+- Les **solos** ne touchent que les 8 pistes du FM-1, pas ce que tu écris sans `FM1.piste`.
+- Le kit s'appuie sur le moteur interne de strudel.cc (superdough). Si Strudel le change un jour, le son continue,
+  seul le contrôle direct tombe ; la console le dira.
