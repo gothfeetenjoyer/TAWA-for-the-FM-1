@@ -86,7 +86,10 @@ out. What makes 2.0 work is the kit's **direct path**:
   (Web MIDI, not `midin`): 3 to 17 ms measured against 250 ms to 1.3 s through the scheduler.
 - The musical path: `FM1.piste(n, 'NAME', pat | {A..H})` (variations latched at the cycle: `latch`),
   `FM1.k(n, knob, 'NAME')` (a macro, a signal 0..1), `FM1.pads([...])` (played by `superdough` at once),
-  `FM1.sections([...], {every})`. A clock (`pure().segment(16).onSchedule(tick, true)`, registered as the label
+  `FM1.sections([...], {every})`. A variation or section asked lands on the first bar line the scheduler hasn't sent
+  (`ask`, from the clock's last step), never by the order of queries: strudel.cc's drawer queries the pattern 2 cycles
+  ahead whenever the code has a painter (punchcard, scope), which made 2.0 switch 3 or 4 sixteenths late.
+  `FM1.k` gives 0.5 at the knob's middle (64). A clock (`pure().segment(16).onSchedule(tick, true)`, registered as the label
   `fm1clock` whenever the code has a label, and stacked in each piste as a fallback) gives the bar's audio time: mutes
   at the bar, the LFOs, the roll's grid, REC, the beat to the FM-1's screen (SysEx stamped to the audio's time).
 - The protocol is in `allnighter/app.c`'s header and the manual: the FM-1 sends CC (track n on channel n, globals on

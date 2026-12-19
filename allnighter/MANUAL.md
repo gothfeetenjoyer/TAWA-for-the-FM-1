@@ -47,9 +47,11 @@ FM1.pads(['kick:3', 'hey', 'siren', 'crash'])   // les pads (jusqu'à 16)
 ```
 
 - **`FM1.piste(n, 'NOM', motif)`** : met le motif sur la piste n (1 à 8) du FM-1. Avec `{ A: ..., B: ... }`, chaque
-  lettre est une variation, et la variation choisie sur le FM-1 entre **à la mesure suivante**.
+  lettre est une variation, et la variation choisie sur le FM-1 entre **à la mesure suivante** (pile sur le temps,
+  même avec un `punchcard` ou un `scope` dans ton code ; à l'arrêt, tout de suite).
 - **`FM1.k(n, potard, 'NOM')`** : un des 4 potards « macro » de la piste n, de 0 à 1. Tu le mets où tu veux : `lpf`,
-  `lpq`, `speed`, `n`, `degradeBy`, `room`… (`.range(a, b)` pour l'échelle).
+  `lpq`, `speed`, `n`, `degradeBy`, `room`… (`.range(a, b)` pour l'échelle). Au milieu, là où il démarre, il vaut
+  0,5 tout rond : avec `.range(a, b)` centré sur ta valeur, le morceau démarre tel que tu l'as écrit.
 - **`FM1.pads([...])`** : les 16 pads de la page PADS. Un nom de sample (`'bd:3'`) ou un objet (`{ s: 'cp', room: .5 }`).
 - **`FM1.sections([intro, montee, drop])`** : OCT+ / OCT- choisit la partie, qui change **toutes les 4 mesures**
   (`FM1.sections([...], { every: 1 })` : à la mesure).

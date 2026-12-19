@@ -28,7 +28,7 @@
   var G = globalThis;
   if (G.FM1 && G.FM1.__st) return;                    // déjà là : on garde tout (le MIDI, la console, l'état)
 
-  var VERSION = '2.0';
+  var VERSION = '2.1';
   var NT = 8, PADS_T = 9, ORB0 = 100;                 // les pistes 1..8 sur les orbits 101..108 ; les pads : 109
   var log = function (m) { try { (G.logger || console.log)('[fm1] ' + m); } catch (e) { console.log('[fm1] ' + m); } };
   var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
@@ -36,12 +36,12 @@
   // ------------------------------------------------------------------------------------------------------ l'état ---
   function trackState() {
     return { level: 100, filter: 64, echo: 0, reverb: 0, macro: [64, 64, 64, 64], mute: 0, solo: 0, lfo: 0,
-             req: 0, cur: 0, latch: -1, nvar: 1, name: '', names: [], mq: -1, kname: ['', '', '', ''] };
+             req: 0, cur: 0, due: -1, nv: 0, from: 0, nvar: 1, name: '', names: [], mq: -1, kname: ['', '', '', ''] };
   }
   var st = {
     t: [], g: { filter: 64, echo: 100, reverb: 100, drive: 0, etime: 40, efb: 60, rsize: 64, lrate: 50,
                 plevel: 100, ppitch: 64, pcut: 127, pecho: 0 },
-    keys: 0, section: { req: 0, cur: 0, latch: -1 }, variation: 0,
+    keys: 0, section: { req: 0, cur: 0, due: -1, nv: 0, from: 0, every: 4 }, variation: 0,
     pads: [], rec: null, lastPiste: -1e9, evalT: 0, nameTimer: 0,
     clk: { t: 0, cyc: 0, cps: 0.5, seen: -1e9, wall: 0, lastCps: 0 }, playing: false,
     midi: { acc: null, inp: null, out: null, sysex: false, warned: false },
@@ -320,9 +320,12 @@
         clean = hap.value && hap.value.fm1clock === 'c';
     if (clean) c.cleanWall = performance.now();
     else if (performance.now() - (c.cleanWall || -1e9) < 1500) return;   // (celle des pistes : en secours seulement)
-    if (step <= c.seen && step > c.seen - 64) return; // (une fois par 16e, même empilée plusieurs fois)
+    if (step <= c.seen && (step >= c.seen - 2 || step > c.seen - 64 && performance.now() - c.wall < 40)) return;
+    if (step < c.seen) landAll(-1);                   // (une fois par 16e, même empilée ; loin en arrière, après un
+                                                      // silence : Strudel est reparti du début)
     c.seen = step; c.t = t; c.cyc = step / 16; c.cps = cps || c.cps; c.wall = performance.now();
     if (!st.playing) { st.playing = true; applyEcho(); }
+    if (step % 16 === 0) landAll(Math.floor(step / 16));
     if (!audio()) return;
     var s16 = step % 16, bar = Math.floor(step / 16), i, tr;
     if (s16 === 0) {                                  // une barre de mesure : les mutes en attente tombent pile dessus
@@ -340,13 +343,21 @@
                               st.section.cur & 127].concat(vars)));
     recTick(step);
   }
-  function latch(o, cyc, every) {                     // la valeur demandée, prise seulement à une barre de mesure
-    if (cyc > o.latch) {
-      if (cyc % (every || 1) === 0 || o.latch < 0) o.cur = o.req;
-      o.latch = cyc;
-    }
-    return o.cur;
+  // Une variation, une section : demandée, elle tombe sur la première barre de mesure que Strudel n'a pas encore
+  // envoyée au son (l'horloge le dit), jamais selon l'ordre des lectures : l'éditeur de strudel.cc lit le motif
+  // 2 mesures en avance pour ses dessins (punchcard, scope), et ces lectures-là ne décident rien.
+  function ask(o, v, every) {
+    o.req = v;
+    if (!st.playing) { o.cur = v; o.due = -1; return; }          // (à l'arrêt : tout de suite)
+    var e = every || 1, next = Math.floor(st.clk.seen / 16) + 1;
+    o.due = Math.ceil(next / e) * e; o.nv = v; o.from = next - 1;
   }
+  function latch(o, cyc) {                            // (une lecture avant la demande : Strudel est reparti du début)
+    return o.due >= 0 && (cyc >= o.due || cyc < o.from) ? o.nv : o.cur;
+  }
+  function land(o, bar) { if (o.due >= 0 && (bar < 0 || bar >= o.due)) { o.cur = o.nv; o.due = -1; } }
+  function landAll(bar) { for (var i = 1; i <= NT; i++) land(st.t[i], bar); land(st.section, bar); }
+  function macro(v) { return v <= 64 ? v / 128 : 0.5 + (v - 64) / 126; }   // 0..1, le milieu du potard (64) : 0,5
   var CLEAN = { fm1clock: 'c' }, EMB = { fm1clock: 'e' };
   function clockPat(v) { return G.pure(v).segment(16).onSchedule(tick, true); }
   function onEval() {                                 // (Strudel évalue : les noms à renvoyer, l'horloge à brancher)
@@ -469,7 +480,7 @@
       else if (c >= 16 && c <= 19) t.macro[c - 16] = v;
       else if (c === 20) { t.mute = v >= 64 ? 1 : 0; t.mq = -1; applyGates(); }
       else if (c === 21) { t.solo = v >= 64 ? 1 : 0; applyGates(); }
-      else if (c === 22) t.req = v & 7;
+      else if (c === 22) ask(t, v & 7);
       else if (c === 24) t.mq = v >= 64 ? 1 : 0;
       else if (c === 25) { t.lfo = v; applyTrack(ch); }
     } else if (ch === 16) {
@@ -478,7 +489,7 @@
         if (c >= 10 && c <= 13) applyTrack(PADS_T); else if (c === 8) reverbSize(); else applyGlobal();
       }
       else if (c >= 30 && c <= 40) blackKey(c - 30, v >= 64 ? 1 : 0);
-      else if (c === 102) st.section.req = v;
+      else if (c === 102) ask(st.section, v, st.section.every);
       else if (c === 103) st.variation = v;
       else if (c === 110 && v >= 64) play(!st.playing);
       else if (c === 111 && v >= 64) recStart();
@@ -510,7 +521,7 @@
     });
   }
   setInterval(function () {                           // les vumètres, 20 fois par seconde ; Strudel arrêté ?
-    if (st.playing && performance.now() - st.clk.wall > 600) { st.playing = false; st.clk.seen = -1e9; send(sx(0x13, [0x7F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])); }
+    if (st.playing && performance.now() - st.clk.wall > 600) { st.playing = false; st.clk.seen = -1e9; landAll(-1); send(sx(0x13, [0x7F, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])); }
     if (!A || !st.midi.out || !st.midi.sysex) return;
     var buf = new Float32Array(256), m = [], i;
     function peak(an) {
@@ -551,16 +562,17 @@
       n = trackNo(n);
       var k = clamp(Math.round(Number(potard) || 1), 1, 4) - 1;
       if (nom) { st.t[n].kname[k] = String(nom); st.t[n].at = Math.max(st.t[n].at || 0, st.evalT); }
-      return G.signal(function () { return st.t[n].macro[k] / 127; });
+      return G.signal(function () { return macro(st.t[n].macro[k]); });
     },
     pads: function (list) { onEval(); st.pads = (list || []).slice(0, 16); return G.silence; },
     sections: function (list, opt) {                  // OCT- / OCT+ : la section, toutes les 4 mesures (ou every)
       onEval();
       var every = Math.max(1, Math.round((opt && opt.every) || 4)), l = list.map(G.reify), o = st.section;
-      return G.signal(function (c) { return clamp(latch(o, Math.floor(Number(c) + 1e-9), every), 0, l.length - 1); }).segment(1).pick(l);
+      o.every = every;
+      return G.signal(function (c) { return clamp(latch(o, Math.floor(Number(c) + 1e-9)), 0, l.length - 1); }).segment(1).pick(l);
     },
     section: function () { return G.signal(function () { return st.section.cur; }); },
-    variation: function () { return G.signal(function () { return st.variation / 127; }); },
+    variation: function () { return G.signal(function () { return macro(st.variation); }); },
     hello: function () { send(sx(0x10, [2, 0])); }, // (redemande l'état du FM-1)
     node: function () { return audio() && A.out; }, // la sortie, après tout (pour un oscilloscope, un enregistreur)
     state: st

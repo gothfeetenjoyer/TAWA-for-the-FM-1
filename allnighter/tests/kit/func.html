@@ -15,13 +15,20 @@ const REC = `class R extends AudioWorkletProcessor { process(i){ const x=i[0][0]
 const wait = ms => new Promise(r => setTimeout(r, ms));
 window.run = async () => {
   const R = {}; const ok = (k, v) => { R[k] = v; };
-  initStrudel({ audioContext: new AudioContext() });
+  const repl = await initStrudel({ audioContext: new AudioContext() });
   await wait(1500);
+  // strudel.cc's drawer when the code has a painter (punchcard, scope): it reads the pattern 2 cycles ahead every
+  // frame; what the kit decides (variations, sections) must not follow those reads
+  let lastFrame = null; window.trig = [];
+  const frame = () => { const sch = repl.scheduler, ph = sch.now() + 2;
+    if (sch.pattern && lastFrame != null) sch.pattern.queryArc(Math.max(lastFrame, ph - 0.1), ph); lastFrame = ph; requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
   const ctx = getAudioContext(); await ctx.resume();
   const head = `await (async () => { globalThis.FM1 || (0, eval)(await (await fetch('fm1ctl.js')).text()); })();\nsetcpm(175/4)\n`;
   const code = head + `FM1.pads(['sawtooth', {s:'square', note: 60}])
 $: FM1.piste(1, 'Kick', note("c2").s("sawtooth").slow(8))
 $: FM1.piste(2, 'Hâts', { A: silence, B: note("c4*4").s("square").decay(.05).sustain(0) })
+  .onTrigger((h) => { if (h.value.note) window.trig.push(h.whole.begin.valueOf()); }, false)
 $: FM1.piste(3, 'ACID', note("e3*8").s("sawtooth").lpf(FM1.k(3, 1, 'cut').range(300, 5000)))
 $: FM1.sections([silence, note("g5").s("triangle")], { every: 2 }).orbit(1)`;
   await evaluate(code);
@@ -44,6 +51,8 @@ $: FM1.sections([silence, note("g5").s("triangle")], { every: 2 }).orbit(1)`;
   const beats = window.sent.slice(n0).filter(s => s[0][4] === 0x13 && s[0][5] < 16);
   const first = beats.find(b => b[0][12] === 1);
   ok('var_first_step', first ? first[0][5] : 'none');
+  const fb = window.trig.find(x => x >= 0);
+  ok('var_first_hit_cycle', fb == null ? 'none' : fb + (fb % 1 ? ' (NOT on the bar line)' : ' (on the bar line)'));
   const barLen = 4 * 60 / 175;
   // the sound of variation B is there now
   ok('var_B_sound', rms(ctx.currentTime - 1, ctx.currentTime).toFixed(3));
@@ -80,10 +89,13 @@ $: FM1.sections([silence, note("g5").s("triangle")], { every: 2 }).orbit(1)`;
   await wait(4500);
   ok('section_rms', rms(ctx.currentTime - 0.5, ctx.currentTime).toFixed(3));
   midi([0xBF, 102, 0]);
-  // pads: note on -> sound, its delay
-  solo(99); await wait(600);
+  // pads: note on -> sound, its delay (once the section 0, silent, has landed: up to 2 bars)
+  for (const [cc, v] of [[2, 0], [3, 0], [6, 60], [4, 0]]) midi([0xBF, cc, v]);   // (echo and reverb returns off: no tails)
+  midi([0xB0, 13, 0]); midi([0xB0, 91, 0]);
+  solo(99); await wait(barLen * 2000 + 600);
   let tp = ctx.currentTime; midi([0x9F, 36, 100]); await wait(400);
-  const pi = tr.findIndex(x => x[0] >= tp && x[1] > 0.01); ok('pad_delay_ms', pi < 0 ? 'none' : ((tr[pi][0] - tp) * 1000).toFixed(1));
+  const base = Math.max(0, ...tr.filter(x => x[0] >= tp - 0.3 && x[0] < tp).map(x => x[1]));   // (the tails before)
+  const pi = tr.findIndex(x => x[0] >= tp && x[1] > base * 2 + 0.01); ok('pad_delay_ms', pi < 0 ? 'none' : ((tr[pi][0] - tp) * 1000).toFixed(1));
   // REC: pads in the next bar -> mini-notation
   midi([0xBF, 111, 127]);
   for (let i = 0; i < 10; i++) { midi([0x9F, 36 + (i % 2), 100]); await wait(barLen * 1000 / 4); }
