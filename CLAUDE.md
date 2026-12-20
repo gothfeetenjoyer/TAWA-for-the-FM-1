@@ -61,6 +61,11 @@ below.
   page (`art_relic`), the drips, the bark under the boxes (`meat_under`, `skin_block` its sentinel), the painted words,
   the splash. SETUP K1 BOUNCE (`set.skin` bit 6): the ground breathes on the beat. HOME's top: what plays (an info
   line and a roll of the kick, hats, clap, bass and acid, `tf_playing`).
+- **SETS** (`app/site/sets.html`, the PC's library and playlists): SysEx zone 3, `main.c set_sysex` (INFO, NOW, PLAY at
+  the bar line or on a DROP with a tempo and a name, KEY / KEEP / FREE GENERATOR's keys), `tg.pc` (the track waiting
+  for its DROP, its name in HOME's info line), `tf_sane` (whatever a file held made safe); test
+  `tests/scenarios/teuf_pcset.txt`. A saved sound is its 28 bytes and its seed: **a change in what a seed plays must
+  be gated on a bit of the track** (`TF_GEN_VER`; TS_KIND's bits 6-7 are free), or the player's sets change sound.
 
 ## ALL NIGHTER (allnighter/): the second firmware
 

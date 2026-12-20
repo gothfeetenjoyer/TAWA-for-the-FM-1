@@ -60,6 +60,11 @@ DECAY, DRIVE; **MOD** an LFO on the clock (RATE 1/16 to 32 bars, DEPTH, DEST aci
 cutoff, SHAPE sine, triangle, saws, square, random). They sit over the macros, the middle changes nothing. NEW TRACK
 draws them with the rest; NEW ACID and NEW BASS keep the sound; a kept track and SAVE keep them.
 
+**Your sets on a computer.** The **TAWA sets** page (`app/site/sets.html`, on the site as `sets.html`; Chrome or Edge,
+the FM-1 on USB) keeps the sounds you capture, named, with their BPM, in playlists, and sends them to the FM-1 at the
+next bar line or on a DROP (its name shown on HOME), or onto GENERATOR's keys. A sound is 28 bytes: the same seed
+plays the same music.
+
 **The drops.** SONG › BUILD, K1: SNARE ROLL, KICK ROLL, KICK+SNARE, STUTTER, SWEEP ONLY, **ACID RISE** (the acid opens,
 SQUELCH at the end), **PITCH UP** (the bass and acid rise an octave), **BLACKOUT** (a bar of silence), **TAPE STOP**,
 **HALF TIME**, **TRIBE** (3-3-2, then 16ths, then 32nds), **NOISE** (a wall of noise), RANDOM (any of them). The DROP
@@ -126,7 +131,7 @@ sh tests/scenarios.sh   # every scenario on the simulator
 | `app/ui/teuf.c` | Its glue: settings, the variations on the bars, the autopilot, the white keys, HOME's knobs |
 | `app/app.c`, `app/ui/*.c` | The firmware (LOAF BREAKER's, TAWA's changes marked "TAWA") |
 | `MANUAL.md` | The manual, in French |
-| `app/site/` | The installer's look (`theme.css`, `theme.html`) and its pictures |
+| `app/site/` | The installer's look (`theme.css`, `theme.html`), its pictures, the SETS page (`sets.html`) |
 | `tools/make_tawa_art.py` | The look ("La chair qui danse"): palette, textures, relics, painted words, splash (`app/art_data.h`) |
 | `.github/workflows/teuf.yml` | CI: engine tests, the FM-1 build and its size, every scenario, sanitizers, a soak |
 

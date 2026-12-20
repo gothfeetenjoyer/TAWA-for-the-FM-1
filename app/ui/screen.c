@@ -405,11 +405,17 @@ static void draw_wave(const brk_status_t *st, const brk_break_t *b)
     (void)b;
     cv_begin(240, 44, C_BLACK);
     t[0] = 0;
-    text_cat(t, TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
-    text_cat(t, " / ");
-    text_cat(t, TFB_NAME[set2.tf[TS_STYLE] % TFB_N]);
-    text_cat(t, " / ");
-    text_cat(t, f & TFF_ACID_OFF ? "NO ACID" : TF_ASND_NAME[set2.tf[TS_SMP] >> 6]);
+    if (tf_pc_shows()) {                 /* (TAWA: a track from the PC's set: its name) */
+        text_cat(t, tg.pc.name);
+        text_cat(t, " / ");
+        text_cat(t, TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
+    } else {
+        text_cat(t, TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
+        text_cat(t, " / ");
+        text_cat(t, TFB_NAME[set2.tf[TS_STYLE] % TFB_N]);
+        text_cat(t, " / ");
+        text_cat(t, f & TFF_ACID_OFF ? "NO ACID" : TF_ASND_NAME[set2.tf[TS_SMP] >> 6]);
+    }
     text_cat(t, " / P");
     int_text((int32_t)pat_cur() + 1, t + text_n(t));
     if (pat_next >= 0)

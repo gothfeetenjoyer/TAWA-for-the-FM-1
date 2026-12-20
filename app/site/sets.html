@@ -1,0 +1,494 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- TAWA's SETS page: the player's sounds named and kept on the computer, in playlists, sent to the FM-1 over USB-MIDI
+     SysEx (zone 3: app/ui/main.c set_sysex has the protocol; tests/scenarios/teuf_pcset.txt the same frames). A sound is
+     28 bytes (the generator's settings: the same seed plays the same music), so the browser keeps thousands. Laid out as
+     DJ software is: the playlists on the left, the sounds in a table, a deck on top (what plays on the FM-1, what's
+     next), the keyboard for the set (Enter, D, Space, C). In "La chair qui danse" (app/site/theme.css's colours). -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TAWA — Sets</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Wet+Paint&display=swap" rel="stylesheet">
+<style>
+:root{--b0:#120606;--b1:#280b0c;--b2:#3a0f10;--bord:#501418;--bord2:#701c20;--rust:#8e3a24;--flesh:#be6a58;--bone:#e8d8ba;--bile:#cec658;--pus:#e2ba6e;--rose:#924c68;--bruise:#562c4a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--b0) url(tawa_bark.png) 0 0/128px 128px repeat;image-rendering:pixelated}
+body{margin:0;color:var(--bone);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;display:flex;flex-direction:column}
+.t{position:relative;isolation:isolate}
+.t::before{content:"";position:absolute;inset:0;background:var(--b1);box-shadow:inset 0 0 0 2px var(--bord);filter:url(#tw-rough);z-index:-1}
+h1,h2,.wet{font-family:"Rubik Wet Paint",Impact,sans-serif;font-weight:400;margin:0}
+header{display:flex;align-items:center;gap:14px;padding:10px 16px;flex-wrap:wrap}
+header::before{background:var(--b0)}
+header img{width:64px;height:auto;image-rendering:pixelated}
+header h1{color:var(--bile);font-size:34px;line-height:1;text-shadow:3px 3px 0 var(--b0)}
+header .sp{flex:1}
+#state{font-weight:700;padding:6px 12px}
+#state.on{color:var(--b1)}
+#state.on::before{background:var(--bile);box-shadow:none}
+button,.btn{font:700 13px system-ui,sans-serif;letter-spacing:1px;text-transform:uppercase;color:var(--b1);background:none;border:0;padding:10px 14px;min-height:44px;cursor:pointer;position:relative;isolation:isolate;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+button::before,.btn::before{content:"";position:absolute;inset:0;background:var(--pus);filter:url(#tw-rough);z-index:-1}
+button.big{font-size:16px;padding:14px 20px;min-height:52px}
+button.bile::before{background:var(--bile)}
+button.ghost,.btn.ghost{color:var(--bone)}
+button.ghost::before,.btn.ghost::before{background:var(--b2);box-shadow:inset 0 0 0 2px var(--rose)}
+button.icon{padding:6px 10px;min-height:36px;font-size:15px;letter-spacing:0;color:var(--bone)}
+button.icon::before{background:var(--b2);box-shadow:inset 0 0 0 1px var(--bord2)}
+button:disabled{opacity:.4;cursor:default}
+.seg{display:inline-flex;gap:0}
+.seg button{color:var(--bone)}
+.seg button::before{background:var(--b2);box-shadow:inset 0 0 0 2px var(--bord2)}
+.seg button[aria-pressed=true]{color:var(--b1)}
+.seg button[aria-pressed=true]::before{background:var(--bile);box-shadow:none}
+label.chk{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;padding:0 6px}
+label.chk input{width:20px;height:20px;accent-color:var(--bile)}
+#deck{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px 16px}
+.slot{padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.slot small{color:var(--flesh);text-transform:uppercase;letter-spacing:2px;font-weight:700;font-size:12px}
+.slot .name{font-family:"Rubik Wet Paint",Impact,sans-serif;font-size:28px;line-height:1.05;color:var(--bile);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.next .name{color:var(--pus)}
+.slot .meta{color:var(--bone);opacity:.85;font-size:14px;min-height:20px}
+.slot .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#body{flex:1;display:grid;grid-template-columns:250px 1fr;gap:14px;padding:0 16px 16px;min-height:0}
+nav{padding:12px;display:flex;flex-direction:column;gap:4px;align-self:start}
+nav h2{color:var(--pus);font-size:20px;margin:10px 6px 4px}
+nav a{display:flex;justify-content:space-between;gap:8px;padding:10px 10px;color:var(--bone);text-decoration:none;border-left:4px solid transparent;cursor:pointer}
+nav a:hover{background:var(--b2)}
+nav a.cur{background:var(--bord2);border-left-color:var(--bile)}
+nav a.drop{background:var(--rust)}
+nav a span{opacity:.7}
+nav .tools{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+section#list{padding:12px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.lhead{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.lhead h2{color:var(--bile);font-size:26px;flex:1;min-width:150px}
+input[type=search],input[type=text],input[type=number],textarea,select{font:inherit;color:var(--bone);background:var(--b0);border:2px solid var(--bord2);padding:9px 10px;min-height:44px}
+input[type=search]{min-width:200px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--flesh);padding:6px 8px;border-bottom:2px solid var(--bord2);cursor:pointer;user-select:none;white-space:nowrap}
+td{padding:6px 8px;border-bottom:1px solid var(--bord);vertical-align:middle}
+tbody tr{cursor:pointer}
+tbody tr:nth-child(even){background:rgba(58,15,16,.55)}
+tbody tr:hover{background:var(--b2)}
+tbody tr.sel{background:var(--bord2);box-shadow:inset 4px 0 0 var(--bile)}
+tbody tr.played td{opacity:.5}
+tbody tr.played td.n::after{content:" ✓";color:var(--bile)}
+tbody tr.live td.nm{color:var(--bile);font-weight:700}
+tbody tr.live td.nm::before{content:"▶ "}
+tbody tr.over{box-shadow:inset 0 3px 0 var(--bile)}
+td.nm{font-weight:600;max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.n{color:var(--flesh);width:2.5em;white-space:nowrap}
+td.acts{white-space:nowrap;text-align:right}
+td.acts button{margin-left:4px}
+.grip{cursor:grab;color:var(--rose);padding:0 4px}
+.empty{padding:24px 10px;color:var(--flesh);text-align:center}
+.keys{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.key{padding:12px;display:flex;flex-direction:column;gap:8px}
+.key b{font-family:"Rubik Wet Paint",Impact,sans-serif;font-size:26px;color:var(--pus);line-height:1}
+.key.on::before{background:var(--bord2)}
+.key select{width:100%}
+.key .row{display:flex;gap:6px;flex-wrap:wrap}
+#msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);padding:12px 18px;font-weight:700;color:var(--b1);z-index:9;max-width:90vw}
+#msg::before{background:var(--bile)}
+#msg.err::before{background:var(--pus)}
+dialog{background:var(--b1);color:var(--bone);border:2px solid var(--bile);padding:20px;max-width:420px;width:92vw}
+dialog::backdrop{background:rgba(18,6,6,.7)}
+dialog h2{color:var(--bile);font-size:24px;margin-bottom:12px}
+dialog label{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:13px;color:var(--flesh);text-transform:uppercase;letter-spacing:1px}
+dialog input,dialog textarea{width:100%}
+dialog .row{display:flex;flex-direction:row-reverse;gap:10px;justify-content:flex-start}
+.pop{position:absolute;z-index:8;padding:8px;display:flex;flex-direction:column;gap:2px;min-width:200px}
+.pop::before{background:var(--b2);box-shadow:inset 0 0 0 2px var(--bile)}
+.pop a{padding:10px;color:var(--bone);cursor:pointer;text-decoration:none}
+.pop a:hover{background:var(--bord2)}
+.hint{font-size:13px;color:var(--flesh);padding:0 16px 14px;line-height:1.6}
+kbd{font:700 12px ui-monospace,monospace;background:var(--b2);border:1px solid var(--bord2);padding:1px 6px;color:var(--bone)}
+:focus-visible{outline:3px solid var(--bile);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:860px){
+  #deck{grid-template-columns:1fr}
+  #body{grid-template-columns:1fr}
+  nav{flex-direction:row;flex-wrap:wrap;align-items:center}
+  nav h2{width:100%}
+  nav .tools{flex-direction:row;flex-wrap:wrap;margin:0}
+  th.opt,td.opt{display:none}
+  thead{display:none}
+  tbody tr{display:grid;grid-template-columns:2.6em 1fr auto auto;align-items:center}
+  td{border:0}
+  tbody tr{border-bottom:1px solid var(--bord)}
+  td.nm{max-width:none}
+  td.acts{grid-column:1/-1;text-align:left;padding-top:0}
+  td.acts button{margin:0 6px 0 0}
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><filter id="tw-rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="3" seed="9"/><feDisplacementMap in="SourceGraphic" scale="8"/></filter></svg>
+<header class="t">
+  <img src="tawa_splash.png" alt="">
+  <h1>TAWA sets</h1>
+  <span class="sp"></span>
+  <label class="chk" title="Le FM-1 prend le BPM enregistré avec le son"><input type="checkbox" id="usebpm" checked> BPM du son</label>
+  <span class="seg" role="group" aria-label="Quand le son arrive">
+    <button id="m-bar" aria-pressed="true" title="Le son arrive à la prochaine barre de mesure">Barre suivante</button>
+    <button id="m-drop" aria-pressed="false" title="Une montée, et le son arrive sur le drop">Au drop</button>
+  </span>
+  <span id="state" class="t">FM-1 pas connecté</span>
+  <button id="connect" class="bile">Connecter le FM-1</button>
+</header>
+
+<div id="deck">
+  <div class="slot t live">
+    <small>Sur le FM-1</small>
+    <div class="name" id="nowname">Pas connecté</div>
+    <div class="meta" id="nowmeta">Branche le FM-1 en USB et clique sur Connecter.</div>
+    <div class="row"><button id="capture" class="big bile" disabled>● Capturer ce son <kbd>C</kbd></button></div>
+  </div>
+  <div class="slot t next">
+    <small>À suivre</small>
+    <div class="name" id="nextname">Rien de choisi</div>
+    <div class="meta" id="nextmeta">Choisis un son dans la liste.</div>
+    <div class="row">
+      <button id="send" class="big" disabled>▶ Envoyer <kbd>Entrée</kbd></button>
+      <button id="senddrop" class="big ghost" disabled>⚡ Au drop <kbd>D</kbd></button>
+    </div>
+  </div>
+</div>
+
+<div id="body">
+  <nav class="t" aria-label="Bibliothèque">
+    <a data-view="all" class="cur">Tous les sons <span id="cnt-all">0</span></a>
+    <a data-view="keys">Touches du FM-1 <span>15</span></a>
+    <h2>Playlists</h2>
+    <div id="pls"></div>
+    <div class="tools">
+      <button class="ghost" id="newpl">+ Nouvelle playlist</button>
+      <button class="ghost" id="export">Exporter</button>
+      <label class="btn ghost"><input type="file" id="import" accept=".json,application/json" hidden>Importer</label>
+    </div>
+  </nav>
+  <section id="list" class="t" aria-live="polite"></section>
+</div>
+<p class="hint">Clavier : <kbd>↑</kbd> <kbd>↓</kbd> choisir · <kbd>Entrée</kbd> ou <kbd>Espace</kbd> envoyer · <kbd>D</kbd> au drop · <kbd>C</kbd> capturer · <kbd>/</kbd> chercher. Glisse un son sur une playlist pour l'y ajouter, ou dans la playlist pour changer l'ordre. Tout est gardé dans ce navigateur : exporte de temps en temps.<br>
+Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 en MIDI : dans FL Studio, désactive le port MIDI du FM-1 (le son USB, lui, marche toujours).</p>
+<div id="msg" class="t" hidden role="status"></div>
+<dialog id="dlg"><form method="dialog">
+  <h2 id="dlgh">Nommer le son</h2>
+  <label>Nom<input type="text" id="f-name" maxlength="60" required></label>
+  <label>BPM<input type="number" id="f-bpm" min="40" max="300" step="0.1"></label>
+  <label>Note<textarea id="f-note" rows="2" maxlength="300"></textarea></label>
+  <div class="row"><button value="ok" id="f-ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
+</form></dialog>
+
+<script>
+"use strict";
+/* the FM-1's side: app/ui/main.c set_sysex. A sound: set2.tf's 16 bytes then set2.syn's 12 (TS_*, SY_*) */
+const TL = 28, KEY = ["A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"], GROOVE = ["AUTO", "ROLL", "OFFBEAT", "GALLOP", "BOUNCE"];
+const ACID = ["303", "RAVE FOLD", "FM LEAD", "SUPERSAW"], BASS = ["SYNTH", "REESE", "FM BASS"], KICK = ["synthé", "HARDTEK", "TEKNO A", "KICKBASS D#", "BOUNCE F#"];
+const T = { ENERGY: 1, ACID: 2, BASS: 3, MUT: 4, ROOT: 5, STYLE: 6, FLAGS: 7, SEED0: 8, SEED1: 9, TA: 11, TB: 12, TD: 13, KIND: 14, SMP: 15 };
+const STORE = "tawa-sets-v1";
+const $ = (id) => document.getElementById(id);
+let db = load(), view = "all", selId = null, sortBy = null, mode = "bar", played = new Set(JSON.parse(sessionStorage.getItem("tawa-played") || "[]"));
+let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null;
+
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.tracks)) return d; } catch (e) { /* a broken store: start again */ }
+  return { tracks: [], playlists: [] };
+}
+function save() { localStorage.setItem(STORE, JSON.stringify(db)); }
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const hex = (b) => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+const unhex = (s) => Uint8Array.from(s.match(/../g) || [], (h) => parseInt(h, 16));
+const sgn = (x) => (x > 127 ? x - 256 : x);
+function say(m, err) { const e = $("msg"); e.textContent = m; e.className = "t" + (err ? " err" : ""); e.hidden = false; clearTimeout(say.t); say.t = setTimeout(() => (e.hidden = true), err ? 5000 : 2200); }
+
+/* what a sound is, in words */
+function info(b) {
+  const f = b[T.FLAGS], k = b[T.SMP] & 15;
+  return { key: KEY[b[T.ROOT] % 12], groove: GROOVE[b[T.STYLE] % 5], acid: f & 1 ? "—" : ACID[b[T.SMP] >> 6], bass: f & 2 ? "—" : BASS[(b[T.SMP] >> 4 & 3) % 3],
+    kick: KICK[k <= 4 ? k : 0], energy: Math.min(100, b[T.ENERGY]), seed: b[T.SEED0] | b[T.SEED1] << 8 };
+}
+const metaOf = (b, bpm) => { const i = info(b); return `${bpm ? bpm.toFixed(1) + " BPM · " : ""}${i.key} · ${i.groove} · acid ${i.acid} · basse ${i.bass} · kick ${i.kick} · énergie ${i.energy} %`; };
+/* the same sound: its seed and its drums' kind; "changed" when a knob or a take moved since */
+function sameSound(a, b) { return a[T.SEED0] === b[T.SEED0] && a[T.SEED1] === b[T.SEED1] && a[T.KIND] === b[T.KIND]; }
+function changed(a, b) { for (let i = 1; i < TL; i++) if (![T.FLAGS, 10, T.ROOT].includes(i) && a[i] !== b[i]) return true; return false; }
+const findTrack = (b) => db.tracks.find((t) => sameSound(unhex(t.t), b));
+
+/* MIDI: F0 7D 43 48 0x30|CMD packed F7; the answer 0x70|CMD CODE packed */
+function pack7(b) { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...Array.from(g, (x) => x & 0x7f)); } return o; }
+function unpack7(s) { const o = []; for (let i = 0; i < s.length; i += 8) for (let j = 1; j < 8 && i + j < s.length; j++) o.push(s[i + j] | (s[i] >> (j - 1) & 1) << 7); return Uint8Array.from(o); }
+function send(cmd, payload = []) {   /* one at a time: the FM-1's answers carry no number */
+  const run = () => new Promise((ok, ko) => {
+    if (!out) return ko(new Error("FM-1 pas connecté"));
+    const t = setTimeout(() => { waiting = null; ko(new Error("Le FM-1 ne répond pas (TAWA installé ? câble ?)")); }, 1500);
+    waiting = { cmd, done: (code, data) => { clearTimeout(t); waiting = null; ok({ code, data }); } };
+    out.send([0xf0, 0x7d, 0x43, 0x48, 0x30 | cmd, ...pack7(Array.from(payload)), 0xf7]);
+  });
+  const p = queue.then(run, run);
+  queue = p.catch(() => {});
+  return p;
+}
+function onMidi(e) {
+  const d = e.data;
+  if (d[0] !== 0xf0 || d[1] !== 0x7d || d[2] !== 0x43 || d[3] !== 0x48 || !waiting) return;
+  if (d[4] === (0x70 | waiting.cmd)) waiting.done(d[5], unpack7(d.slice(6, d.length - 1)));
+}
+async function must(cmd, payload) { const r = await send(cmd, payload); if (r.code) throw new Error("Le FM-1 a refusé (code " + r.code + ")"); return r.data; }
+
+async function connect() {
+  try {
+    const m = await navigator.requestMIDIAccess({ sysex: true });
+    const pick = (ports) => [...ports.values()].find((p) => /TAWA/i.test(p.name)) || [...ports.values()].find((p) => /FM-1/i.test(p.name));
+    out = pick(m.outputs); inp = pick(m.inputs);
+    if (!out || !inp) throw new Error("FM-1 introuvable : branche-le en USB, avec TAWA installé.");
+    inp.onmidimessage = onMidi;
+    const d = await must(1);
+    if (d[0] !== 1 || d[2] !== 16 || d[3] !== 12) throw new Error("Ce firmware ne connaît pas cette page : installe la dernière version de TAWA.");
+    gen = d[1];
+    $("state").textContent = "FM-1 connecté"; $("state").classList.add("on");
+    $("connect").hidden = true; $("capture").disabled = false;
+    m.onstatechange = (e) => { if (e.port === out && e.port.state === "disconnected") lost(); };
+    await poll(); setInterval(poll, 1500);
+    draw();
+  } catch (e) { out = inp = null; say(e.message || String(e), 1); }
+}
+function lost() { out = inp = null; now = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = true; drawDeck(); }
+async function poll() {
+  if (!out || waiting) return;
+  try { const d = await must(2); now = { b: d.slice(0, TL), bpm: (d[TL] | d[TL + 1] << 8) / 10 }; drawDeck(); markLive(); } catch (e) { /* next time */ }
+}
+
+/* the sounds */
+const cur = () => db.tracks.find((t) => t.id === selId);
+const plOf = (id) => db.playlists.find((p) => p.id === id);
+function rows() {
+  let ids;
+  if (view === "all") ids = db.tracks.map((t) => t.id);
+  else if (view.startsWith("pl:")) ids = (plOf(view.slice(3)) || { items: [] }).items;
+  else return [];
+  let r = ids.map((id) => db.tracks.find((t) => t.id === id)).filter(Boolean);
+  const q = ($("q") && $("q").value || "").trim().toLowerCase();
+  if (q) r = r.filter((t) => (t.name + " " + metaOf(unhex(t.t), t.bpm) + " " + (t.note || "")).toLowerCase().includes(q));
+  if (sortBy && view === "all") {
+    const k = { name: (t) => t.name.toLowerCase(), bpm: (t) => t.bpm || 0, key: (t) => info(unhex(t.t)).key, groove: (t) => info(unhex(t.t)).groove, energy: (t) => info(unhex(t.t)).energy }[sortBy];
+    r = r.slice().sort((a, b) => (k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0));
+  }
+  return r;
+}
+async function capture() {
+  try {
+    const d = await must(2), b = d.slice(0, TL), bpm = (d[TL] | d[TL + 1] << 8) / 10, i = info(b), old = findTrack(b);
+    const r = await ask("Garder ce son", { name: (old && !changed(unhex(old.t), b) ? old.name + " (bis)" : `Son ${db.tracks.length + 1} — ${i.key} ${i.groove}`), bpm, note: "" });
+    if (!r) return;
+    const t = { id: uid(), name: r.name, bpm: r.bpm, note: r.note, t: hex(b), gen, added: new Date().toISOString() };
+    db.tracks.unshift(t);
+    if (view.startsWith("pl:")) plOf(view.slice(3)).items.push(t.id);
+    save(); selId = t.id; draw(); say("Gardé : " + t.name);
+  } catch (e) { say(e.message, 1); }
+}
+function nameBytes(s) { return Array.from(s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^ -~]/g, "?").slice(0, 16), (c) => c.charCodeAt(0)); }
+async function play(t, drop) {
+  if (!t) return;
+  try {
+    const bpm = $("usebpm").checked && t.bpm ? Math.round(t.bpm * 10) : 0;
+    await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
+    played.add(t.id); sessionStorage.setItem("tawa-played", JSON.stringify([...played]));
+    say((drop ? "Au drop : " : "Barre suivante : ") + t.name);
+    const r = rows(), i = r.findIndex((x) => x.id === t.id);   /* the set goes on: the next one ready */
+    if (view.startsWith("pl:") && i >= 0 && i + 1 < r.length) selId = r[i + 1].id;
+    draw(); setTimeout(poll, 300);
+  } catch (e) { say(e.message, 1); }
+}
+function ask(title, v) {
+  return new Promise((ok) => {
+    const d = $("dlg");
+    $("dlgh").textContent = title; $("f-name").value = v.name; $("f-bpm").value = v.bpm ? v.bpm.toFixed(1) : ""; $("f-note").value = v.note || "";
+    d.onclose = () => ok(d.returnValue === "ok" && $("f-name").value.trim() ? { name: $("f-name").value.trim(), bpm: parseFloat($("f-bpm").value) || 0, note: $("f-note").value.trim() } : null);
+    d.returnValue = ""; d.showModal(); $("f-name").select();
+  });
+}
+async function edit(t) { const r = await ask("Modifier le son", t); if (r) { Object.assign(t, r); save(); draw(); } }
+function del(t) {
+  if (!confirm(`Supprimer « ${t.name} » de la bibliothèque et de toutes les playlists ?`)) return;
+  db.tracks = db.tracks.filter((x) => x !== t); db.playlists.forEach((p) => (p.items = p.items.filter((id) => id !== t.id)));
+  if (selId === t.id) selId = null;
+  save(); draw();
+}
+function addTo(pl, id) { if (!pl.items.includes(id)) { pl.items.push(id); save(); draw(); say("Ajouté à " + pl.name); } else say("Déjà dans " + pl.name); }
+async function newPl(thenAdd) {
+  const n = (prompt("Nom de la playlist", "Set " + (db.playlists.length + 1)) || "").trim();
+  if (!n) return;
+  const p = { id: uid(), name: n, items: thenAdd ? [thenAdd] : [] };
+  db.playlists.push(p); save();
+  if (!thenAdd) view = "pl:" + p.id;
+  draw();
+}
+function menu(btn, t) {   /* "+": which playlist */
+  document.querySelectorAll(".pop").forEach((x) => x.remove());
+  const m = document.createElement("div"), r = btn.getBoundingClientRect();
+  m.className = "pop t"; m.style.left = Math.max(8, r.right + scrollX - 220) + "px"; m.style.top = r.bottom + scrollY + 4 + "px";
+  db.playlists.forEach((p) => { const a = document.createElement("a"); a.textContent = p.name; a.onclick = () => { m.remove(); addTo(p, t.id); }; m.append(a); });
+  const a = document.createElement("a"); a.textContent = "+ Nouvelle playlist…"; a.onclick = () => { m.remove(); newPl(t.id); }; m.append(a);
+  document.body.append(m);
+  setTimeout(() => document.addEventListener("click", function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("click", off); } }), 0);
+}
+
+/* drawing */
+function drawNav() {
+  $("cnt-all").textContent = db.tracks.length;
+  document.querySelectorAll("nav a[data-view]").forEach((a) => a.classList.toggle("cur", a.dataset.view === view));
+  const box = $("pls"); box.textContent = "";
+  db.playlists.forEach((p) => {
+    const a = document.createElement("a");
+    a.dataset.view = "pl:" + p.id; a.className = view === "pl:" + p.id ? "cur" : "";
+    a.innerHTML = "<b></b><span></span>"; a.querySelector("b").textContent = p.name; a.querySelector("span").textContent = p.items.length;
+    a.onclick = () => { view = "pl:" + p.id; sortBy = null; draw(); };
+    a.ondragover = (e) => { if (dragId) { e.preventDefault(); a.classList.add("drop"); } };
+    a.ondragleave = () => a.classList.remove("drop");
+    a.ondrop = (e) => { e.preventDefault(); a.classList.remove("drop"); if (dragId) addTo(p, dragId); };
+    box.append(a);
+  });
+}
+function drawDeck() {
+  if (!now) { $("nowname").textContent = out ? "…" : "Pas connecté"; $("nowmeta").textContent = out ? "…" : "Branche le FM-1 en USB et clique sur Connecter."; }
+  else {
+    const t = findTrack(now.b);
+    $("nowname").textContent = t ? t.name + (changed(unhex(t.t), now.b) ? " (modifié)" : "") : "Son pas encore gardé";
+    $("nowmeta").textContent = metaOf(now.b, now.bpm);
+  }
+  const s = cur();
+  $("nextname").textContent = s ? s.name : "Rien de choisi";
+  $("nextmeta").textContent = s ? metaOf(unhex(s.t), s.bpm) + (s.note ? " · " + s.note : "") : "Choisis un son dans la liste.";
+  $("send").disabled = $("senddrop").disabled = !(s && out);
+}
+function markLive() { const t = now && findTrack(now.b); document.querySelectorAll("tbody tr").forEach((tr) => tr.classList.toggle("live", !!t && tr.dataset.id === t.id)); }
+function drawList() {
+  const L = $("list"), pl = view.startsWith("pl:") ? plOf(view.slice(3)) : null, q = $("q") ? $("q").value : "";
+  L.textContent = "";
+  const head = document.createElement("div"); head.className = "lhead";
+  head.innerHTML = `<h2></h2><input type="search" id="q" placeholder="Chercher (nom, tonalité, groove…)" aria-label="Chercher">`;
+  head.querySelector("h2").textContent = view === "keys" ? "Touches du FM-1" : pl ? pl.name : "Tous les sons";
+  L.append(head);
+  if (view === "keys") { head.querySelector("input").remove(); drawKeys(L, head); return; }
+  $("q").value = q; $("q").oninput = () => { drawList(); $("q").focus(); };
+  if (pl) {
+    const b = (txt, fn, cls = "ghost") => { const x = document.createElement("button"); x.className = cls; x.textContent = txt; x.onclick = fn; head.append(x); };
+    b("Mettre sur les touches", () => toKeys(pl));
+    b("Remettre les ✓ à zéro", () => { pl.items.forEach((id) => played.delete(id)); sessionStorage.setItem("tawa-played", JSON.stringify([...played])); draw(); });
+    b("Renommer", () => { const n = (prompt("Nom de la playlist", pl.name) || "").trim(); if (n) { pl.name = n; save(); draw(); } });
+    b("Supprimer", () => { if (confirm(`Supprimer la playlist « ${pl.name} » ? (les sons restent dans la bibliothèque)`)) { db.playlists = db.playlists.filter((x) => x !== pl); view = "all"; save(); draw(); } });
+  }
+  const r = rows();
+  if (!r.length) {
+    const e = document.createElement("div"); e.className = "empty";
+    e.textContent = q ? "Rien ne correspond." : pl ? "Playlist vide : clique sur + à côté d'un son dans « Tous les sons », ou glisse-le ici dans la liste de gauche." : "Aucun son gardé. Lance un son sur le FM-1 qui te plaît et clique sur « Capturer ce son ».";
+    L.append(e); return;
+  }
+  const tb = document.createElement("table");
+  const cols = [["#", null, ""], ["Nom", "name", ""], ["BPM", "bpm", ""], ["Ton.", "key", ""], ["Groove", "groove", "opt"], ["Acid", null, "opt"], ["Kick", null, "opt"], ["Énergie", "energy", "opt"], ["", null, ""]];
+  tb.innerHTML = "<thead><tr>" + cols.map(([n, k, c]) => `<th class="${c}" data-k="${k || ""}">${n}${sortBy && sortBy === k ? " ▾" : ""}</th>`).join("") + "</tr></thead><tbody></tbody>";
+  tb.querySelectorAll("th[data-k]").forEach((th) => th.dataset.k && view === "all" && (th.onclick = () => { sortBy = sortBy === th.dataset.k ? null : th.dataset.k; draw(); }));
+  const body = tb.querySelector("tbody");
+  r.forEach((t, n) => {
+    const i = info(unhex(t.t)), tr = document.createElement("tr");
+    tr.dataset.id = t.id; tr.className = (t.id === selId ? "sel " : "") + (played.has(t.id) ? "played" : ""); tr.draggable = true;
+    tr.innerHTML = `<td class="n">${pl ? '<span class="grip" aria-hidden="true">⠿</span>' : ""}${n + 1}</td><td class="nm"></td><td>${t.bpm ? t.bpm.toFixed(1) : "—"}</td><td>${i.key}</td><td class="opt">${i.groove}</td><td class="opt">${i.acid}</td><td class="opt">${i.kick}</td><td class="opt">${i.energy} %</td><td class="acts"></td>`;
+    tr.querySelector(".nm").textContent = t.name; tr.querySelector(".nm").title = t.note || "";
+    const acts = tr.querySelector(".acts");
+    const btn = (txt, label, fn) => { const x = document.createElement("button"); x.className = "icon"; x.textContent = txt; x.title = label; x.setAttribute("aria-label", label + " : " + t.name); x.onclick = (e) => { e.stopPropagation(); fn(x); }; acts.append(x); };
+    btn("▶", "Envoyer", () => play(t, false));
+    btn("⚡", "Au drop", () => play(t, true));
+    if (pl) { btn("↑", "Monter", () => move(pl, t.id, -1)); btn("↓", "Descendre", () => move(pl, t.id, 1)); btn("✕", "Enlever de la playlist", () => { pl.items = pl.items.filter((x) => x !== t.id); save(); draw(); }); }
+    else { btn("+", "Ajouter à une playlist", (x) => menu(x, t)); btn("✎", "Modifier", () => edit(t)); btn("🗑", "Supprimer", () => del(t)); }
+    tr.onclick = () => { selId = t.id; draw(); };
+    tr.ondblclick = () => play(t, false);
+    tr.ondragstart = (e) => { dragId = t.id; e.dataTransfer.setData("text/plain", t.id); e.dataTransfer.effectAllowed = "copyMove"; };
+    tr.ondragend = () => { dragId = null; };
+    if (pl) {
+      tr.ondragover = (e) => { if (dragId) { e.preventDefault(); tr.classList.add("over"); } };
+      tr.ondragleave = () => tr.classList.remove("over");
+      tr.ondrop = (e) => { e.preventDefault(); tr.classList.remove("over"); if (!dragId) return; const it = pl.items.filter((x) => x !== dragId); it.splice(it.indexOf(t.id), 0, dragId); pl.items = it; save(); draw(); };
+    }
+    body.append(tr);
+  });
+  L.append(tb); markLive();
+}
+function move(pl, id, d) { const i = pl.items.indexOf(id), j = i + d; if (j < 0 || j >= pl.items.length) return; [pl.items[i], pl.items[j]] = [pl.items[j], pl.items[i]]; save(); draw(); }
+
+/* GENERATOR's 15 keys */
+async function readKeys() { const k = []; for (let n = 0; n < 15; n++) { const d = await must(4, [n]); k.push(d[1] ? d.slice(2, 2 + TL) : null); } return k; }
+async function drawKeys(L) {
+  const g = document.createElement("div"); g.className = "keys"; L.append(g);
+  if (!out) { g.outerHTML = '<div class="empty">Connecte le FM-1 pour voir ses touches.</div>'; return; }
+  try { keysCache = await readKeys(); } catch (e) { say(e.message, 1); return; }
+  if (view !== "keys") return;
+  keysCache.forEach((b, n) => {
+    const t = b && findTrack(b), k = document.createElement("div");
+    k.className = "key t" + (b ? " on" : "");
+    k.innerHTML = `<b>${n + 1}</b><div class="nm"></div><select aria-label="Son de la touche ${n + 1}"><option value="">Mettre un son…</option></select><div class="row"></div>`;
+    k.querySelector(".nm").textContent = b ? (t ? t.name : "Son du FM-1 (pas gardé)") : "Vide";
+    const s = k.querySelector("select");
+    db.tracks.forEach((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name; s.append(o); });
+    s.onchange = async () => { const x = db.tracks.find((y) => y.id === s.value); if (x) { await keep(n, x); draw(); } };
+    const row = k.querySelector(".row");
+    if (b && !t) { const x = document.createElement("button"); x.className = "ghost"; x.textContent = "Garder"; x.onclick = async () => { const r = await ask("Garder le son de la touche " + (n + 1), { name: `Touche ${n + 1} — ${info(b).key} ${info(b).groove}`, bpm: 0 }); if (r) { db.tracks.unshift({ id: uid(), ...r, t: hex(b), gen, added: new Date().toISOString() }); save(); draw(); } }; row.append(x); }
+    if (b) { const x = document.createElement("button"); x.className = "ghost"; x.textContent = "Vider"; x.onclick = async () => { try { await must(6, [n]); draw(); } catch (e) { say(e.message, 1); } }; row.append(x); }
+    g.append(k);
+  });
+}
+async function keep(n, t) { try { await must(5, [n, ...unhex(t.t)]); say(`Touche ${n + 1} : ${t.name}`); } catch (e) { say(e.message, 1); } }
+async function toKeys(pl) {
+  if (!out) return say("Connecte le FM-1 d'abord.", 1);
+  const items = pl.items.slice(0, 15).map((id) => db.tracks.find((t) => t.id === id)).filter(Boolean);
+  if (!confirm(`Mettre les ${items.length} premiers sons de « ${pl.name} » sur les touches 1 à ${items.length} de GENERATOR ? Ce qu'il y a sur ces touches sera remplacé.`)) return;
+  for (let n = 0; n < items.length; n++) await keep(n, items[n]);
+  say(`${items.length} sons sur les touches. Arrête la musique une fois pour qu'ils soient gardés dans le FM-1.`);
+}
+
+function draw() { drawNav(); drawList(); drawDeck(); }
+
+/* files */
+$("export").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "TAWA sets", version: 1, ...db }, null, 1)], { type: "application/json" }));
+  a.download = "tawa-sets-" + new Date().toISOString().slice(0, 10) + ".json"; a.click();
+};
+$("import").onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = "";
+  if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (d.app !== "TAWA sets" || !Array.isArray(d.tracks)) throw new Error("Ce fichier n'est pas un export de TAWA sets.");
+    let n = 0;
+    d.tracks.forEach((t) => { if (typeof t.t === "string" && /^[0-9a-f]{56}$/.test(t.t) && !db.tracks.some((x) => x.id === t.id)) { db.tracks.push({ id: String(t.id), name: String(t.name || "Son"), bpm: +t.bpm || 0, note: String(t.note || ""), t: t.t, gen: +t.gen || 1, added: t.added }); n++; } });
+    (d.playlists || []).forEach((p) => { if (!db.playlists.some((x) => x.id === p.id)) db.playlists.push({ id: String(p.id), name: String(p.name), items: (p.items || []).map(String).filter((id) => db.tracks.some((t) => t.id === id)) }); });
+    save(); draw(); say(n + " sons importés.");
+  } catch (err) { say(err.message, 1); }
+};
+
+/* controls */
+$("connect").onclick = connect;
+$("capture").onclick = capture;
+$("send").onclick = () => play(cur(), mode === "drop");
+$("senddrop").onclick = () => play(cur(), true);
+$("newpl").onclick = () => newPl();
+const setMode = (m) => { mode = m; $("m-bar").setAttribute("aria-pressed", m === "bar"); $("m-drop").setAttribute("aria-pressed", m === "drop"); $("send").innerHTML = (m === "drop" ? "⚡ Envoyer au drop" : "▶ Envoyer") + " <kbd>Entrée</kbd>"; };
+$("m-bar").onclick = () => setMode("bar");
+$("m-drop").onclick = () => setMode("drop");
+document.querySelectorAll("nav > a[data-view]").forEach((a) => (a.onclick = () => { view = a.dataset.view; sortBy = null; draw(); }));
+document.addEventListener("keydown", (e) => {
+  if (e.target.closest("input,textarea,select,dialog") || e.ctrlKey || e.metaKey || e.altKey) { if (e.key === "Escape" && e.target.id === "q") e.target.blur(); return; }
+  const r = rows(), i = r.findIndex((t) => t.id === selId);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); const j = Math.max(0, Math.min(r.length - 1, i + (e.key === "ArrowDown" ? 1 : -1))); if (r[j]) { selId = r[j].id; draw(); document.querySelector("tr.sel")?.scrollIntoView({ block: "nearest" }); } }
+  else if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); play(cur(), mode === "drop"); }
+  else if (e.key === "d" || e.key === "D") play(cur(), true);
+  else if ((e.key === "c" || e.key === "C") && out) capture();
+  else if (e.key === "/") { e.preventDefault(); $("q")?.focus(); }
+});
+if (!navigator.requestMIDIAccess) say("Ce navigateur ne parle pas MIDI : ouvre la page dans Chrome ou Edge.", 1);
+draw();
+</script>
+</body>
+</html>

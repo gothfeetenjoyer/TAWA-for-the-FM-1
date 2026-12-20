@@ -119,6 +119,30 @@ Le kick n'est jamais touché : quatre à la noire seulement si le pattern n'en a
 tonalité suivent celle du morceau), puis les 909 du synthé. EDIT sur un kick samplé : DRIVE, DISTO, TAIL (sa
 longueur), P DROP (sa hauteur).
 
+## Tes sets sur l'ordinateur
+
+La page **TAWA sets** (<https://gothfeetenjoyer.github.io/TAWA-for-the-FM-1/sets.html>, dans Chrome ou Edge, le FM-1
+branché en USB) garde tes sons avec un nom, dans des playlists, et les envoie au FM-1 d'un clic. Un son TAWA ne pèse
+que 28 octets (la graine et les réglages : la même graine rejoue la même musique), donc la page en garde autant que tu
+veux.
+
+1. **Connecter le FM-1**, puis lance un son qui te plaît sur le FM-1.
+2. **Capturer ce son** (ou la touche `C`) : donne-lui un nom. Le BPM est noté tout seul, tu peux ajouter une note.
+3. **+ Nouvelle playlist** pour un set ; le bouton **+** d'un son l'y ajoute (ou glisse le son sur la playlist).
+   Change l'ordre avec ↑ ↓ ou en glissant.
+4. Pendant le set : choisis un son (`↑` `↓`), **Envoyer** (`Entrée` ou `Espace`) le fait arriver à la prochaine barre
+   de mesure, **Au drop** (`D`) lance une montée et le fait arriver sur le drop. Le son suivant de la playlist est
+   prêt tout seul ; ceux déjà joués sont cochés. Le nom du son s'affiche en haut de HOME sur le FM-1.
+5. **BPM du son** : coché, le FM-1 prend le BPM enregistré avec le son ; décoché, il garde le sien.
+6. **Touches du FM-1** : les 15 touches de GENERATOR. Mets-y un son, garde ceux qui n'ont pas de nom, ou envoie les
+   15 premiers sons d'une playlist (**Mettre sur les touches**) pour jouer sans ordinateur. Arrête la musique une fois
+   pour qu'ils soient gardés dans le FM-1.
+7. Tout est gardé dans le navigateur : **Exporter** de temps en temps (un fichier), **Importer** pour le remettre ou
+   le passer à quelqu'un.
+
+Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port
+MIDI du FM-1 dans FL Studio (le son USB, lui, continue de marcher).
+
 ## Le look : « La chair qui danse »
 
 Rouge sang séché, bois pourri, écorce, une relique par page (les lèvres, le bouddha, les mains, le OM, l'étoile, la

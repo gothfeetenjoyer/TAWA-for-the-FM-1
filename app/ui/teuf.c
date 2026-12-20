@@ -52,6 +52,13 @@ static struct {
         uint16_t seed;
         int8_t syn[SY_N];                /* (TAWA: its SYNTH page, drawn too) */
     } nx;
+    struct {                             /* (TAWA: a track from the PC's set page, main.c set_sysex: 1 waiting for the
+                                          * DROP it asked for; its tempo (0: kept); its name, shown while its seed plays) */
+        uint8_t on, k[16];
+        int8_t ks[SY_N];
+        uint16_t bpm, seed;
+        char name[17];
+    } pc;
 } tg PLAT_POOL;                          /* (the FM-1's pool: zeroed at the start, its RAM nearly full) */
 
 static void tf_defaults(void)
@@ -316,6 +323,38 @@ static void tf_put(const uint8_t *k, const int8_t *ks, int keep)   /* a track ba
     tg.nx.on = 2u;                       /* (its key on the bar line, or at once stopped: tf_poll) */
     set_dirty = 1u;
 }
+/* TAWA: a track from the PC (main.c set_sysex), made safe whatever the file it came from held */
+static void tf_sane(uint8_t *k, int8_t *ks)
+{
+    uint32_t i;
+    k[TS_ROOT] %= 12u;
+    k[TS_STYLE] %= TFB_N;
+    if ((k[TS_SMP] & 15u) > TF_KICKS)
+        k[TS_SMP] &= 0xF0u;
+    if ((k[TS_SMP] >> 4 & 3u) >= TFM_N)
+        k[TS_SMP] &= 0xCFu;
+    for (i = 0; i < TFX_N; i++)
+        ks[i] = (int8_t)clamp(ks[i], -50, 50);
+    ks[SY_LDEPTH] = (int8_t)clamp(ks[SY_LDEPTH], 0, 100);
+    ks[SY_LRATE] = (int8_t)((uint8_t)ks[SY_LRATE] % TF_LFO_RATES);
+    ks[SY_LDEST] = (int8_t)((uint8_t)ks[SY_LDEST] % TFD_N);
+    ks[SY_LSHAPE] = (int8_t)((uint8_t)ks[SY_LSHAPE] % TFL_N);
+}
+static void tf_pc_go(void)               /* (the PC's track in: as a saved one, with its tempo) */
+{
+    tg.pc.on = 0u;
+    tf_put(tg.pc.k, tg.pc.ks, 1);
+    if (tg.pc.bpm && !ext_active()) {
+        set.tempo_x10 = tg.pc.bpm;
+        changed();
+    }
+}
+static int tf_pc_shows(void)             /* (its name in HOME's info line: while its seed plays) */
+{
+    return tg.pc.name[0] && !tg.pc.on && set2.tf[TS_SEED0] == (uint8_t)tg.pc.seed &&
+           set2.tf[TS_SEED1] == (uint8_t)(tg.pc.seed >> 8);
+}
+
 static void tf_fav_click(uint32_t i)      /* (a click, no double: a kept track played, else the one playing kept) */
 {
     uint8_t *f = set2.fav[i % 15u];
@@ -569,6 +608,8 @@ static void tf_poll(void)
             tf_drums_out(&tg.dbase);
     }
     if (!st.playing) {
+        if (tg.pc.on)                    /* (stopped: no DROP to wait for) */
+            tf_pc_go();
         if (tg.fav_dirty) {              /* (a saved track to the store: stopped, no audio to stall) */
             tg.fav_dirty = 0u;
             klab_save();
@@ -587,6 +628,8 @@ static void tf_poll(void)
     }
     if (drop_n != tg.drop_seen) {        /* the drop: the new section's drums in */
         tg.drop_seen = drop_n;
+        if (tg.pc.on)                    /* (TAWA: the PC's, its build's last bar unseen: from the next bar line) */
+            tf_pc_go();
         if (tg.nx.on == 1u)              /* (a drop with no build's last bar seen: from the next bar line) */
             tf_take();
         if (tg.nx.on)
@@ -594,6 +637,11 @@ static void tf_poll(void)
         else if (tg.sect_sent)
             tf_drums_auto(&tg.dbase);
         tg.sect_sent = 0u;
+    }
+    if (build_p >= 0.0f && !tg.sect_sent && tg.pc.on &&
+        build_p * (float)build_len + 16.5f >= (float)build_len) {   /* (TAWA: the PC's track, in on the drop's bar line) */
+        tg.sect_sent = 1u;
+        tf_pc_go();
     }
     if (build_p >= 0.0f && !tg.sect_sent && tg.nx.on == 1u &&
         build_p * (float)build_len + 16.5f >= (float)build_len) {   /* the build's last bar: the next track's patterns,

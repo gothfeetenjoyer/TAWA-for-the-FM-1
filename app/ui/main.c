@@ -3833,6 +3833,99 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
     cu_reply(0x20u | cmd, code, 0, 0u);
     return 1;
 }
+/* TAWA: the PC's set page (app/site/sets.html): zone 3, the tracks as GENERATOR's keys keep them (a track: set2.tf's 16
+ * bytes, then set2.syn's SY_N). 1 INFO -> {1 (this protocol), TF_GEN_VER, TS_N, SY_N, playing, tempo_x10 u16, the keys
+ * kept u16 (bit n: key n + 1)}; 2 NOW -> {the track playing, tempo_x10 u16}; 3 PLAY {when (0 the next bar line, 1 a
+ * DROP, in on it), tempo_x10 u16 (0: kept), the track, its name (16 at most)}; 4 KEY {n} -> {n, kept, the track};
+ * 5 KEEP {n, the track} (to the store at the next stop, as a key's); 6 FREE {n}. Answers F0 7D 43 48 0x70|CMD CODE
+ * DATA F7, CODE 0 done, 2 out of place. Any time: no flash written here */
+#define TF_GEN_VER 1u                    /* (a change in what a seed plays: gate it on a bit of the track, TS_KIND's 6-7
+                                          * free, so the PC's saved tracks keep their sound) */
+static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
+{
+    enum { TL = 16 + SY_N };
+    uint8_t r[8 + TL];
+    uint32_t i;
+    if (cmd == 1u) {
+        uint32_t m = 0u;
+        for (i = 0; i < 15u; i++)
+            m |= set2.fav[i][TS_TAG] == TF_FAV ? 1u << i : 0u;
+        r[0] = 1u;
+        r[1] = TF_GEN_VER;
+        r[2] = TS_N;
+        r[3] = SY_N;
+        r[4] = (uint8_t)playing_now();
+        r[5] = (uint8_t)set.tempo_x10;
+        r[6] = (uint8_t)(set.tempo_x10 >> 8);
+        r[7] = (uint8_t)m;
+        r[8] = (uint8_t)(m >> 8);
+        cu_reply(0x31u, 0u, r, 9u);
+        return 1;
+    }
+    if (cmd == 2u) {
+        memcpy(r, set2.tf, 16u);
+        memcpy(r + 16, set2.syn, SY_N);
+        r[TL] = (uint8_t)set.tempo_x10;
+        r[TL + 1] = (uint8_t)(set.tempo_x10 >> 8);
+        cu_reply(0x32u, 0u, r, TL + 2u);
+        return 1;
+    }
+    if (cmd == 3u && len >= 3u + TL) {
+        uint32_t bpm = u[1] | (uint32_t)u[2] << 8, k;
+        memcpy(tg.pc.k, u + 3, 16u);
+        memcpy(tg.pc.ks, u + 3 + 16, SY_N);
+        tf_sane(tg.pc.k, tg.pc.ks);
+        tg.pc.bpm = (uint16_t)(bpm ? clamp((int32_t)bpm, 400, 3000) : 0);
+        tg.pc.seed = (uint16_t)(tg.pc.k[TS_SEED0] | tg.pc.k[TS_SEED1] << 8);
+        for (k = 0; k < 16u && 3u + TL + k < len; k++) {
+            uint8_t c = u[3 + TL + k];
+            tg.pc.name[k] = (char)(c >= 'a' && c <= 'z' ? c - 32u : c >= 32u && c < 127u ? c : '?');
+        }
+        tg.pc.name[k] = 0;
+        if (tg.nx.on == 1u)              /* (a NEW TRACK waiting: the PC's instead) */
+            tg.nx.on = 0u;
+        if (u[0] == 1u && playing_now()) {
+            tg.pc.on = 1u;
+            if (build_p < 0.0f && !build_wait)
+                build_click();
+            app_say("ON THE DROP", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
+        } else {
+            tf_pc_go();
+            app_say(playing_now() ? "NEXT BAR" : "READY", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
+        }
+        cu_reply(0x33u, 0u, 0, 0u);
+        return 1;
+    }
+    if (cmd >= 4u && cmd <= 6u && len >= 1u && u[0] < 15u) {
+        uint8_t *f = set2.fav[u[0]];
+        if (cmd == 4u) {
+            r[0] = u[0];
+            r[1] = f[TS_TAG] == TF_FAV;
+            memcpy(r + 2, f, 16u);
+            memcpy(r + 2 + 16, set2.sfav[u[0]], SY_N);
+            cu_reply(0x34u, 0u, r, 2u + TL);
+            return 1;
+        }
+        if (cmd == 5u && len < 1u + TL) {
+            cu_reply(0x35u, 2u, 0, 0u);
+            return 1;
+        }
+        if (cmd == 5u) {
+            memcpy(f, u + 1, 16u);
+            memcpy(set2.sfav[u[0]], u + 1 + 16, SY_N);
+            tf_sane(f, set2.sfav[u[0]]);
+            f[TS_TAG] = TF_FAV;
+        } else
+            f[TS_TAG] = 0u;
+        tg.fav_dirty = 1u;
+        set_dirty = 1u;
+        ui.redraw |= RG_ALL;             /* (GENERATOR's keys lit as they are now) */
+        cu_reply(0x30u | cmd, 0u, 0, 0u);
+        return 1;
+    }
+    cu_reply(0x30u | cmd, 2u, 0, 0u);
+    return 1;
+}
 int app_sysex(const uint8_t *p, uint32_t n)
 {
     uint8_t *u = (uint8_t *)(void *)cv_px;   /* (the canvas, its last blit done: lcd_sync) */
@@ -3847,6 +3940,10 @@ int app_sysex(const uint8_t *p, uint32_t n)
         ui.redraw |= RG_ALL;
         len = unpack7(p + 4, n - 4u > 700u ? 700u : n - 4u, u);
         return kit_sysex(cmd, u, len);
+    }
+    if (z == 3u) {                       /* (TAWA: the PC's set page) */
+        uint8_t b[64];
+        return set_sysex(cmd, b, unpack7(p + 4, n - 4u > 72u ? 72u : n - 4u, b));
     }
     if (z >= 2u)
         return 0;
@@ -4099,8 +4196,8 @@ int app_expect(const char *what, int *got)
                                     "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "homek4", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked",
                                     "tf_energy", "tf_acid", "tf_bass", "tf_mut", "tf_root", "tf_style", "tf_flags",
                                     "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1", "tf_kind", "tf_next", "tf_nh", "tf_favs", "tf_smp", "stab", "syn_acut", "syn_bdrv",
-                                    "syn_ldepth", "syn_lrate", "fav0_acut"};   /* (TEUF; TAWA: SYNTH) */
-    int v[293];
+                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on"};   /* (TEUF; TAWA: SYNTH) */
+    int v[294];
     uint32_t i;
     v[0] = ui.page;
     v[1] = ui.gpage;
@@ -4438,6 +4535,7 @@ int app_expect(const char *what, int *got)
     v[290] = set2.syn[SY_LDEPTH];
     v[291] = (int)syn_rate();
     v[292] = set2.sfav[0][TFX_ACUT];
+    v[293] = tg.pc.on;                   /* (TAWA: the PC's track waiting for its DROP) */
     v[286] = set2.tf[TS_SMP];                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
     v[161] = set.vinyl & 3u;             /* (0.9.54: VINYL BREAK's THRU, 0 BOTH 1 BREAK 2 KICK) */
     v[140] = kx2_at(set.kslot)->tok;     /* (0.9.45: the kick's TOK level) */
