@@ -1,0 +1,65 @@
+# TAWA: the PC's set page, protocol 2 (main.c set_sysex's QUEUE, teuf.c tf_pc_due): a track in on its bar line 4 bars
+# on; a track on a DROP 6 bars on, its own build (TAPE STOP, 2 bars) started in time for the drop to land there, DROP's
+# settings untouched; NEW TRACK on the FM-1 cancels the PC's waiting; a style and a build out of range: DROP's own; a
+# frame too short refused. At 175 BPM a bar is 1371 ms. Frames: F0 7D 43 48 0x37, 7-bit packed data, F7.
+#   app/build/host/tawa_host tests/scenarios/teuf_pcqueue.txt app/build/scenarios
+wait 4200
+expect tempo10 1750
+expect drop_bars 3
+expect drop_style 0
+tap PLAY
+wait 2000
+sysex F07D4348370000000004000054003C323214050100001111000000000500410000000000000000000000000051005541545245F7
+wait 50
+expect pc_on 2
+expect pc_left 4
+wait 2742
+expect pc_on 2
+expect pc_left 2
+shot pcqueue_next.png
+wait 1371
+expect pc_on 0
+expect tf_seed 4369
+sysex F07D43483700016C06060A0354003C32321407010000222200000000050041000000000000000000000000005400415045F7
+wait 50
+expect pc_on 3
+expect pc_left 6
+expect building 0
+wait 2742
+expect pc_on 3
+expect pc_left 4
+wait 1371
+expect pc_on 1
+expect pc_left 3
+expect drop_style 0
+expect drop_bars 3
+wait 1371
+expect building 1
+expect b_style 9
+expect pc_left 2
+wait 2742
+expect pc_on 0
+expect building 0
+expect tf_seed 8738
+expect tf_root 7
+expect tempo10 1644
+expect drop_style 0
+expect drop_bars 3
+sysex F07D4348370000000008000054003C323214050100003333000000000500410000000000000000000000000041004E4E554C45F7
+wait 50
+expect pc_on 2
+key w0 down
+wait 50
+key w0 up
+wait 100
+expect pc_on 0
+sysex F07D4348370001000000630954003C323214050100004444000000000500410000000000000000000000000058F7
+wait 50
+expect pc_on 1
+wait 1500
+expect building 1
+expect b_style 0
+sysex_out
+sysex F07D4348370000000004000054003C3232140501000055550000000005004100000000F7
+wait 50
+expect_sysex F07D43487702F7

@@ -53,12 +53,16 @@ static struct {
         int8_t syn[SY_N];                /* (TAWA: its SYNTH page, drawn too) */
     } nx;
     struct {                             /* (TAWA: a track from the PC's set page, main.c set_sysex: 1 waiting for the
-                                          * DROP it asked for; its tempo (0: kept); its name, shown while its seed plays) */
+                                          * DROP it asked for, 2 for its bar line (at), 3 for the bar its build starts in so
+                                          * that the drop lands on at; its tempo (0: kept); its name, shown while its seed
+                                          * plays; its drop's style and build (DS_* + 1, DROP_BARS's index + 1; 0: DROP's) */
         uint8_t on, k[16];
         int8_t ks[SY_N];
-        uint16_t bpm, seed;
+        uint16_t bpm, seed, at;
+        uint8_t ds, db;
         char name[17];
     } pc;
+    uint16_t barn;                       /* (TAWA: the bar lines crossed since PLAY: the PC's clock) */
 } tg PLAT_POOL;                          /* (the FM-1's pool: zeroed at the start, its RAM nearly full) */
 
 static void tf_defaults(void)
@@ -264,6 +268,7 @@ static void tf_pick(void)
         tg.nx.syn[SY_LSHAPE] = (int8_t)tf_in(0u, TFL_N - 1u);
     }
     tg.nx.on = 1u;
+    tg.pc.on = 0u;                       /* (TAWA: NEW TRACK instead of the PC's waiting) */
 }
 static void tf_hist_push(void)          /* (the track playing, kept for BACK) */
 {
@@ -347,6 +352,39 @@ static void tf_pc_go(void)               /* (the PC's track in: as a saved one, 
     if (tg.pc.bpm && !ext_active()) {
         set.tempo_x10 = tg.pc.bpm;
         changed();
+    }
+}
+static uint32_t tf_pc_bb(void)          /* (the PC's track's build, bars) */
+{
+    return DROP_BARS[(tg.pc.db ? tg.pc.db - 1u : set.drop_bars) % 5u];
+}
+static void tf_pc_build(void)            /* (its build, in its own style and length: DROP's own kept) */
+{
+    uint8_t s = set.drop_style, b = set.drop_bars;
+    if (tg.pc.ds)
+        set.drop_style = (uint8_t)(tg.pc.ds - 1u);
+    if (tg.pc.db)
+        set.drop_bars = (uint8_t)(tg.pc.db - 1u);
+    build_click();
+    set.drop_style = s;
+    set.drop_bars = b;
+}
+static int32_t tf_pc_left(void)          /* (the bar lines before it's in: its own, or its build's drop) */
+{
+    if (tg.pc.on == 1u)
+        return build_p >= 0.0f ? (int32_t)((1.0f - build_p) * (float)build_len / 16.0f + 0.999f)
+               : build_wait ? (int32_t)build_bars + 1 : 0;
+    return tg.pc.on ? (int16_t)(uint16_t)(tg.pc.at - tg.barn) : 0;
+}
+static void tf_pc_due(void)              /* (the bar line before its own: in; or the bar its build must start in) */
+{
+    int32_t l = tf_pc_left();
+    if (tg.pc.on == 2u && l <= 1)
+        tf_pc_go();
+    else if (tg.pc.on == 3u && l <= (int32_t)tf_pc_bb() + 1) {
+        tg.pc.on = 1u;                   /* (a build already on: the PC's on its drop) */
+        if (build_p < 0.0f && !build_wait)
+            tf_pc_build();
     }
 }
 static int tf_pc_shows(void)             /* (its name in HOME's info line: while its seed plays) */
@@ -610,6 +648,7 @@ static void tf_poll(void)
     if (!st.playing) {
         if (tg.pc.on)                    /* (stopped: no DROP to wait for) */
             tf_pc_go();
+        tg.barn = 0u;
         if (tg.fav_dirty) {              /* (a saved track to the store: stopped, no audio to stall) */
             tg.fav_dirty = 0u;
             klab_save();
@@ -628,7 +667,7 @@ static void tf_poll(void)
     }
     if (drop_n != tg.drop_seen) {        /* the drop: the new section's drums in */
         tg.drop_seen = drop_n;
-        if (tg.pc.on)                    /* (TAWA: the PC's, its build's last bar unseen: from the next bar line) */
+        if (tg.pc.on == 1u)              /* (TAWA: the PC's, its build's last bar unseen: from the next bar line) */
             tf_pc_go();
         if (tg.nx.on == 1u)              /* (a drop with no build's last bar seen: from the next bar line) */
             tf_take();
@@ -638,7 +677,7 @@ static void tf_poll(void)
             tf_drums_auto(&tg.dbase);
         tg.sect_sent = 0u;
     }
-    if (build_p >= 0.0f && !tg.sect_sent && tg.pc.on &&
+    if (build_p >= 0.0f && !tg.sect_sent && tg.pc.on == 1u &&
         build_p * (float)build_len + 16.5f >= (float)build_len) {   /* (TAWA: the PC's track, in on the drop's bar line) */
         tg.sect_sent = 1u;
         tf_pc_go();
@@ -664,7 +703,11 @@ static void tf_poll(void)
     bar = st.pat_pos / 16u;
     if (bar == tg.bar)
         return;
+    if (tg.bar != ~0u)
+        tg.barn++;
     tg.bar = bar;
+    if (tg.pc.on >= 2u)
+        tf_pc_due();
     if (tg.drums_due && !tg.fill)        /* (just past a bar line) */
         tf_drums_due();
     if (tg.nx.on == 2u && build_p < 0.0f && !build_wait)   /* (NEW TRACK: its key with its patterns, on the bar line) */
@@ -690,7 +733,8 @@ static void tf_poll(void)
     }
     {                                    /* the autopilot: a build in the bars before every AUTO bars, the drop on it */
         uint32_t n = TF_AUTO_BARS[set2.tf[TS_AUTO] % 5u], bb = DROP_BARS[set.drop_bars % 5u];
-        if (n && bb < n && bar % n == n - bb - 1u && build_p < 0.0f && !build_wait) {
+        if (n && bb < n && bar % n == n - bb - 1u && build_p < 0.0f && !build_wait && !tg.pc.on) {   /* (TAWA: the PC's
+                                          * set leads) */
             if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && !tg.nx.on && !(++tg.autos & (set2.tf[TS_AUTO] % 5u == TF_PARTY ? 1u : 3u)))
                 tf_pick();               /* (every fourth drop a new track) */
             build_click();

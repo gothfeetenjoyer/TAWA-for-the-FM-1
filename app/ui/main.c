@@ -3835,9 +3835,13 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
 }
 /* TAWA: the PC's set page (app/site/sets.html): zone 3, the tracks as GENERATOR's keys keep them (a track: set2.tf's 16
  * bytes, then set2.syn's SY_N). 1 INFO -> {1 (this protocol), TF_GEN_VER, TS_N, SY_N, playing, tempo_x10 u16, the keys
- * kept u16 (bit n: key n + 1)}; 2 NOW -> {the track playing, tempo_x10 u16}; 3 PLAY {when (0 the next bar line, 1 a
- * DROP, in on it), tempo_x10 u16 (0: kept), the track, its name (16 at most)}; 4 KEY {n} -> {n, kept, the track};
- * 5 KEEP {n, the track} (to the store at the next stop, as a key's); 6 FREE {n}. Answers F0 7D 43 48 0x70|CMD CODE
+ * kept u16 (bit n: key n + 1), its level (2)}; 2 NOW -> {the track playing, tempo_x10 u16, (2:) the bar lines since PLAY u16, the
+ * step (0xFF stopped), the build (0 none, 1 asked, 2 on), the PC's track waiting (0 none, 1 the drop, 2 its bar line,
+ * 3 its build), its bar lines to come}; 3 PLAY {when (0 the next bar line, 1 a DROP, in on it), tempo_x10 u16 (0:
+ * kept), the track, its name (16 at most)}; 4 KEY {n} -> {n, kept, the track}; 5 KEEP {n, the track} (to the store at
+ * the next stop, as a key's); 6 FREE {n}; (2:) 7 QUEUE {when, tempo_x10 u16, in (bar lines, 0 or 1 the next; on a
+ * DROP: the drop on the nth, its build started to land there), its drop's style (DS_* + 1, 0 DROP's), its build
+ * (DROP_BARS's index + 1, 0 DROP's), the track, its name}: DROP's settings untouched. Answers F0 7D 43 48 0x70|CMD CODE
  * DATA F7, CODE 0 done, 2 out of place. Any time: no flash written here */
 #define TF_GEN_VER 1u                    /* (a change in what a seed plays: gate it on a bit of the track, TS_KIND's 6-7
                                           * free, so the PC's saved tracks keep their sound) */
@@ -3859,41 +3863,68 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[6] = (uint8_t)(set.tempo_x10 >> 8);
         r[7] = (uint8_t)m;
         r[8] = (uint8_t)(m >> 8);
-        cu_reply(0x31u, 0u, r, 9u);
+        r[9] = 2u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; r[0] stays 1 for the pages
+                                          * that check it) */
+        cu_reply(0x31u, 0u, r, 10u);
         return 1;
     }
-    if (cmd == 2u) {
+    if (cmd == 2u) {                     /* (then the clock: the bar lines since PLAY, the step, the build (0 none, 1
+                                          * asked, 2 on), the PC's track waiting (tg.pc.on) and its bar lines to come) */
+        brk_status_t st;
+        int32_t l = tf_pc_left();
+        brk_status(&st);
         memcpy(r, set2.tf, 16u);
         memcpy(r + 16, set2.syn, SY_N);
         r[TL] = (uint8_t)set.tempo_x10;
         r[TL + 1] = (uint8_t)(set.tempo_x10 >> 8);
-        cu_reply(0x32u, 0u, r, TL + 2u);
+        r[TL + 2] = (uint8_t)tg.barn;
+        r[TL + 3] = (uint8_t)(tg.barn >> 8);
+        r[TL + 4] = (uint8_t)(st.playing && st.pat_pos != 0xFFFFu ? st.pat_pos % 16u : 0xFFu);
+        r[TL + 5] = (uint8_t)(build_p >= 0.0f ? 2u : build_wait ? 1u : 0u);
+        r[TL + 6] = tg.pc.on;
+        r[TL + 7] = (uint8_t)(l < 0 ? 0 : l > 255 ? 255 : l);
+        cu_reply(0x32u, 0u, r, TL + 8u);
         return 1;
     }
-    if (cmd == 3u && len >= 3u + TL) {
-        uint32_t bpm = u[1] | (uint32_t)u[2] << 8, k;
-        memcpy(tg.pc.k, u + 3, 16u);
-        memcpy(tg.pc.ks, u + 3 + 16, SY_N);
+    if ((cmd == 3u && len >= 3u + TL) || (cmd == 7u && len >= 6u + TL)) {
+        /* PLAY {when (0 the bar line, 1 the drop), bpm (0 kept), the track, its name}; QUEUE (protocol 2) {when, bpm,
+         * in (its bar line: 0 or 1 the next, n the nth; on the drop: the drop on it), its drop's style (DS_* + 1) and
+         * build (DROP_BARS's index + 1; 0: DROP's own), the track, its name} */
+        uint32_t o = cmd == 7u ? 6u : 3u, bpm = u[1] | (uint32_t)u[2] << 8, n = cmd == 7u ? u[3] : 0u, k;
+        memcpy(tg.pc.k, u + o, 16u);
+        memcpy(tg.pc.ks, u + o + 16, SY_N);
         tf_sane(tg.pc.k, tg.pc.ks);
         tg.pc.bpm = (uint16_t)(bpm ? clamp((int32_t)bpm, 400, 3000) : 0);
         tg.pc.seed = (uint16_t)(tg.pc.k[TS_SEED0] | tg.pc.k[TS_SEED1] << 8);
-        for (k = 0; k < 16u && 3u + TL + k < len; k++) {
-            uint8_t c = u[3 + TL + k];
+        tg.pc.ds = (uint8_t)(cmd == 7u && u[4] && u[4] <= DS_N ? u[4] : 0u);
+        tg.pc.db = (uint8_t)(cmd == 7u && u[5] && u[5] <= 5u ? u[5] : 0u);
+        for (k = 0; k < 16u && o + TL + k < len; k++) {
+            uint8_t c = u[o + TL + k];
             tg.pc.name[k] = (char)(c >= 'a' && c <= 'z' ? c - 32u : c >= 32u && c < 127u ? c : '?');
         }
         tg.pc.name[k] = 0;
         if (tg.nx.on == 1u)              /* (a NEW TRACK waiting: the PC's instead) */
             tg.nx.on = 0u;
-        if (u[0] == 1u && playing_now()) {
-            tg.pc.on = 1u;
-            if (build_p < 0.0f && !build_wait)
-                build_click();
-            app_say("ON THE DROP", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
-        } else {
+        tg.pc.on = 0u;
+        if (!playing_now() || (u[0] != 1u && n <= 1u)) {
             tf_pc_go();
             app_say(playing_now() ? "NEXT BAR" : "READY", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
+        } else if (u[0] != 1u) {
+            tg.pc.at = (uint16_t)(tg.barn + n);
+            tg.pc.on = 2u;
+            app_say("IN BARS", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
+        } else if (n) {
+            tg.pc.at = (uint16_t)(tg.barn + n);
+            tg.pc.on = 3u;
+            app_say("DROP IN BARS", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
+            tf_pc_due();
+        } else {
+            tg.pc.on = 1u;
+            if (build_p < 0.0f && !build_wait)
+                tf_pc_build();
+            app_say("ON THE DROP", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
         }
-        cu_reply(0x33u, 0u, 0, 0u);
+        cu_reply(0x30u | cmd, 0u, 0, 0u);
         return 1;
     }
     if (cmd >= 4u && cmd <= 6u && len >= 1u && u[0] < 15u) {
@@ -4196,8 +4227,8 @@ int app_expect(const char *what, int *got)
                                     "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "homek4", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked",
                                     "tf_energy", "tf_acid", "tf_bass", "tf_mut", "tf_root", "tf_style", "tf_flags",
                                     "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1", "tf_kind", "tf_next", "tf_nh", "tf_favs", "tf_smp", "stab", "syn_acut", "syn_bdrv",
-                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on"};   /* (TEUF; TAWA: SYNTH) */
-    int v[294];
+                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style"};   /* (TEUF; TAWA: SYNTH) */
+    int v[297];
     uint32_t i;
     v[0] = ui.page;
     v[1] = ui.gpage;
@@ -4535,7 +4566,10 @@ int app_expect(const char *what, int *got)
     v[290] = set2.syn[SY_LDEPTH];
     v[291] = (int)syn_rate();
     v[292] = set2.sfav[0][TFX_ACUT];
-    v[293] = tg.pc.on;                   /* (TAWA: the PC's track waiting for its DROP) */
+    v[293] = tg.pc.on;                   /* (TAWA: the PC's track waiting for its DROP, its bar line, its build) */
+    v[294] = (int)tf_pc_left();
+    v[295] = tg.barn;
+    v[296] = b_style;                    /* (the build's style: the PC's own, DROP's kept) */
     v[286] = set2.tf[TS_SMP];                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
     v[161] = set.vinyl & 3u;             /* (0.9.54: VINYL BREAK's THRU, 0 BOTH 1 BREAK 2 KICK) */
     v[140] = kx2_at(set.kslot)->tok;     /* (0.9.45: the kick's TOK level) */

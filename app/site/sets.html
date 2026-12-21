@@ -145,6 +145,9 @@ dialog p{margin:0 0 12px}
 dialog .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 dialog select{width:100%}
 #imlist{max-height:40vh;overflow:auto;margin:0 0 12px;padding-left:20px}
+.count{font:700 18px system-ui,sans-serif;color:var(--bile);min-height:24px}
+.iopt{font-size:12px;color:var(--flesh);margin-left:8px;font-weight:400}
+#stage .count{font-size:clamp(24px,6vw,44px)}
 #stage{position:fixed;inset:0;z-index:20;background:var(--b0) url(tawa_bark.png) 0 0/128px 128px repeat;display:flex;flex-direction:column;gap:14px;padding:16px;overflow:auto}
 #stage .slot .name{font-size:clamp(34px,9vw,80px);white-space:normal}
 #stage .slot.next .name{font-size:clamp(40px,11vw,104px)}
@@ -197,6 +200,7 @@ dialog select{width:100%}
     <small>À suivre</small>
     <div class="name" id="nextname">Rien de choisi</div>
     <div class="meta" id="nextmeta">Choisis un son dans la liste.</div>
+    <div class="count" id="count" aria-live="polite"></div>
     <div class="row">
       <button id="send" class="big" disabled>▶ Envoyer <kbd>Entrée</kbd></button>
       <button id="senddrop" class="big ghost" disabled>⚡ Au drop <kbd>D</kbd></button>
@@ -245,6 +249,14 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
   <label>Tag<select id="r-tag"></select></label>
   <div class="row"><button value="ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
 </form></dialog>
+<dialog id="idlg"><form method="dialog">
+  <h2 id="i-h">Dans ce set</h2>
+  <label>Arrivée<select id="i-how"><option value="">Comme les boutons</option><option value="bar">À la barre suivante</option><option value="drop">Au drop</option></select></label>
+  <label>Style du drop<select id="i-ds"></select></label>
+  <label>Montée<select id="i-db"><option value="0">Celle du FM-1</option><option value="1">Aucune : drop en fin de mesure</option><option value="2">1 mesure</option><option value="3">2 mesures</option><option value="4">4 mesures</option><option value="5">8 mesures</option></select></label>
+  <label>Durée avant le suivant (enchaînement auto)<select id="i-bars"><option value="0">À la main</option><option>4</option><option>8</option><option>16</option><option>24</option><option>32</option><option>48</option><option>64</option><option>96</option><option>128</option></select></label>
+  <div class="row"><button value="ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
+</form></dialog>
 <dialog id="shdlg"><form method="dialog">
   <h2 id="sh-h">Partager</h2>
   <p id="sh-p"></p>
@@ -260,9 +272,9 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
   <div class="row"><button value="ok" class="bile">Importer</button><button value="cancel" class="ghost">Ignorer</button></div>
 </form></dialog>
 <div id="stage" hidden>
-  <div class="bar"><button id="st-prev" class="icon" aria-label="Son précédent">↑</button><button id="st-next" class="icon" aria-label="Son suivant">↓</button><span class="sp"></span><span id="st-state"></span><button id="st-exit" class="ghost">✕ Quitter</button></div>
+  <div class="bar"><button id="st-prev" class="icon" aria-label="Son précédent">↑</button><button id="st-next" class="icon" aria-label="Son suivant">↓</button><span class="sp"></span><button id="st-pause" class="ghost" hidden>⏸ Pause</button><span id="st-state"></span><button id="st-exit" class="ghost">✕ Quitter</button></div>
   <div class="slot t live"><small>Sur le FM-1</small><div class="name" id="st-now"></div><div class="meta" id="st-nowmeta"></div></div>
-  <div class="slot t next"><small>À suivre</small><div class="name" id="st-nextname"></div><div class="meta" id="st-nextmeta"></div></div>
+  <div class="slot t next"><small>À suivre</small><div class="name" id="st-nextname"></div><div class="meta" id="st-nextmeta"></div><div class="count" id="st-count"></div></div>
   <div class="go"><button id="st-send" class="big bile">▶ Envoyer</button><button id="st-drop" class="big">⚡ Au drop</button></div>
 </div>
 <div id="msg" class="t" hidden role="status"></div>
@@ -287,7 +299,9 @@ const STORE = "tawa-sets-v1", EXPORTED = "tawa-sets-exported", GAP = 30 * 60000;
 const COL = [null, "#cec658", "#e2ba6e", "#be6a58", "#8e3a24", "#924c68", "#562c4a", "#6a7254", "#aa8c64"];   /* ART_PAL's: bile, pus, flesh, rust, rose, bruise, moss, wood */
 const $ = (id) => document.getElementById(id);
 let db = load(), view = "all", selId = null, sortBy = null, mode = "bar", played = new Set(JSON.parse(sessionStorage.getItem("tawa-played") || "[]"));
-let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false, compatF = false, nowSig = "", trial = null, bankFor = null;
+let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false, compatF = false, nowSig = "", trial = null, bankFor = null, proto = 1, auto = null, chain = null;
+/* the FM-1's drop styles (DS_*, by their number) */
+const DSN = ["SNARE", "KICK", "BOTH", "STUTTER", "SWEEP", "RANDOM", "ACID RISE", "PITCH UP", "BLACKOUT", "TAPE STOP", "HALF TIME", "TRIBE", "NOISE"];
 
 function load() {
   try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.tracks)) { d.history = d.history || []; return d; } } catch (e) { /* a broken store: start again */ }
@@ -370,23 +384,29 @@ async function connect() {
     inp.onmidimessage = onMidi;
     const d = await must(1);
     if (d[0] !== 1 || d[2] !== 16 || d[3] !== 12) throw new Error("Ce firmware ne connaît pas cette page : installe la dernière version de TAWA.");
-    gen = d[1];
+    gen = d[1]; proto = d.length > 9 ? d[9] : 1;   /* (2: QUEUE, the bar clock) */
     $("state").textContent = "FM-1 connecté"; $("state").classList.add("on");
     $("connect").hidden = true; $("capture").disabled = false;
     m.onstatechange = (e) => { if (e.port === out && e.port.state === "disconnected") lost(); };
-    await poll(); setInterval(poll, 1500);
+    await poll(); setInterval(poll, 750);
     draw();
   } catch (e) { out = inp = null; say(e.message || String(e), 1); }
 }
-function lost() { out = inp = null; now = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = true; drawDeck(); }
+function lost() { out = inp = null; now = null; auto = chain = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = true; drawDeck(); }
 async function poll() {
   if (!out || waiting) return;
   try {
-    const d = await must(2); now = { b: d.slice(0, TL), bpm: (d[TL] | d[TL + 1] << 8) / 10 };
+    setNow(await must(2));
     const sig = now.b[T.ROOT] + "/" + now.bpm;
     if (sig !== nowSig && compatF && !($("q") && $("q").matches(":focus"))) { nowSig = sig; drawList(); } else nowSig = sig;
-    drawDeck(); markLive();
+    drawDeck(); markLive(); autoStep();
   } catch (e) { /* next time */ }
+}
+/* NOW: the sound, the tempo, (2:) the clock: the bar lines since PLAY, the step (0xFF stopped), the build, the PC's
+   sound waiting (1 its drop, 2 its bar line, 3 its build) and its bar lines to come */
+function setNow(d) {
+  now = { b: d.slice(0, TL), bpm: (d[TL] | d[TL + 1] << 8) / 10, c: null };
+  if (d.length >= TL + 8) now.c = { barn: d[TL + 2] | d[TL + 3] << 8, step: d[TL + 4], build: d[TL + 5], pc: d[TL + 6], left: d[TL + 7] };
 }
 
 /* the sounds */
@@ -424,21 +444,84 @@ async function capture() {
 }
 function nameBytes(s) { return Array.from(s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^ -~]/g, "?").slice(0, 16), (c) => c.charCodeAt(0)); }
 const bpmOf = (t) => ($("usebpm").checked && t.bpm ? Math.round(t.bpm * 10) : 0);
-async function play(t, drop) {
+const optOf = (p, id) => (p && p.opts && p.opts[id]) || {};
+const plNow = () => (view.startsWith("pl:") ? view.slice(3) : null);
+/* drop: true / false, or undefined: the sound's own arrival in its playlist, else the header's. x.pl: the playlist it
+   is sent from, x.in: its bar line (protocol 2: the FM-1 counts) */
+async function play(t, drop, x = {}) {
   if (!t) return;
+  const pid = x.pl !== undefined ? x.pl : plNow(), o = optOf(plOf(pid), t.id);
+  if (drop === undefined) drop = o.how ? o.how === "drop" : mode === "drop";
   try {
     const bpm = bpmOf(t);
-    await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
+    if (proto >= 2) await must(7, [drop ? 1 : 0, bpm & 255, bpm >> 8, Math.min(255, x.in || 0), drop ? o.ds || 0 : 0, drop ? o.db || 0 : 0, ...unhex(t.t), ...nameBytes(t.name)]);
+    else await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
+    if (proto >= 2) {                  /* its bar line, as the FM-1 counts it */
+      setNow(await must(2));
+      const c = now.c;
+      chain = pid && c && c.step !== 0xff ? { pl: pid, id: t.id, T: c.barn + (c.pc ? Math.max(1, c.left) : 1) } : null;
+    }
     played.add(t.id); sessionStorage.setItem("tawa-played", JSON.stringify([...played]));
     db.history.push({ at: new Date().toISOString(), id: t.id, name: t.name, mode: drop ? "drop" : "bar", bpm: bpm / 10 || 0, pl: view.startsWith("pl:") ? view.slice(3) : null });
     if (db.history.length > 5000) db.history.splice(0, db.history.length - 5000);
     save();
-    say((drop ? "Au drop : " : "Barre suivante : ") + t.name);
+    if (!x.auto) say((drop ? "Au drop : " : x.in > 1 ? `Dans ${x.in} mesures : ` : "Barre suivante : ") + t.name);
     const r = rows(), i = r.findIndex((x) => x.id === t.id);   /* the set goes on: the next one ready */
     if (view.startsWith("pl:") && i >= 0 && i + 1 < r.length) selId = r[i + 1].id;
     draw(); setTimeout(poll, 300);
-  } catch (e) { say(e.message, 1); }
+  } catch (e) { say(e.message, 1); if (x.auto) { auto = null; draw(); } }
 }
+/* the set on its own: once the PC's sound is in, the next of its playlist sent, to land when this one's bars are done */
+let autoBusy = false;
+async function autoStep() {
+  if (!auto || !now || !now.c || autoBusy) return;
+  const c = now.c, pl = plOf(auto);
+  if (!pl || c.step === 0xff) { auto = null; say("Le FM-1 s'est arrêté : enchaînement en pause", 1); draw(); return; }
+  if (!chain || chain.pl !== auto) return;
+  if (!c.pc && c.barn < chain.T - 1) { auto = null; say("Le FM-1 a changé de son : enchaînement en pause", 1); draw(); return; }
+  if (c.pc || c.barn < chain.T) return;          /* (not in yet) */
+  const o = optOf(pl, chain.id), it = itemsOf(pl), i = it.indexOf(chain.id);
+  if (!o.bars) return;                           /* (this one by hand) */
+  const nx = i >= 0 && db.tracks.find((t) => t.id === it[i + 1]);
+  if (!nx) { auto = null; say("Fin de la playlist"); draw(); return; }
+  autoBusy = true;
+  try { await play(nx, undefined, { pl: auto, in: Math.max(1, chain.T + o.bars - c.barn), auto: 1 }); } finally { autoBusy = false; }
+}
+function autoToggle(pl) {
+  if (auto === pl.id) { auto = null; say("Enchaînement en pause"); draw(); return; }
+  if (!out) return say("Connecte le FM-1 d'abord.", 1);
+  if (proto < 2) return say("Ce firmware ne sait pas enchaîner : installe la dernière version de TAWA.", 1);
+  if (!itemsOf(pl).some((id) => optOf(pl, id).bars)) return say("Donne une durée aux sons (bouton ⚙ d'une ligne) pour qu'ils s'enchaînent.", 1);
+  auto = pl.id;
+  const live = now && findTrack(now.b);
+  if ((!chain || chain.pl !== pl.id) && live && itemsOf(pl).includes(live.id) && now.c) chain = { pl: pl.id, id: live.id, T: now.c.barn + 1 };   /* (its bars from now) */
+  say(chain && chain.pl === pl.id ? "Enchaînement auto" : "Enchaînement auto : envoie un son de la playlist pour lancer"); draw();
+}
+function countText() {
+  const c = now && now.c;
+  if (!c || c.step === 0xff) return "";
+  const q = chain && c.pc && db.tracks.find((t) => t.id === chain.id);   /* (what's coming, named: the next one is already picked) */
+  if (c.pc) return (q ? q.name + " : " : "") + (c.pc === 2 ? "arrive dans " : "drop dans ") + c.left + " mesure" + (c.left > 1 ? "s" : "");
+  if (auto && chain && chain.pl === auto) {
+    const o = optOf(plOf(auto), chain.id);
+    return o.bars ? `Suivant envoyé dans ${Math.max(0, chain.T + o.bars - c.barn)} mesures` : "Enchaînement : ce son est à la main";
+  }
+  return "";
+}
+async function editOpts(pl, t) {
+  const d = $("idlg"), o = optOf(pl, t.id);
+  $("i-h").textContent = t.name + " dans ce set";
+  $("i-ds").innerHTML = '<option value="0">Celui du FM-1</option>' + DSN.map((n, i) => `<option value="${i + 1}">${n}</option>`).join("");
+  $("i-how").value = o.how || ""; $("i-ds").value = o.ds || 0; $("i-db").value = o.db || 0; $("i-bars").value = o.bars || 0;
+  d.returnValue = ""; d.showModal();
+  await new Promise((ok) => (d.onclose = ok));
+  if (d.returnValue !== "ok") return;
+  pl.opts = pl.opts || {};
+  pl.opts[t.id] = cleanOpt({ how: $("i-how").value, ds: $("i-ds").value, db: $("i-db").value, bars: $("i-bars").value });
+  save(); draw();
+}
+const cleanOpt = (o) => ({ how: o.how === "bar" || o.how === "drop" ? o.how : "", ds: int(o.ds, 0, DSN.length, 0), db: int(o.db, 0, 5, 0), bars: int(o.bars, 0, 255, 0) });
+const optText = (o) => [o.bars ? o.bars + " mes." : "", o.how === "drop" || o.ds || o.db ? "⚡ " + (o.ds ? DSN[o.ds - 1] : "drop") + (o.db ? " " + ["", "0", "1", "2", "4", "8"][o.db] + " m" : "") : o.how === "bar" ? "▶ barre" : ""].filter(Boolean).join(" · ");
 function ask(title, v) {
   return new Promise((ok) => {
     const d = $("dlg");
@@ -508,6 +591,8 @@ function drawDeck() {
   $("nextname").textContent = s ? s.name : "Rien de choisi";
   $("nextmeta").textContent = s ? metaOf(unhex(s.t), s.bpm) + (s.note ? " · " + s.note : "") : "Choisis un son dans la liste.";
   $("send").disabled = $("senddrop").disabled = $("st-send").disabled = $("st-drop").disabled = !(s && out);
+  $("count").textContent = $("st-count").textContent = countText();
+  $("st-pause").hidden = !auto;
   if ($("stage").hidden) return;
   [["st-now", "nowname"], ["st-nowmeta", "nowmeta"], ["st-nextname", "nextname"], ["st-nextmeta", "nextmeta"], ["st-state", "state"]].forEach(([a, b]) => ($(a).textContent = $(b).textContent));
 }
@@ -541,6 +626,8 @@ function drawList() {
   head.lastChild.title = "Seulement les sons qui s'enchaînent bien avec ce qui joue sur le FM-1 (tonalité et BPM)";
   if (pl) {
     if (pl.rules) { b("Règles", () => editSmart(pl)); b("Figer", () => { const p = { id: uid(), name: pl.name + " (figée)", items: itemsOf(pl).slice() }; db.playlists.push(p); view = "pl:" + p.id; save(); draw(); say("Une playlist normale, que tu peux réordonner"); }); }
+    b(auto === pl.id ? "⏸ Pause enchaînement" : "Enchaînement auto", () => autoToggle(pl)).setAttribute("aria-pressed", auto === pl.id);
+    head.lastChild.title = "Chaque son part quand le précédent a fait sa durée (bouton ⚙ d'une ligne)";
     b("Banque de touches", () => { bankFor = pl.id; draw(); });
     b("Partager", () => share(pl));
     b("Remettre les ✓ à zéro", () => { itemsOf(pl).forEach((id) => played.delete(id)); sessionStorage.setItem("tawa-played", JSON.stringify([...played])); draw(); });
@@ -565,11 +652,13 @@ function drawList() {
     tr.innerHTML = `<td class="n">${pl && !pl.rules ? '<span class="grip" aria-hidden="true">⠿</span>' : ""}${n + 1}</td><td class="nm"></td><td>${t.bpm ? t.bpm.toFixed(1) : "—"}</td><td><i class="cd"></i>${i.key}</td><td class="opt">${i.groove}</td><td class="opt">${i.acid}</td><td class="opt">${i.kick}</td><td class="opt">${i.energy} %</td><td class="acts"></td>`;
     tr.querySelector(".nm").textContent = t.name; tr.querySelector(".nm").title = t.note || "";
     (t.tags || []).forEach((g) => { const x = document.createElement("span"); x.className = "tag"; x.textContent = g; tr.querySelector(".nm").append(x); });
+    if (pl && optText(optOf(pl, t.id))) { const x = document.createElement("span"); x.className = "iopt"; x.textContent = optText(optOf(pl, t.id)); tr.querySelector(".nm").append(x); }
     if (COL[t.color]) tr.querySelector(".n").style.boxShadow = `inset 6px 0 0 ${COL[t.color]}`;
     const acts = tr.querySelector(".acts");
     const btn = (txt, label, fn) => { const x = document.createElement("button"); x.className = "icon"; x.textContent = txt; x.title = label; x.setAttribute("aria-label", label + " : " + t.name); x.onclick = (e) => { e.stopPropagation(); fn(x); }; acts.append(x); };
-    btn("▶", "Envoyer", () => play(t, false));
+    btn("▶", "Envoyer", () => play(t));
     btn("⚡", "Au drop", () => play(t, true));
+    if (pl) btn("⚙", "Réglages dans ce set (arrivée, drop, durée)", () => editOpts(pl, t));
     if (pl && !pl.rules) { btn("↑", "Monter", () => move(pl, t.id, -1)); btn("↓", "Descendre", () => move(pl, t.id, 1)); btn("✕", "Enlever de la playlist", () => { pl.items = pl.items.filter((x) => x !== t.id); save(); draw(); }); }
     else { btn("+", "Ajouter à une playlist", (x) => menu(x, t)); btn("✎", "Modifier", () => edit(t)); btn("🗑", "Supprimer", () => del(t)); }
     tr.onclick = () => { selId = t.id; draw(); };
@@ -628,6 +717,10 @@ function drawHist(L) {
 function move(pl, id, d) { const i = pl.items.indexOf(id), j = i + d; if (j < 0 || j >= pl.items.length) return; [pl.items[i], pl.items[j]] = [pl.items[j], pl.items[i]]; save(); draw(); }
 
 /* the set's energy (bars) and BPM (the line), in its order */
+function setLen(r) {           /* (every sound with its bars and BPM: the set's length) */
+  const pl = plOf(view.slice(3)), s = r.reduce((a, t) => a + (optOf(pl, t.id).bars || NaN) * 240 / (t.bpm || NaN), 0);
+  return Number.isFinite(s) ? ` · durée du set : ${s >= 3600 ? Math.floor(s / 3600) + " h " : ""}${String(Math.round(s % 3600 / 60)).padStart(2, "0")} min` : "";
+}
 function drawCurve(L, r) {
   const W = r.length * 24, H = 80, bp = r.map((t) => t.bpm).filter(Boolean), lo = Math.min(...bp), hi = Math.max(...bp), w = W / r.length;
   const y = (v) => H - 8 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (H - 20);
@@ -636,7 +729,7 @@ function drawCurve(L, r) {
     r.map((t, i) => { const e = info(unhex(t.t)).energy, h = Math.max(2, e / 100 * (H - 6));
       return `<rect data-id="${t.id}" x="${i * w + 3}" y="${H - h}" width="${w - 6}" height="${h}" class="${t.id === selId ? "sel" : played.has(t.id) ? "pl" : ""}"><title>${esc(t.name)} · énergie ${e} %${t.bpm ? " · " + t.bpm.toFixed(1) + " BPM" : ""}</title></rect>`; }).join("") +
     (bp.length > 1 ? `<polyline points="${r.map((t, i) => (t.bpm ? `${(i + 0.5) * w},${y(t.bpm)}` : "")).filter(Boolean).join(" ")}"/>` : "") +
-    `</svg><small>Barres : l'énergie de chaque son · ligne : le BPM${bp.length ? ` (${lo.toFixed(1)} à ${hi.toFixed(1)})` : ""}</small>`;
+    `</svg><small>Barres : l'énergie de chaque son · ligne : le BPM${bp.length ? ` (${lo.toFixed(1)} à ${hi.toFixed(1)})` : ""}${setLen(r)}</small>`;
   d.querySelectorAll("rect").forEach((x) => (x.onclick = () => { selId = x.dataset.id; draw(); }));
   L.append(d);
 }
@@ -815,6 +908,7 @@ $("import").onchange = async (e) => {
     db.history.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
     (d.playlists || []).forEach((p) => { if (!db.playlists.some((x) => x.id === p.id)) { const known = (id) => db.tracks.some((t) => t.id === id), q = { id: String(p.id), name: String(p.name), items: (p.items || []).map(String).filter(known) };
       if (p.rules) q.rules = cleanRules(p.rules);
+      if (p.opts && typeof p.opts === "object") { q.opts = {}; Object.keys(p.opts).filter(known).forEach((id) => (q.opts[id] = cleanOpt(p.opts[id] || {}))); }
       if (Array.isArray(p.bank)) q.bank = bankOf({ bank: p.bank.slice(0, 15).map((id) => (id && known(String(id)) ? String(id) : null)) });
       db.playlists.push(q); } });
     save(); draw(); say(n + " sons importés.");
@@ -824,7 +918,7 @@ $("import").onchange = async (e) => {
 /* controls */
 $("connect").onclick = connect;
 $("capture").onclick = capture;
-$("send").onclick = () => play(cur(), mode === "drop");
+$("send").onclick = () => play(cur());
 $("senddrop").onclick = () => play(cur(), true);
 $("newpl").onclick = () => newPl();
 $("newsmart").onclick = newSmart;
@@ -843,7 +937,8 @@ document.addEventListener("visibilitychange", () => { if (document.visibilitySta
 function step(d) { const r = rows(), i = r.findIndex((t) => t.id === selId), j = Math.max(0, Math.min(r.length - 1, i + d)); if (r[j]) { selId = r[j].id; draw(); document.querySelector("tr.sel")?.scrollIntoView({ block: "nearest" }); } }
 $("stagebtn").onclick = () => stage(true);
 $("st-exit").onclick = () => stage(false);
-$("st-send").onclick = () => play(cur(), false);
+$("st-send").onclick = () => play(cur());
+$("st-pause").onclick = () => { auto = null; say("Enchaînement en pause"); draw(); };
 $("st-drop").onclick = () => play(cur(), true);
 $("st-prev").onclick = () => step(-1);
 $("st-next").onclick = () => step(1);
@@ -855,7 +950,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest("input,textarea,select,dialog") || e.ctrlKey || e.metaKey || e.altKey) { if (e.key === "Escape" && e.target.id === "q") e.target.blur(); return; }
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); }
   else if (e.key === "Escape" && !$("stage").hidden) stage(false);
-  else if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); play(cur(), mode === "drop"); }
+  else if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); play(cur()); }
   else if (e.key === "d" || e.key === "D") play(cur(), true);
   else if ((e.key === "c" || e.key === "C") && out) capture();
   else if (e.key === "/") { e.preventDefault(); $("q")?.focus(); }

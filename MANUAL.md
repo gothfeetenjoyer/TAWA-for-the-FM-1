@@ -164,7 +164,17 @@ veux.
 16. **Variantes** : sous « À suivre », **Autre acid**, **Autre basse** et **Autre batterie** gardent la graine du son
     et tirent une autre prise, envoyée à la barre suivante pour l'écouter (comme NEW ACID, NEW BASS et NEW DRUMS sur
     le FM-1). **Garder la variante** l'ajoute comme un nouveau son, juste après l'original.
-17. **Partager** une playlist : un lien et un QR code qui contiennent toute la playlist. Qui l'ouvre peut l'importer
+17. **Réglages d'un son dans un set** (⚙ sur une ligne de playlist) : comment il arrive (à la barre suivante ou au
+    drop), le style de son drop (TAPE STOP, ACID RISE…) et la longueur de sa montée, et sa **durée** en mesures. Le drop
+    et la montée ne servent qu'à ce son : les réglages de DROP sur le FM-1 ne changent pas.
+18. **Enchaînement auto** (en haut d'une playlist) : chaque son part tout seul quand le précédent a fait sa durée.
+    C'est le FM-1 qui compte les mesures, donc rien ne se décale même si le téléphone se met en veille. La page affiche
+    le compte à rebours (« B : drop dans 3 mesures »), en grand en mode Scène, et le FM-1 aussi, en haut de HOME
+    (« NEXT IN 3 » ou « DROP IN 3 »). Envoie le premier son, la suite vient seule. Un son sans durée s'arrête là :
+    c'est toi qui envoies le suivant. **Pause** arrête l'enchaînement ; NEW TRACK sur le FM-1, ou la musique arrêtée,
+    le met en pause aussi. Pendant ce temps, l'autopilote du FM-1 (AUTO DROP) ne lance pas de drop.
+    Il faut la dernière version de TAWA sur le FM-1 ; avec une plus ancienne, la page envoie les sons comme avant.
+19. **Partager** une playlist : un lien et un QR code qui contiennent toute la playlist. Qui l'ouvre peut l'importer
     ; ses propres sons ne sont pas touchés, et un son qu'il a déjà n'est pas doublé.
 
 Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port

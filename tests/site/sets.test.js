@@ -5,18 +5,35 @@ const port = process.argv[2] || '8766', shots = process.argv[3] || '', url = `ht
 let fails = 0;
 const ok = (c, what) => { console.log((c ? 'ok   ' : 'FAIL ') + what); if (!c) fails++; };
 
-/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, what it plays in `fm.b` */
+/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), what it plays in `fm.b`; its bar clock moved
+   by the test (fm.bars(n)); fm.real: a drop waits for its build (else a sound sent is in at once, as the older checks
+   expect); every frame the page sent in fm.raw (replayed in the simulator by run.sh) */
 function fake() {
   const pack7 = (b) => { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...g.map((x) => x & 127)); } return o; };
   const unpack7 = (s) => { const o = []; for (let i = 0; i < s.length; i += 8) for (let j = 1; j < 8 && i + j < s.length; j++) o.push(s[i + j] | (s[i] >> (j - 1) & 1) << 7); return o; };
-  const fm = window.fm = { b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
+  const DB = [0, 1, 2, 4, 8];
+  const fm = window.fm = { level: 2, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
   const inp = { name: 'TAWA FM-1', onmidimessage: null };
   const answer = (cmd, code, data) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from([0xf0, 0x7d, 0x43, 0x48, 0x70 | cmd, code, ...pack7(data), 0xf7]) }), 3);
+  const left = () => (fm.pend ? fm.pend.at - fm.barn : 0);
+  const land = () => { fm.b = fm.pend.b; if (fm.pend.bpm) fm.tempo = fm.pend.bpm; fm.pend = null; fm.pc = 0; };
+  fm.bars = (n) => { for (let i = 0; i < n; i++) { fm.barn++;
+    if (fm.pc === 2 && left() <= 1) land(); else if (fm.pc === 3 && left() <= fm.pend.bb + 1) fm.pc = 1; else if (fm.pc === 1 && left() <= 1) land(); } };
   const out = { name: 'TAWA FM-1', state: 'connected', send(d) {
     const cmd = d[4] & 15, u = unpack7(Array.from(d.slice(5, d.length - 1)));
-    fm.sent.push([cmd, ...u]);
-    if (cmd === 1) answer(1, 0, [1, 1, 16, 12, 1, fm.tempo & 255, fm.tempo >> 8, 0, 0]);
-    else if (cmd === 2) answer(2, 0, [...fm.b, fm.tempo & 255, fm.tempo >> 8]);
+    fm.sent.push([cmd, ...u]); fm.raw.push(Array.from(d, (x) => x.toString(16).padStart(2, '0')).join('').toUpperCase());
+    if (cmd === 1) answer(1, 0, [1, 1, 16, 12, 1, fm.tempo & 255, fm.tempo >> 8, 0, 0, ...(fm.level >= 2 ? [2] : [])]);
+    else if (cmd === 2) answer(2, 0, [...fm.b, fm.tempo & 255, fm.tempo >> 8, ...(fm.level >= 2 ? [fm.barn & 255, fm.barn >> 8, fm.step, fm.pc === 1 ? 2 : 0, fm.pc, Math.max(0, left())] : [])]);
+    else if (cmd === 7 && fm.level >= 2) {
+      const p = { b: u.slice(6, 34), bpm: u[1] | u[2] << 8, bb: DB[u[5] ? u[5] - 1 : 3] }, n = u[3];
+      fm.pend = p; fm.sentQ = u;
+      if (u[0] !== 1 && n <= 1) land();
+      else if (u[0] !== 1) { p.at = fm.barn + n; fm.pc = 2; }
+      else if (!fm.real) land();
+      else if (n) { p.at = fm.barn + n; fm.pc = 3; if (left() <= p.bb + 1) fm.pc = 1; }
+      else { p.at = fm.barn + 1 + p.bb; fm.pc = 1; }
+      answer(7, 0, []);
+    }
     else if (cmd === 3) { fm.b = u.slice(3, 31); if (u[1] | u[2] << 8) fm.tempo = u[1] | u[2] << 8; answer(3, 0, []); }
     else if (cmd === 4) answer(4, 0, fm.keys[u[0]] ? [u[0], 1, ...fm.keys[u[0]]] : [u[0], 0, 16, 12]);
     else if (cmd === 5) { fm.keys[u[0]] = u.slice(1, 29); answer(5, 0, []); }
@@ -238,6 +255,66 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await s3.goto(url + '#p=@@@'); await s3.waitForTimeout(300);
   ok((await s3.textContent('#msg')).includes('abîmé'), 'a broken link said, no crash');
   await c3.close(); await c2.close();
+
+  /* session 3: a sound's own arrival, drop and length in its set; the set on its own, counted by the FM-1 */
+  const c4 = await b.newContext(); await c4.addInitScript(fake);
+  const s4 = await c4.newPage(); s4.on('pageerror', (e) => errs.push(e.message)); s4.on('dialog', (d) => d.accept());
+  await s4.goto(url); await s4.evaluate(() => (fm.real = 1)); await s4.click('#connect'); await s4.waitForSelector('#state.on');
+  const put4 = (sd) => s4.evaluate((sd) => { fm.b[8] = sd & 255; fm.b[9] = sd >> 8; }, sd);
+  for (const [sd, n] of [[0x201, 'A'], [0x202, 'B'], [0x203, 'C'], [0x299, 'Z']]) { await put4(sd); await s4.click('#capture'); await s4.fill('#f-name', n); await s4.click('#f-ok'); await s4.waitForTimeout(50); }
+  await s4.evaluate(() => { const d = JSON.parse(localStorage.getItem('tawa-sets-v1')); const id = (n) => d.tracks.find((t) => t.name === n).id;
+    d.playlists.push({ id: 'p3', name: 'Auto', items: [id('A'), id('B'), id('C')], opts: { [id('A')]: { how: '', ds: 0, db: 0, bars: 8 }, [id('C')]: { how: '', ds: 0, db: 0, bars: 4 } } });
+    localStorage.setItem('tawa-sets-v1', JSON.stringify(d)); });
+  await s4.reload(); await s4.evaluate(() => (fm.real = 1)); await s4.click('#connect'); await s4.waitForSelector('#state.on');
+  await s4.click('nav a:has-text("Auto")');
+  await s4.locator('tbody tr').nth(1).locator('button[title^="Réglages"]').click();
+  await s4.selectOption('#i-how', 'drop'); await s4.selectOption('#i-ds', '10'); await s4.selectOption('#i-db', '3'); await s4.selectOption('#i-bars', '4');
+  await s4.click('#idlg button[value="ok"]'); await s4.waitForTimeout(100);
+  ok(await s4.locator('tbody tr').nth(1).locator('.iopt').textContent() === '4 mes. · ⚡ TAPE STOP 2 m', 'a sound\'s settings in the set: ' + await s4.locator('tbody tr').nth(1).locator('.iopt').textContent());
+  ok((await s4.textContent('.curve small')).includes('durée du set'), 'the set\'s length: ' + await s4.textContent('.curve small'));
+  await s4.click('.lhead button:text("Enchaînement auto")');
+  ok((await s4.textContent('#msg')).includes('envoie un son'), 'auto with nothing of the set playing: it waits for one');
+  await s4.locator('tbody tr').nth(0).locator('td.nm').click();
+  await s4.keyboard.press('Enter'); await s4.waitForTimeout(300);
+  ok(await s4.evaluate(() => fm.sentQ[0] === 0 && fm.sentQ[3] === 0 && fm.pc === 0), 'A sent with QUEUE, at the next bar line');
+  await s4.evaluate(() => fm.bars(1)); await s4.waitForTimeout(1000);
+  const qq = await s4.evaluate(() => fm.sentQ.slice(0, 6));
+  ok(qq[0] === 1 && qq[3] === 8 && qq[4] === 10 && qq[5] === 3, 'A in: B queued on a drop 8 bars on, TAPE STOP, a 2-bar build: ' + qq);
+  ok(await s4.textContent('#count') === 'B : drop dans 8 mesures', 'the countdown: ' + await s4.textContent('#count'));
+  await s4.evaluate(() => fm.bars(5)); await s4.waitForTimeout(900);
+  ok(await s4.evaluate(() => fm.pc) === 1 && await s4.textContent('#count') === 'B : drop dans 3 mesures', 'the build started in time: ' + await s4.textContent('#count'));
+  if (shots) { await s4.click('#stagebtn'); await s4.waitForTimeout(800); await s4.screenshot({ path: shots + '/sets_enchainement.png' }); await s4.click('#st-exit'); }
+  await s4.evaluate(() => fm.bars(2)); await s4.waitForTimeout(200);
+  ok(await s4.evaluate(() => fm.b[8]) === 2 && await s4.evaluate(() => fm.pc) === 0, 'B in on its drop');
+  await s4.evaluate(() => fm.bars(1)); await s4.waitForTimeout(1000);
+  ok(await s4.evaluate(() => fm.sentQ[0] === 0 && fm.sentQ[3] === 4) && await s4.textContent('#count') === 'C : arrive dans 4 mesures', 'B in: C queued at the bar line 4 bars on: ' + await s4.textContent('#count'));
+  await s4.evaluate(() => fm.bars(4)); await s4.waitForTimeout(1000);
+  ok(await s4.evaluate(() => fm.b[8]) === 3 && (await s4.textContent('#msg')) === 'Fin de la playlist', 'C in, the end of the playlist said');
+  ok(await s4.locator('.lhead button:text("Enchaînement auto")').count() === 1, 'and the chain off');
+  ok(await s4.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).history.map((h) => h.name).join('|')) === 'A|B|C', 'the history: A, B, C');
+  /* NEW TRACK on the FM-1 while B waits: paused */
+  await s4.click('.lhead button:text("Enchaînement auto")');
+  await s4.locator('tbody tr').nth(0).locator('td.nm').click(); await s4.keyboard.press('Enter'); await s4.waitForTimeout(300);
+  await s4.evaluate(() => fm.bars(1)); await s4.waitForTimeout(1000);
+  ok(await s4.evaluate(() => fm.pc) === 3, 'again: B waiting');
+  await s4.evaluate(() => { fm.pc = 0; fm.pend = null; fm.b[8] = 0x77; }); await s4.waitForTimeout(1000);
+  ok((await s4.textContent('#msg')).includes('changé de son') && await s4.locator('.lhead button:text("Enchaînement auto")').count() === 1, 'NEW TRACK on the FM-1: the chain paused');
+  /* stopped */
+  await s4.click('.lhead button:text("Enchaînement auto")');
+  await s4.locator('tbody tr').nth(0).locator('td.nm').click(); await s4.keyboard.press('Enter'); await s4.waitForTimeout(300);
+  await s4.waitForTimeout(400); await s4.evaluate(() => (fm.step = 0xff)); await s4.waitForTimeout(1000);
+  ok((await s4.textContent('#msg')).includes('arrêté'), 'the FM-1 stopped: the chain paused: ' + await s4.textContent('#msg'));
+  require('fs').writeFileSync(process.env.FRAMES || '/tmp/frames.txt', (await s4.evaluate(() => fm.raw)).join('\n') + '\n');
+  await c4.close();
+  /* an older TAWA (level 1): PLAY as before, no chain */
+  const c5 = await b.newContext(); await c5.addInitScript(fake);
+  const s5 = await c5.newPage(); s5.on('pageerror', (e) => errs.push(e.message));
+  await s5.addInitScript(() => (fm.level = 1));
+  await s5.goto(url); await s5.click('#connect'); await s5.waitForSelector('#state.on');
+  await s5.click('#capture'); await s5.fill('#f-name', 'Vieux'); await s5.click('#f-ok'); await s5.waitForTimeout(50);
+  await s5.locator('tbody tr').first().locator('td.nm').click(); await s5.keyboard.press('Enter'); await s5.waitForTimeout(300);
+  ok(await s5.evaluate(() => fm.sent.filter((x) => x[0] === 3).length === 1 && !fm.sent.some((x) => x[0] === 7)), 'level 1: sent with PLAY');
+  await c5.close();
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();
