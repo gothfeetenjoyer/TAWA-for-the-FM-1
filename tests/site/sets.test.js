@@ -152,11 +152,92 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await p.evaluate(() => document.fonts.ready);
   ok(await p.locator('tbody tr').count() === 2, 'offline: the page and the library are there');
   ok(await p.evaluate(() => document.fonts.check('20px "Rubik Wet Paint"') && [...document.fonts].some((f) => f.family.includes('Rubik') && f.status === 'loaded')), 'offline: the font is there');
-  ok(await p.evaluate(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0)), 'offline: the pictures are there');
+  ok(await p.evaluate(() => [...document.images].filter((i) => i.id !== 'qr').every((i) => i.complete && i.naturalWidth > 0)), 'offline: the pictures are there');
   await ctx.setOffline(false);
   const man = await (await p.request.get(`http://127.0.0.1:${port}/sets.webmanifest`)).json();
   ok(man.icons.length === 2 && man.start_url === 'sets.html', 'the manifest');
   if (shots) await p.screenshot({ path: shots + '/sets_horsligne.png' });
+
+  /* session 2: compatible keys, the curve, smart playlists, variants, the bank, sharing */
+  const c2 = await b.newContext({ permissions: ['clipboard-read', 'clipboard-write'] }); await c2.addInitScript(fake);
+  const s2 = await c2.newPage(); s2.on('pageerror', (e) => errs.push(e.message)); s2.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Set 2' : undefined));
+  await s2.goto(url); await s2.click('#connect'); await s2.waitForSelector('#state.on');
+  const put = (sd, root, tempo) => s2.evaluate(([sd, root, tempo]) => { fm.b[8] = sd & 255; fm.b[9] = sd >> 8; fm.b[5] = root; fm.tempo = tempo; }, [sd, root, tempo]);
+  const cap = async (name, tags) => { await s2.click('#capture'); await s2.fill('#f-name', name); await s2.fill('#f-tags', tags); await s2.click('#f-ok'); await s2.waitForTimeout(50); };
+  await put(0x101, 5, 1750); await cap('A', 'peak');
+  await put(0x102, 0, 1750); await cap('B', '');
+  await put(0x103, 6, 1750); await cap('C', '');
+  await put(0x104, 5, 1500); await cap('D', 'peak');
+  await put(0x101, 5, 1750); await s2.waitForTimeout(1700);
+  const dots = await s2.evaluate(() => Object.fromEntries([...document.querySelectorAll('tbody tr')].map((tr) => [tr.querySelector('.nm').firstChild.textContent, tr.querySelector('.cd').className])));
+  ok(dots.A === 'cd g2' && dots.B === 'cd g1' && dots.C === 'cd g0' && dots.D === 'cd g1', 'compatibility: same key, a fifth, too far, too slow: ' + JSON.stringify(dots));
+  await s2.click('.lhead button:text("Compatibles")');
+  ok(await s2.locator('tbody tr').count() === 3, 'the Compatibles filter leaves 3 sounds');
+  await s2.click('.lhead button:text("Compatibles")');
+  await s2.uncheck('#usebpm'); await s2.waitForTimeout(50);
+  ok(await s2.evaluate(() => [...document.querySelectorAll('tbody tr')].find((tr) => tr.querySelector('.nm').firstChild.textContent === 'D').querySelector('.cd').className) === 'cd g2', 'BPM du son off: the tempo no longer counts');
+  await s2.check('#usebpm');
+  /* smart */
+  await s2.click('#newsmart');
+  await s2.fill('#r-name', 'Peak en D'); await s2.selectOption('#r-key', '5'); await s2.selectOption('#r-tag', 'peak'); await s2.fill('#r-bmin', '170');
+  await s2.click('#rdlg button[value="ok"]'); await s2.waitForTimeout(100);
+  ok(await s2.locator('tbody tr').count() === 1 && (await s2.textContent('tbody tr .nm')).startsWith('A'), 'smart playlist: D, peak, 170 BPM and up: A only');
+  ok((await s2.textContent('nav #pls')).includes('✦ Peak en D'), 'the smart playlist marked in the list');
+  await s2.click('.lhead button:text("Règles")'); await s2.fill('#r-bmin', ''); await s2.click('#rdlg button[value="ok"]'); await s2.waitForTimeout(100);
+  ok(await s2.locator('tbody tr').count() === 2, 'rules edited: A and D');
+  await s2.click('.lhead button:text("Figer")');
+  const fz = await s2.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).playlists.find((p) => p.name === 'Peak en D (figée)'));
+  ok(fz && !fz.rules && fz.items.length === 2, 'frozen: a normal playlist of the two');
+  /* a playlist of the four */
+  await s2.evaluate(() => { const d = JSON.parse(localStorage.getItem('tawa-sets-v1')); d.playlists.push({ id: 'p4', name: 'Quatre', items: d.tracks.map((t) => t.id).reverse() }); localStorage.setItem('tawa-sets-v1', JSON.stringify(d)); });
+  await s2.reload(); await s2.click('#connect'); await s2.waitForSelector('#state.on');
+  await s2.click('nav a:has-text("Quatre")');
+  ok(await s2.locator('.curve rect').count() === 4 && await s2.locator('.curve polyline').count() === 1, 'the curve: 4 bars and the BPM line');
+  await s2.locator('.curve rect').nth(2).click();
+  ok(await s2.textContent('tr.sel .nm').then((x) => x.startsWith('C')), 'a bar clicked selects its sound');
+  /* variants */
+  await s2.locator('tbody tr td.nm').filter({ hasText: /^A(peak)?$/ }).click();
+  const ta = await s2.evaluate(() => fm.b[11]);
+  await s2.click('#vars button:text("Autre acid")'); await s2.click('#vars button:text("Autre acid")'); await s2.click('#vars button:text("Autre basse")');
+  await s2.waitForTimeout(1700);
+  ok(await s2.evaluate(() => [fm.b[11], fm.b[12]]).then((x) => x[0] === ta + 2 && x[1] === 1), 'variants sent: the acid take +2, the bass take +1');
+  ok(await s2.textContent('#nowname') === 'A (acid 3, basse 2) (essai)', 'on trial: ' + await s2.textContent('#nowname'));
+  await s2.click('#vkeep');
+  const v = await s2.evaluate(() => { const d = JSON.parse(localStorage.getItem('tawa-sets-v1')); return { n: d.tracks.length, pl: d.playlists.find((p) => p.id === 'p4').items.map((id) => d.tracks.find((t) => t.id === id).name) }; });
+  ok(v.n === 5 && v.pl.join('|') === 'A|A (acid 3, basse 2)|B|C|D', 'kept as a new sound, after A in the playlist: ' + v.pl.join('|'));
+  await s2.waitForTimeout(1700);
+  ok(await s2.textContent('#nowname') === 'A (acid 3, basse 2)', 'the FM-1 now recognised as the variant');
+  /* the bank */
+  await s2.click('.lhead button:text("Banque de touches")');
+  ok(await s2.locator('.key select').count() === 15, 'the bank: 15 keys');
+  await s2.locator('.key select').nth(14).selectOption({ label: 'C' });
+  await s2.click('.lhead button:text("Charger sur le FM-1")'); await s2.waitForTimeout(300);
+  const keys = await s2.evaluate(() => fm.keys.map((k) => (k ? k[8] | k[9] << 8 : 0)));
+  ok(keys.join(',') === '257,257,258,259,260,0,0,0,0,0,0,0,0,0,259', 'loaded on the keys, empty ones freed: ' + keys.join(','));
+  await s2.waitForTimeout(500);
+  ok(await s2.textContent('#bankst') === 'Cette banque est sur le FM-1.', 'the bank says it is on the FM-1');
+  await s2.click('nav a[data-view="keys"]'); await s2.waitForSelector('#bankst');
+  ok((await s2.textContent('#bankst')).includes('Quatre'), 'the keys view names the bank: ' + await s2.textContent('#bankst'));
+  /* sharing */
+  await s2.click('nav a:has-text("Quatre")');
+  await s2.click('.lhead button:text("Partager")');
+  const link = await s2.inputValue('#sh-url');
+  ok(link.includes('#p=') && (await s2.getAttribute('#qr', 'src')).startsWith('data:image/gif') && await s2.isVisible('#qr'), 'a link and its QR code (' + link.length + ' characters)');
+  if (shots) await s2.screenshot({ path: shots + '/sets_partage.png' });
+  await s2.click('#shdlg button[value="ok"]');
+  if (shots) { await s2.locator('tbody tr').nth(3).locator('td.nm').click(); await s2.screenshot({ path: shots + '/sets_courbe.png' }); }
+  const c3 = await b.newContext(); await c3.addInitScript(fake);
+  const s3 = await c3.newPage(); s3.on('pageerror', (e) => errs.push(e.message));
+  await s3.goto(link);
+  ok(await s3.isVisible('#imdlg') && await s3.locator('#imlist li').count() === 5, 'the link opens the import: 5 sounds');
+  await s3.click('#imdlg button[value="ok"]');
+  await s3.waitForTimeout(100);
+  ok(await s3.locator('tbody tr').count() === 5 && (await s3.locator('tbody tr .nm').allTextContents()).join('|') === 'A|A (acid 3, basse 2)|B|C|D' && !s3.url().includes('#p='), 'imported as a playlist, in order, the link cleaned');
+  await s3.goto(link); await s3.click('#imdlg button[value="ok"]'); await s3.waitForTimeout(100);
+  ok(await s3.evaluate(() => { const d = JSON.parse(localStorage.getItem('tawa-sets-v1')); return d.tracks.length === 5 && d.playlists.length === 2; }), 'the same link twice: no sound doubled');
+  await s3.goto(url + '#p=@@@'); await s3.waitForTimeout(300);
+  ok((await s3.textContent('#msg')).includes('abîmé'), 'a broken link said, no crash');
+  await c3.close(); await c2.close();
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();

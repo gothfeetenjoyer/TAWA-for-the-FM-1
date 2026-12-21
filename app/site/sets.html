@@ -128,6 +128,23 @@ kbd{font:700 12px ui-monospace,monospace;background:var(--b2);border:1px solid v
 .hist h3{margin:0 0 6px;font-size:16px;color:var(--pus)}
 .hist .row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .hist td.tm{color:var(--flesh);width:4em}
+.cd{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:2px solid transparent}
+.cd.g2{background:var(--bile);border-color:var(--bile)}
+.cd.g1{border-color:var(--bile)}
+.curve{display:flex;flex-direction:column;gap:2px}
+.curve svg{width:100%;height:80px;display:block;background:var(--b0)}
+.curve rect{fill:var(--rust);cursor:pointer}
+.curve rect.pl{fill:var(--bruise)}
+.curve rect.sel{fill:var(--bile)}
+.curve polyline{fill:none;stroke:var(--bone);stroke-width:2;vector-effect:non-scaling-stroke}
+.curve small{color:var(--flesh);font-size:12px}
+#bankst{color:var(--flesh);font-weight:700}
+#bankst.on{color:var(--bile)}
+#qr{image-rendering:pixelated;max-width:100%;background:#fff;align-self:center}
+dialog p{margin:0 0 12px}
+dialog .grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+dialog select{width:100%}
+#imlist{max-height:40vh;overflow:auto;margin:0 0 12px;padding-left:20px}
 #stage{position:fixed;inset:0;z-index:20;background:var(--b0) url(tawa_bark.png) 0 0/128px 128px repeat;display:flex;flex-direction:column;gap:14px;padding:16px;overflow:auto}
 #stage .slot .name{font-size:clamp(34px,9vw,80px);white-space:normal}
 #stage .slot.next .name{font-size:clamp(40px,11vw,104px)}
@@ -184,6 +201,12 @@ kbd{font:700 12px ui-monospace,monospace;background:var(--b2);border:1px solid v
       <button id="send" class="big" disabled>▶ Envoyer <kbd>Entrée</kbd></button>
       <button id="senddrop" class="big ghost" disabled>⚡ Au drop <kbd>D</kbd></button>
     </div>
+    <div class="row" id="vars">
+      <button class="ghost" data-v="11" title="La même graine, un autre acid : essayé à la barre suivante">Autre acid</button>
+      <button class="ghost" data-v="12" title="La même graine, une autre basse">Autre basse</button>
+      <button class="ghost" data-v="13" title="La même graine, une autre batterie">Autre batterie</button>
+      <button class="bile" id="vkeep" hidden>Garder la variante</button>
+    </div>
   </div>
 </div>
 
@@ -196,6 +219,7 @@ kbd{font:700 12px ui-monospace,monospace;background:var(--b2);border:1px solid v
     <div id="pls"></div>
     <div class="tools">
       <button class="ghost" id="newpl">+ Nouvelle playlist</button>
+      <button class="ghost" id="newsmart" title="Une playlist qui se remplit seule, selon des règles">+ Playlist intelligente</button>
       <button class="ghost" id="export">Exporter</button>
       <label class="btn ghost"><input type="file" id="import" accept=".json,application/json" hidden>Importer</label>
       <span id="expnote"></span>
@@ -205,6 +229,36 @@ kbd{font:700 12px ui-monospace,monospace;background:var(--b2);border:1px solid v
 </div>
 <p class="hint">Clavier : <kbd>↑</kbd> <kbd>↓</kbd> choisir · <kbd>Entrée</kbd> ou <kbd>Espace</kbd> envoyer · <kbd>D</kbd> au drop · <kbd>C</kbd> capturer · <kbd>/</kbd> chercher. Glisse un son sur une playlist pour l'y ajouter, ou dans la playlist pour changer l'ordre. Tout est gardé dans ce navigateur : exporte de temps en temps. Installe la page (menu de Chrome, « Installer ») : elle marche ensuite sans réseau.<br>
 Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 en MIDI : dans FL Studio, désactive le port MIDI du FM-1 (le son USB, lui, marche toujours).</p>
+<dialog id="rdlg"><form method="dialog">
+  <h2>Playlist intelligente</h2>
+  <label>Nom<input type="text" id="r-name" maxlength="60" required></label>
+  <div class="grid2">
+    <label>BPM de<input type="number" id="r-bmin" min="0" max="300" step="0.1"></label>
+    <label>à<input type="number" id="r-bmax" min="0" max="300" step="0.1"></label>
+    <label>Énergie de (%)<input type="number" id="r-emin" min="0" max="100"></label>
+    <label>à<input type="number" id="r-emax" min="0" max="100"></label>
+    <label>Tonalité<select id="r-key"></select></label>
+    <label>Groove<select id="r-groove"></select></label>
+    <label>Acid<select id="r-acid"><option value="0">Peu importe</option><option value="1">Avec</option><option value="2">Sans</option></select></label>
+    <label>Kick<select id="r-kick"></select></label>
+  </div>
+  <label>Tag<select id="r-tag"></select></label>
+  <div class="row"><button value="ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
+</form></dialog>
+<dialog id="shdlg"><form method="dialog">
+  <h2 id="sh-h">Partager</h2>
+  <p id="sh-p"></p>
+  <label>Lien<input type="text" id="sh-url" readonly></label>
+  <img id="qr" alt="QR code du lien">
+  <p id="sh-qr"></p>
+  <div class="row"><button value="ok" class="ghost">Fermer</button><button type="button" id="sh-copy" class="bile">Copier le lien</button><button type="button" id="sh-share" class="ghost" hidden>Partager…</button></div>
+</form></dialog>
+<dialog id="imdlg"><form method="dialog">
+  <h2 id="im-h">Playlist partagée</h2>
+  <p>Ces sons arrivent dans ta bibliothèque, dans une nouvelle playlist. Rien n'est remplacé.</p>
+  <ol id="imlist"></ol>
+  <div class="row"><button value="ok" class="bile">Importer</button><button value="cancel" class="ghost">Ignorer</button></div>
+</form></dialog>
 <div id="stage" hidden>
   <div class="bar"><button id="st-prev" class="icon" aria-label="Son précédent">↑</button><button id="st-next" class="icon" aria-label="Son suivant">↓</button><span class="sp"></span><span id="st-state"></span><button id="st-exit" class="ghost">✕ Quitter</button></div>
   <div class="slot t live"><small>Sur le FM-1</small><div class="name" id="st-now"></div><div class="meta" id="st-nowmeta"></div></div>
@@ -222,6 +276,7 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
   <div class="row"><button value="ok" id="f-ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
 </form></dialog>
 
+<script src="qrcode.js"></script>
 <script>
 "use strict";
 /* the FM-1's side: app/ui/main.c set_sysex. A sound: set2.tf's 16 bytes then set2.syn's 12 (TS_*, SY_*) */
@@ -232,7 +287,7 @@ const STORE = "tawa-sets-v1", EXPORTED = "tawa-sets-exported", GAP = 30 * 60000;
 const COL = [null, "#cec658", "#e2ba6e", "#be6a58", "#8e3a24", "#924c68", "#562c4a", "#6a7254", "#aa8c64"];   /* ART_PAL's: bile, pus, flesh, rust, rose, bruise, moss, wood */
 const $ = (id) => document.getElementById(id);
 let db = load(), view = "all", selId = null, sortBy = null, mode = "bar", played = new Set(JSON.parse(sessionStorage.getItem("tawa-played") || "[]"));
-let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false;
+let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false, compatF = false, nowSig = "", trial = null, bankFor = null;
 
 function load() {
   try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.tracks)) { d.history = d.history || []; return d; } } catch (e) { /* a broken store: start again */ }
@@ -260,7 +315,30 @@ const metaOf = (b, bpm) => { const i = info(b); return `${bpm ? bpm.toFixed(1) +
 /* the same sound: its seed and its drums' kind; "changed" when a knob or a take moved since */
 function sameSound(a, b) { return a[T.SEED0] === b[T.SEED0] && a[T.SEED1] === b[T.SEED1] && a[T.KIND] === b[T.KIND]; }
 function changed(a, b) { for (let i = 1; i < TL; i++) if (![T.FLAGS, 10, T.ROOT].includes(i) && a[i] !== b[i]) return true; return false; }
-const findTrack = (b) => db.tracks.find((t) => sameSound(unhex(t.t), b));
+const same = (a, b) => sameSound(a, b) && !changed(a, b);
+const findTrack = (b) => db.tracks.find((t) => same(unhex(t.t), b)) || db.tracks.find((t) => sameSound(unhex(t.t), b));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+/* with what plays: the same key (all of TAWA is phrygian) is perfect, a fifth either way (6 notes of 7 shared) good;
+   more than 5 % of tempo apart (when the FM-1 takes the sound's BPM) a step down. -1: nothing to compare with */
+function grade(t) {
+  if (!now) return -1;
+  const d = ((unhex(t.t)[T.ROOT] - now.b[T.ROOT]) % 12 + 12) % 12;
+  let g = d === 0 ? 2 : d === 5 || d === 7 ? 1 : 0;
+  if (g && $("usebpm").checked && t.bpm && now.bpm && Math.abs(t.bpm - now.bpm) > now.bpm * 0.05) g--;
+  return g;
+}
+const GRADE = ["", "Compatible : une quinte d'écart", "Parfait : même tonalité"];
+/* a smart playlist: its rules pick the sounds */
+function match(r, t) {
+  const b = unhex(t.t), e = info(b).energy;
+  return (!r.bpmMin || t.bpm >= r.bpmMin) && (!r.bpmMax || (t.bpm && t.bpm <= r.bpmMax)) && (r.key < 0 || b[T.ROOT] % 12 === r.key) &&
+    (r.groove < 0 || b[T.STYLE] % 5 === r.groove) && (!r.acid || (r.acid === 1) === !(b[T.FLAGS] & 1)) &&
+    (r.kick < 0 || (b[T.SMP] & 15) === r.kick) && e >= r.eMin && e <= r.eMax && (!r.tag || (t.tags || []).includes(r.tag));
+}
+const itemsOf = (p) => (p.rules ? db.tracks.filter((t) => match(p.rules, t)).map((t) => t.id) : p.items);
+const int = (v, lo, hi, d) => { v = Math.round(+v); return Number.isFinite(v) && v >= lo && v <= hi ? v : d; };
+const cleanRules = (r) => ({ bpmMin: Math.max(0, +r.bpmMin || 0), bpmMax: Math.max(0, +r.bpmMax || 0), key: int(r.key, -1, 11, -1), groove: int(r.groove, -1, 4, -1),
+  acid: int(r.acid, 0, 2, 0), kick: int(r.kick, -1, 4, -1), eMin: int(r.eMin, 0, 100, 0), eMax: int(r.eMax, 0, 100, 100), tag: String(r.tag || "") });
 
 /* MIDI: F0 7D 43 48 0x30|CMD packed F7; the answer 0x70|CMD CODE packed */
 function pack7(b) { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...Array.from(g, (x) => x & 0x7f)); } return o; }
@@ -303,7 +381,12 @@ async function connect() {
 function lost() { out = inp = null; now = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = true; drawDeck(); }
 async function poll() {
   if (!out || waiting) return;
-  try { const d = await must(2); now = { b: d.slice(0, TL), bpm: (d[TL] | d[TL + 1] << 8) / 10 }; drawDeck(); markLive(); } catch (e) { /* next time */ }
+  try {
+    const d = await must(2); now = { b: d.slice(0, TL), bpm: (d[TL] | d[TL + 1] << 8) / 10 };
+    const sig = now.b[T.ROOT] + "/" + now.bpm;
+    if (sig !== nowSig && compatF && !($("q") && $("q").matches(":focus"))) { nowSig = sig; drawList(); } else nowSig = sig;
+    drawDeck(); markLive();
+  } catch (e) { /* next time */ }
 }
 
 /* the sounds */
@@ -312,7 +395,7 @@ const plOf = (id) => db.playlists.find((p) => p.id === id);
 function viewTracks() {
   let ids;
   if (view === "all") ids = db.tracks.map((t) => t.id);
-  else if (view.startsWith("pl:")) ids = (plOf(view.slice(3)) || { items: [] }).items;
+  else if (view.startsWith("pl:")) ids = itemsOf(plOf(view.slice(3)) || { items: [] });
   else return [];
   return ids.map((id) => db.tracks.find((t) => t.id === id)).filter(Boolean);
 }
@@ -321,6 +404,7 @@ function rows() {
   const q = ($("q") && $("q").value || "").trim().toLowerCase();
   if (q) r = r.filter((t) => (t.name + " " + metaOf(unhex(t.t), t.bpm) + " " + (t.note || "") + " " + (t.tags || []).join(" ")).toLowerCase().includes(q));
   if (tagF) r = r.filter((t) => (t.tags || []).includes(tagF));
+  if (compatF && now) r = r.filter((t) => grade(t) > 0);
   if (sortBy && view === "all") {
     const k = { name: (t) => t.name.toLowerCase(), bpm: (t) => t.bpm || 0, key: (t) => info(unhex(t.t)).key, groove: (t) => info(unhex(t.t)).groove, energy: (t) => info(unhex(t.t)).energy }[sortBy];
     r = r.slice().sort((a, b) => (k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0));
@@ -334,15 +418,16 @@ async function capture() {
     if (!r) return;
     const t = { id: uid(), ...r, t: hex(b), gen, added: new Date().toISOString() };
     db.tracks.unshift(t);
-    if (view.startsWith("pl:")) plOf(view.slice(3)).items.push(t.id);
+    if (view.startsWith("pl:") && !plOf(view.slice(3)).rules) plOf(view.slice(3)).items.push(t.id);
     save(); selId = t.id; draw(); say("Gardé : " + t.name);
   } catch (e) { say(e.message, 1); }
 }
 function nameBytes(s) { return Array.from(s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^ -~]/g, "?").slice(0, 16), (c) => c.charCodeAt(0)); }
+const bpmOf = (t) => ($("usebpm").checked && t.bpm ? Math.round(t.bpm * 10) : 0);
 async function play(t, drop) {
   if (!t) return;
   try {
-    const bpm = $("usebpm").checked && t.bpm ? Math.round(t.bpm * 10) : 0;
+    const bpm = bpmOf(t);
     await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
     played.add(t.id); sessionStorage.setItem("tawa-played", JSON.stringify([...played]));
     db.history.push({ at: new Date().toISOString(), id: t.id, name: t.name, mode: drop ? "drop" : "bar", bpm: bpm / 10 || 0, pl: view.startsWith("pl:") ? view.slice(3) : null });
@@ -384,7 +469,7 @@ function menu(btn, t) {   /* "+": which playlist */
   document.querySelectorAll(".pop").forEach((x) => x.remove());
   const m = document.createElement("div"), r = btn.getBoundingClientRect();
   m.className = "pop t"; m.style.left = Math.max(8, r.right + scrollX - 220) + "px"; m.style.top = r.bottom + scrollY + 4 + "px";
-  db.playlists.forEach((p) => { const a = document.createElement("a"); a.textContent = p.name; a.onclick = () => { m.remove(); addTo(p, t.id); }; m.append(a); });
+  db.playlists.filter((p) => !p.rules).forEach((p) => { const a = document.createElement("a"); a.textContent = p.name; a.onclick = () => { m.remove(); addTo(p, t.id); }; m.append(a); });
   const a = document.createElement("a"); a.textContent = "+ Nouvelle playlist…"; a.onclick = () => { m.remove(); newPl(t.id); }; m.append(a);
   document.body.append(m);
   setTimeout(() => document.addEventListener("click", function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener("click", off); } }), 0);
@@ -401,9 +486,9 @@ function drawNav() {
   db.playlists.forEach((p) => {
     const a = document.createElement("a");
     a.dataset.view = "pl:" + p.id; a.className = view === "pl:" + p.id ? "cur" : "";
-    a.innerHTML = "<b></b><span></span>"; a.querySelector("b").textContent = p.name; a.querySelector("span").textContent = p.items.length;
-    a.onclick = () => { view = "pl:" + p.id; sortBy = null; draw(); };
-    a.ondragover = (e) => { if (dragId) { e.preventDefault(); a.classList.add("drop"); } };
+    a.innerHTML = "<b></b><span></span>"; a.querySelector("b").textContent = (p.rules ? "✦ " : "") + p.name; a.querySelector("span").textContent = itemsOf(p).length;
+    a.onclick = () => { view = "pl:" + p.id; sortBy = null; bankFor = null; draw(); };
+    a.ondragover = (e) => { if (dragId && !p.rules) { e.preventDefault(); a.classList.add("drop"); } };
     a.ondragleave = () => a.classList.remove("drop");
     a.ondrop = (e) => { e.preventDefault(); a.classList.remove("drop"); if (dragId) addTo(p, dragId); };
     box.append(a);
@@ -413,17 +498,27 @@ function drawDeck() {
   if (!now) { $("nowname").textContent = out ? "…" : "Pas connecté"; $("nowmeta").textContent = out ? "…" : "Branche le FM-1 en USB et clique sur Connecter."; }
   else {
     const t = findTrack(now.b);
-    $("nowname").textContent = t ? t.name + (changed(unhex(t.t), now.b) ? " (modifié)" : "") : "Son pas encore gardé";
+    $("nowname").textContent = trial && same(trial.b, now.b) ? trialName() + " (essai)" : t ? t.name + (changed(unhex(t.t), now.b) ? " (modifié)" : "") : "Son pas encore gardé";
     $("nowmeta").textContent = metaOf(now.b, now.bpm);
   }
   const s = cur();
+  if (trial && (!s || trial.id !== s.id)) trial = null;
+  document.querySelectorAll("#vars button[data-v]").forEach((x) => (x.disabled = !(s && out)));
+  $("vkeep").hidden = !trial;
   $("nextname").textContent = s ? s.name : "Rien de choisi";
   $("nextmeta").textContent = s ? metaOf(unhex(s.t), s.bpm) + (s.note ? " · " + s.note : "") : "Choisis un son dans la liste.";
   $("send").disabled = $("senddrop").disabled = $("st-send").disabled = $("st-drop").disabled = !(s && out);
   if ($("stage").hidden) return;
   [["st-now", "nowname"], ["st-nowmeta", "nowmeta"], ["st-nextname", "nextname"], ["st-nextmeta", "nextmeta"], ["st-state", "state"]].forEach(([a, b]) => ($(a).textContent = $(b).textContent));
 }
-function markLive() { const t = now && findTrack(now.b); document.querySelectorAll("tbody tr").forEach((tr) => tr.classList.toggle("live", !!t && tr.dataset.id === t.id)); }
+function markLive() {
+  const t = now && findTrack(now.b);
+  document.querySelectorAll("tbody tr[data-id]").forEach((tr) => {
+    tr.classList.toggle("live", !!t && tr.dataset.id === t.id);
+    const x = db.tracks.find((y) => y.id === tr.dataset.id), c = tr.querySelector(".cd"), g = x ? grade(x) : -1;
+    if (c) { c.className = "cd g" + g; c.parentNode.title = GRADE[g] || ""; }
+  });
+}
 function drawList() {
   const L = $("list"), pl = view.startsWith("pl:") ? plOf(view.slice(3)) : null, q = $("q") ? $("q").value : "";
   L.textContent = "";
@@ -440,19 +535,25 @@ function drawList() {
     L.append(bar);
   }
   $("q").value = q; $("q").oninput = () => { drawList(); $("q").focus(); };
+  const b = (txt, fn, cls = "ghost") => { const x = document.createElement("button"); x.className = cls; x.textContent = txt; x.onclick = fn; head.append(x); return x; };
+  if (pl && bankFor === pl.id) { head.querySelector("input").remove(); drawBank(L, head, pl); return; }
+  b("Compatibles", () => { if (!now) return say("Connecte le FM-1 : la page compare avec ce qu'il joue.", 1); compatF = !compatF; draw(); }).setAttribute("aria-pressed", compatF);
+  head.lastChild.title = "Seulement les sons qui s'enchaînent bien avec ce qui joue sur le FM-1 (tonalité et BPM)";
   if (pl) {
-    const b = (txt, fn, cls = "ghost") => { const x = document.createElement("button"); x.className = cls; x.textContent = txt; x.onclick = fn; head.append(x); };
-    b("Mettre sur les touches", () => toKeys(pl));
-    b("Remettre les ✓ à zéro", () => { pl.items.forEach((id) => played.delete(id)); sessionStorage.setItem("tawa-played", JSON.stringify([...played])); draw(); });
+    if (pl.rules) { b("Règles", () => editSmart(pl)); b("Figer", () => { const p = { id: uid(), name: pl.name + " (figée)", items: itemsOf(pl).slice() }; db.playlists.push(p); view = "pl:" + p.id; save(); draw(); say("Une playlist normale, que tu peux réordonner"); }); }
+    b("Banque de touches", () => { bankFor = pl.id; draw(); });
+    b("Partager", () => share(pl));
+    b("Remettre les ✓ à zéro", () => { itemsOf(pl).forEach((id) => played.delete(id)); sessionStorage.setItem("tawa-played", JSON.stringify([...played])); draw(); });
     b("Renommer", () => { const n = (prompt("Nom de la playlist", pl.name) || "").trim(); if (n) { pl.name = n; save(); draw(); } });
     b("Supprimer", () => { if (confirm(`Supprimer la playlist « ${pl.name} » ? (les sons restent dans la bibliothèque)`)) { db.playlists = db.playlists.filter((x) => x !== pl); view = "all"; save(); draw(); } });
   }
   const r = rows();
   if (!r.length) {
     const e = document.createElement("div"); e.className = "empty";
-    e.textContent = q ? "Rien ne correspond." : pl ? "Playlist vide : clique sur + à côté d'un son dans « Tous les sons », ou glisse-le ici dans la liste de gauche." : "Aucun son gardé. Lance un son sur le FM-1 qui te plaît et clique sur « Capturer ce son ».";
+    e.textContent = q || tagF || compatF ? "Rien ne correspond." : pl && pl.rules ? "Aucun son ne suit ces règles pour l'instant." : pl ? "Playlist vide : clique sur + à côté d'un son dans « Tous les sons », ou glisse-le ici dans la liste de gauche." : "Aucun son gardé. Lance un son sur le FM-1 qui te plaît et clique sur « Capturer ce son ».";
     L.append(e); return;
   }
+  if (pl && r.length > 1) drawCurve(L, r);
   const tb = document.createElement("table");
   const cols = [["#", null, ""], ["Nom", "name", ""], ["BPM", "bpm", ""], ["Ton.", "key", ""], ["Groove", "groove", "opt"], ["Acid", null, "opt"], ["Kick", null, "opt"], ["Énergie", "energy", "opt"], ["", null, ""]];
   tb.innerHTML = "<thead><tr>" + cols.map(([n, k, c]) => `<th class="${c}" data-k="${k || ""}">${n}${sortBy && sortBy === k ? " ▾" : ""}</th>`).join("") + "</tr></thead><tbody></tbody>";
@@ -461,7 +562,7 @@ function drawList() {
   r.forEach((t, n) => {
     const i = info(unhex(t.t)), tr = document.createElement("tr");
     tr.dataset.id = t.id; tr.className = (t.id === selId ? "sel " : "") + (played.has(t.id) ? "played" : ""); tr.draggable = true;
-    tr.innerHTML = `<td class="n">${pl ? '<span class="grip" aria-hidden="true">⠿</span>' : ""}${n + 1}</td><td class="nm"></td><td>${t.bpm ? t.bpm.toFixed(1) : "—"}</td><td>${i.key}</td><td class="opt">${i.groove}</td><td class="opt">${i.acid}</td><td class="opt">${i.kick}</td><td class="opt">${i.energy} %</td><td class="acts"></td>`;
+    tr.innerHTML = `<td class="n">${pl && !pl.rules ? '<span class="grip" aria-hidden="true">⠿</span>' : ""}${n + 1}</td><td class="nm"></td><td>${t.bpm ? t.bpm.toFixed(1) : "—"}</td><td><i class="cd"></i>${i.key}</td><td class="opt">${i.groove}</td><td class="opt">${i.acid}</td><td class="opt">${i.kick}</td><td class="opt">${i.energy} %</td><td class="acts"></td>`;
     tr.querySelector(".nm").textContent = t.name; tr.querySelector(".nm").title = t.note || "";
     (t.tags || []).forEach((g) => { const x = document.createElement("span"); x.className = "tag"; x.textContent = g; tr.querySelector(".nm").append(x); });
     if (COL[t.color]) tr.querySelector(".n").style.boxShadow = `inset 6px 0 0 ${COL[t.color]}`;
@@ -469,13 +570,13 @@ function drawList() {
     const btn = (txt, label, fn) => { const x = document.createElement("button"); x.className = "icon"; x.textContent = txt; x.title = label; x.setAttribute("aria-label", label + " : " + t.name); x.onclick = (e) => { e.stopPropagation(); fn(x); }; acts.append(x); };
     btn("▶", "Envoyer", () => play(t, false));
     btn("⚡", "Au drop", () => play(t, true));
-    if (pl) { btn("↑", "Monter", () => move(pl, t.id, -1)); btn("↓", "Descendre", () => move(pl, t.id, 1)); btn("✕", "Enlever de la playlist", () => { pl.items = pl.items.filter((x) => x !== t.id); save(); draw(); }); }
+    if (pl && !pl.rules) { btn("↑", "Monter", () => move(pl, t.id, -1)); btn("↓", "Descendre", () => move(pl, t.id, 1)); btn("✕", "Enlever de la playlist", () => { pl.items = pl.items.filter((x) => x !== t.id); save(); draw(); }); }
     else { btn("+", "Ajouter à une playlist", (x) => menu(x, t)); btn("✎", "Modifier", () => edit(t)); btn("🗑", "Supprimer", () => del(t)); }
     tr.onclick = () => { selId = t.id; draw(); };
     tr.ondblclick = () => play(t, false);
     tr.ondragstart = (e) => { dragId = t.id; e.dataTransfer.setData("text/plain", t.id); e.dataTransfer.effectAllowed = "copyMove"; };
     tr.ondragend = () => { dragId = null; };
-    if (pl) {
+    if (pl && !pl.rules) {
       tr.ondragover = (e) => { if (dragId) { e.preventDefault(); tr.classList.add("over"); } };
       tr.ondragleave = () => tr.classList.remove("over");
       tr.ondrop = (e) => { e.preventDefault(); tr.classList.remove("over"); if (!dragId) return; const it = pl.items.filter((x) => x !== dragId); it.splice(it.indexOf(t.id), 0, dragId); pl.items = it; save(); draw(); };
@@ -526,6 +627,147 @@ function drawHist(L) {
 }
 function move(pl, id, d) { const i = pl.items.indexOf(id), j = i + d; if (j < 0 || j >= pl.items.length) return; [pl.items[i], pl.items[j]] = [pl.items[j], pl.items[i]]; save(); draw(); }
 
+/* the set's energy (bars) and BPM (the line), in its order */
+function drawCurve(L, r) {
+  const W = r.length * 24, H = 80, bp = r.map((t) => t.bpm).filter(Boolean), lo = Math.min(...bp), hi = Math.max(...bp), w = W / r.length;
+  const y = (v) => H - 8 - (hi > lo ? (v - lo) / (hi - lo) : 0.5) * (H - 20);
+  const d = document.createElement("div"); d.className = "curve";
+  d.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Courbe d'énergie et de BPM du set">` +
+    r.map((t, i) => { const e = info(unhex(t.t)).energy, h = Math.max(2, e / 100 * (H - 6));
+      return `<rect data-id="${t.id}" x="${i * w + 3}" y="${H - h}" width="${w - 6}" height="${h}" class="${t.id === selId ? "sel" : played.has(t.id) ? "pl" : ""}"><title>${esc(t.name)} · énergie ${e} %${t.bpm ? " · " + t.bpm.toFixed(1) + " BPM" : ""}</title></rect>`; }).join("") +
+    (bp.length > 1 ? `<polyline points="${r.map((t, i) => (t.bpm ? `${(i + 0.5) * w},${y(t.bpm)}` : "")).filter(Boolean).join(" ")}"/>` : "") +
+    `</svg><small>Barres : l'énergie de chaque son · ligne : le BPM${bp.length ? ` (${lo.toFixed(1)} à ${hi.toFixed(1)})` : ""}</small>`;
+  d.querySelectorAll("rect").forEach((x) => (x.onclick = () => { selId = x.dataset.id; draw(); }));
+  L.append(d);
+}
+
+/* a playlist's bank: 15 of its sounds for GENERATOR's keys, loaded in one go */
+const bankOf = (p) => (p.bank || itemsOf(p).slice(0, 15)).concat(Array(15).fill(null)).slice(0, 15);
+const bankIs = (p, keys) => bankOf(p).every((id, n) => { const t = id && db.tracks.find((x) => x.id === id); return t ? !!keys[n] && same(unhex(t.t), keys[n]) : !keys[n]; });
+function drawBank(L, head, pl) {
+  const st = document.createElement("span"); st.id = "bankst"; head.querySelector("h2").textContent = pl.name + " : banque de touches";
+  const b = (txt, fn, cls = "ghost") => { const x = document.createElement("button"); x.className = cls; x.textContent = txt; x.onclick = fn; head.append(x); };
+  b("Charger sur le FM-1", () => loadBank(pl), "bile");
+  b("Remplir avec la playlist", () => { delete pl.bank; save(); draw(); });
+  b("Retour à la liste", () => { bankFor = null; draw(); });
+  L.append(st);
+  const g = document.createElement("div"); g.className = "keys"; L.append(g);
+  const items = itemsOf(pl), bank = bankOf(pl);
+  bank.forEach((id, n) => {
+    const k = document.createElement("div"); k.className = "key t" + (id ? " on" : "");
+    k.innerHTML = `<b>${n + 1}</b><select aria-label="Son de la touche ${n + 1}"><option value="">Vide</option></select>`;
+    const s = k.querySelector("select");
+    [...new Set(items.concat(id || []))].forEach((x) => { const t = db.tracks.find((y) => y.id === x); if (t) { const o = document.createElement("option"); o.value = t.id; o.textContent = t.name; s.append(o); } });
+    s.value = id || "";
+    s.onchange = () => { pl.bank = bankOf(pl); pl.bank[n] = s.value || null; save(); draw(); };
+    g.append(k);
+  });
+  st.textContent = out ? "…" : "Connecte le FM-1 pour charger la banque.";
+  if (out) readKeys().then((keys) => { keysCache = keys; if (!$("bankst")) return; const on = bankIs(pl, keys); $("bankst").textContent = on ? "Cette banque est sur le FM-1." : "Pas sur le FM-1 en ce moment."; $("bankst").className = on ? "on" : ""; }, () => {});
+}
+async function loadBank(pl) {
+  if (!out) return say("Connecte le FM-1 d'abord.", 1);
+  if (!confirm(`Mettre la banque de « ${pl.name} » sur les 15 touches de GENERATOR ? Ce qu'il y a sur les touches sera remplacé.`)) return;
+  try {
+    const bank = bankOf(pl);
+    for (let n = 0; n < 15; n++) { const t = bank[n] && db.tracks.find((x) => x.id === bank[n]); await must(t ? 5 : 6, t ? [n, ...unhex(t.t)] : [n]); }
+    say("Banque chargée. Arrête la musique une fois pour qu'elle soit gardée dans le FM-1.");
+  } catch (e) { say(e.message, 1); }
+  draw();
+}
+
+/* smart playlists */
+function askRules(name, r) {
+  return new Promise((ok) => {
+    const d = $("rdlg"), opt = (id, list, v) => { $(id).innerHTML = list.map(([val, txt]) => `<option value="${esc(val)}">${esc(txt)}</option>`).join(""); $(id).value = v; };
+    opt("r-key", [[-1, "Toutes"], ...KEY.map((k, i) => [i, k])], r.key);
+    opt("r-groove", [[-1, "Tous"], ...GROOVE.map((k, i) => [i, k])], r.groove);
+    opt("r-kick", [[-1, "Tous"], ...KICK.map((k, i) => [i, k])], r.kick);
+    opt("r-tag", [["", "Tous"], ...[...new Set(db.tracks.flatMap((t) => t.tags || []).concat(r.tag || []))].sort().map((g) => [g, g])], r.tag);
+    $("r-acid").value = r.acid; $("r-name").value = name;
+    $("r-bmin").value = r.bpmMin || ""; $("r-bmax").value = r.bpmMax || ""; $("r-emin").value = r.eMin; $("r-emax").value = r.eMax;
+    d.onclose = () => ok(d.returnValue === "ok" && $("r-name").value.trim() ? { name: $("r-name").value.trim(), rules: cleanRules({ bpmMin: $("r-bmin").value, bpmMax: $("r-bmax").value,
+      key: $("r-key").value, groove: $("r-groove").value, acid: $("r-acid").value, kick: $("r-kick").value, eMin: $("r-emin").value || 0, eMax: $("r-emax").value || 100, tag: $("r-tag").value }) } : null);
+    d.returnValue = ""; d.showModal(); $("r-name").select();
+  });
+}
+async function newSmart() { const r = await askRules("Intelligente " + (db.playlists.length + 1), cleanRules({})); if (r) { const p = { id: uid(), name: r.name, items: [], rules: r.rules }; db.playlists.push(p); view = "pl:" + p.id; save(); draw(); } }
+async function editSmart(pl) { const r = await askRules(pl.name, pl.rules); if (r) { pl.name = r.name; pl.rules = r.rules; save(); draw(); } }
+
+/* variants: the same seed, another take of the acid (TA), the bass (TB) or the drums (TD), tried at the next bar */
+const VAR = [[T.TA, "acid"], [T.TB, "basse"], [T.TD, "batterie"]];
+const trialName = () => { const s = db.tracks.find((t) => t.id === trial.id); return `${s.name} (${VAR.filter(([k]) => trial.n[k]).map(([k, w]) => `${w} ${trial.n[k] + 1}`).join(", ")})`; };
+async function vary(k) {
+  const s = cur();
+  if (!s || !out) return;
+  if (!trial || trial.id !== s.id) trial = { id: s.id, b: unhex(s.t), n: { [T.TA]: 0, [T.TB]: 0, [T.TD]: 0 } };
+  trial.b[k] = (trial.b[k] + 1) & 255; trial.n[k]++;
+  try { const bpm = bpmOf(s); await must(3, [0, bpm & 255, bpm >> 8, ...trial.b, ...nameBytes(trialName())]); say("Essai à la barre suivante : " + trialName()); }
+  catch (e) { say(e.message, 1); }
+  drawDeck(); setTimeout(poll, 300);
+}
+function keepTrial() {
+  const s = db.tracks.find((t) => t.id === trial.id), t = { id: uid(), name: trialName(), bpm: s.bpm, note: s.note, tags: (s.tags || []).slice(), color: s.color, t: hex(trial.b), gen, added: new Date().toISOString() };
+  db.tracks.splice(db.tracks.indexOf(s) + 1, 0, t);
+  const pl = view.startsWith("pl:") && plOf(view.slice(3));
+  if (pl && !pl.rules && pl.items.includes(s.id)) pl.items.splice(pl.items.indexOf(s.id) + 1, 0, t.id);
+  trial = null; selId = t.id; save(); draw(); say("Gardé : " + t.name);
+}
+
+/* sharing: a playlist in the link itself (#p=): its name, then each sound's 28 bytes, BPM and name, base64url */
+function packSet(name, tracks) {
+  const o = [1], str = (x) => { const u = new TextEncoder().encode(String(x).slice(0, 40)); o.push(u.length, ...u); };
+  str(name); tracks = tracks.slice(0, 255); o.push(tracks.length);
+  tracks.forEach((t) => { const bpm = Math.round((t.bpm || 0) * 10); o.push(...unhex(t.t), bpm & 255, bpm >> 8); str(t.name); });
+  return btoa(String.fromCharCode(...o)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function unpackSet(s) {
+  const b = Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+  let i = 0;
+  const take = (n) => { if (i + n > b.length) throw new Error("Lien abîmé"); const x = b.subarray(i, i + n); i += n; return x; };
+  const str = () => new TextDecoder().decode(take(take(1)[0]));
+  if (take(1)[0] !== 1) throw new Error("Lien d'une autre version");
+  const name = str(), n = take(1)[0], tracks = [];
+  for (let k = 0; k < n; k++) { const t = hex(take(TL)), bp = take(2); tracks.push({ t, bpm: (bp[0] | bp[1] << 8) / 10, name: str() || "Son" }); }
+  return { name: name || "Playlist partagée", tracks };
+}
+function share(pl) {
+  const tr = itemsOf(pl).map((id) => db.tracks.find((t) => t.id === id)).filter(Boolean);
+  if (!tr.length) return say("Playlist vide", 1);
+  const url = location.href.split("#")[0] + "#p=" + packSet(pl.name, tr);
+  $("sh-h").textContent = "Partager « " + pl.name + " »";
+  $("sh-p").textContent = `${Math.min(tr.length, 255)} son${tr.length > 1 ? "s" : ""} dans un lien. Qui l'ouvre peut importer la playlist (ses propres sons ne sont pas touchés).`;
+  $("sh-url").value = url;
+  try { const q = qrcode(0, "L"); q.addData(url); q.make(); $("qr").src = q.createDataURL(3, 4); $("qr").hidden = false;
+    $("sh-qr").textContent = tr.length > 25 ? "Beaucoup de sons : le QR code est dense, scanne-le de près ou envoie le lien." : "Scanne le QR code avec un téléphone."; }
+  catch (e) { $("qr").hidden = true; $("sh-qr").textContent = "Trop de sons pour un QR code : envoie le lien."; }
+  $("sh-share").hidden = !navigator.share;
+  $("sh-copy").onclick = () => navigator.clipboard.writeText(url).then(() => say("Lien copié"), () => { $("sh-url").select(); say("Copie refusée : sélectionne le lien", 1); });
+  $("sh-share").onclick = () => navigator.share({ title: "TAWA : " + pl.name, url }).catch(() => {});
+  $("shdlg").showModal();
+}
+function openShared() {
+  if (!location.hash.startsWith("#p=")) return;
+  const h = location.hash.slice(3);
+  let s;
+  history.replaceState(null, "", location.pathname + location.search);
+  try { s = unpackSet(h); } catch (e) { say("Ce lien de playlist est abîmé.", 1); return; }
+  $("im-h").textContent = "« " + s.name + " » : " + s.tracks.length + " son" + (s.tracks.length > 1 ? "s" : "");
+  $("imlist").innerHTML = s.tracks.map((t) => `<li>${esc(t.name)} <small>${t.bpm ? t.bpm.toFixed(1) + " BPM · " : ""}${info(unhex(t.t)).key}</small></li>`).join("");
+  const d = $("imdlg");
+  d.onclose = () => {
+    if (d.returnValue !== "ok") return;
+    const p = { id: uid(), name: s.name, items: [] };
+    s.tracks.forEach((x) => {
+      let t = db.tracks.find((y) => y.t === x.t);
+      if (!t) { t = { id: uid(), name: x.name, bpm: x.bpm, note: "", tags: [], color: 0, t: x.t, gen, added: new Date().toISOString() }; db.tracks.push(t); }
+      if (!p.items.includes(t.id)) p.items.push(t.id);
+    });
+    db.playlists.push(p); view = "pl:" + p.id; save(); draw(); say("Importé : " + s.name);
+  };
+  d.returnValue = ""; d.showModal();
+}
+
 /* GENERATOR's 15 keys */
 async function readKeys() { const k = []; for (let n = 0; n < 15; n++) { const d = await must(4, [n]); k.push(d[1] ? d.slice(2, 2 + TL) : null); } return k; }
 async function drawKeys(L) {
@@ -533,6 +775,8 @@ async function drawKeys(L) {
   if (!out) { g.outerHTML = '<div class="empty">Connecte le FM-1 pour voir ses touches.</div>'; return; }
   try { keysCache = await readKeys(); } catch (e) { say(e.message, 1); return; }
   if (view !== "keys") return;
+  const on = db.playlists.find((p) => bankIs(p, keysCache));
+  if (on) { const x = document.createElement("div"); x.id = "bankst"; x.className = "on"; x.textContent = "Sur les touches : la banque de « " + on.name + " »"; L.insertBefore(x, g); }
   keysCache.forEach((b, n) => {
     const t = b && findTrack(b), k = document.createElement("div");
     k.className = "key t" + (b ? " on" : "");
@@ -548,13 +792,6 @@ async function drawKeys(L) {
   });
 }
 async function keep(n, t) { try { await must(5, [n, ...unhex(t.t)]); say(`Touche ${n + 1} : ${t.name}`); } catch (e) { say(e.message, 1); } }
-async function toKeys(pl) {
-  if (!out) return say("Connecte le FM-1 d'abord.", 1);
-  const items = pl.items.slice(0, 15).map((id) => db.tracks.find((t) => t.id === id)).filter(Boolean);
-  if (!confirm(`Mettre les ${items.length} premiers sons de « ${pl.name} » sur les touches 1 à ${items.length} de GENERATOR ? Ce qu'il y a sur ces touches sera remplacé.`)) return;
-  for (let n = 0; n < items.length; n++) await keep(n, items[n]);
-  say(`${items.length} sons sur les touches. Arrête la musique une fois pour qu'ils soient gardés dans le FM-1.`);
-}
 
 function draw() { drawNav(); drawList(); drawDeck(); }
 
@@ -576,7 +813,10 @@ $("import").onchange = async (e) => {
     const seen = new Set(db.history.map((h) => h.at + h.id));
     (d.history || []).forEach((h) => { if (h && !isNaN(Date.parse(h.at)) && !seen.has(h.at + h.id)) db.history.push({ at: String(h.at), id: String(h.id), name: String(h.name || "Son"), mode: h.mode === "drop" ? "drop" : "bar", bpm: +h.bpm || 0, pl: h.pl ? String(h.pl) : null }); });
     db.history.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
-    (d.playlists || []).forEach((p) => { if (!db.playlists.some((x) => x.id === p.id)) db.playlists.push({ id: String(p.id), name: String(p.name), items: (p.items || []).map(String).filter((id) => db.tracks.some((t) => t.id === id)) }); });
+    (d.playlists || []).forEach((p) => { if (!db.playlists.some((x) => x.id === p.id)) { const known = (id) => db.tracks.some((t) => t.id === id), q = { id: String(p.id), name: String(p.name), items: (p.items || []).map(String).filter(known) };
+      if (p.rules) q.rules = cleanRules(p.rules);
+      if (Array.isArray(p.bank)) q.bank = bankOf({ bank: p.bank.slice(0, 15).map((id) => (id && known(String(id)) ? String(id) : null)) });
+      db.playlists.push(q); } });
     save(); draw(); say(n + " sons importés.");
   } catch (err) { say(err.message, 1); }
 };
@@ -587,6 +827,10 @@ $("capture").onclick = capture;
 $("send").onclick = () => play(cur(), mode === "drop");
 $("senddrop").onclick = () => play(cur(), true);
 $("newpl").onclick = () => newPl();
+$("newsmart").onclick = newSmart;
+document.querySelectorAll("#vars button[data-v]").forEach((x) => (x.onclick = () => vary(+x.dataset.v)));
+$("vkeep").onclick = keepTrial;
+$("usebpm").onchange = () => markLive();
 COL.forEach((c, i) => { const l = document.createElement("label"); l.innerHTML = `<input type="radio" name="col" value="${i}"><span></span>`; l.title = i ? "Couleur " + i : "Sans couleur"; l.querySelector("span").style.background = c || "var(--b2)"; l.querySelector("input").setAttribute("aria-label", l.title); $("f-col").append(l); });
 /* the stage: on a phone beside the FM-1, the screen kept on */
 async function keepAwake() { try { if (navigator.wakeLock && !$("stage").hidden) wake = await navigator.wakeLock.request("screen"); } catch (e) { /* refused: the screen may sleep */ } }
@@ -606,7 +850,7 @@ $("st-next").onclick = () => step(1);
 const setMode = (m) => { mode = m; $("m-bar").setAttribute("aria-pressed", m === "bar"); $("m-drop").setAttribute("aria-pressed", m === "drop"); $("send").innerHTML = (m === "drop" ? "⚡ Envoyer au drop" : "▶ Envoyer") + " <kbd>Entrée</kbd>"; };
 $("m-bar").onclick = () => setMode("bar");
 $("m-drop").onclick = () => setMode("drop");
-document.querySelectorAll("nav > a[data-view]").forEach((a) => (a.onclick = () => { view = a.dataset.view; sortBy = null; draw(); }));
+document.querySelectorAll("nav > a[data-view]").forEach((a) => (a.onclick = () => { view = a.dataset.view; sortBy = null; bankFor = null; draw(); }));
 document.addEventListener("keydown", (e) => {
   if (e.target.closest("input,textarea,select,dialog") || e.ctrlKey || e.metaKey || e.altKey) { if (e.key === "Escape" && e.target.id === "q") e.target.blur(); return; }
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); }
@@ -619,6 +863,8 @@ document.addEventListener("keydown", (e) => {
 if (!navigator.requestMIDIAccess) say("Ce navigateur ne parle pas MIDI : ouvre la page dans Chrome ou Edge.", 1);
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sets-sw.js", { scope: "sets" }).catch(() => {});
 draw();
+openShared();
+addEventListener("hashchange", openShared);   /* a link pasted into the page already open */
 </script>
 </body>
 </html>

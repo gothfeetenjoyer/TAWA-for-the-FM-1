@@ -134,9 +134,8 @@ veux.
    de mesure, **Au drop** (`D`) lance une montée et le fait arriver sur le drop. Le son suivant de la playlist est
    prêt tout seul ; ceux déjà joués sont cochés. Le nom du son s'affiche en haut de HOME sur le FM-1.
 5. **BPM du son** : coché, le FM-1 prend le BPM enregistré avec le son ; décoché, il garde le sien.
-6. **Touches du FM-1** : les 15 touches de GENERATOR. Mets-y un son, garde ceux qui n'ont pas de nom, ou envoie les
-   15 premiers sons d'une playlist (**Mettre sur les touches**) pour jouer sans ordinateur. Arrête la musique une fois
-   pour qu'ils soient gardés dans le FM-1.
+6. **Touches du FM-1** : les 15 touches de GENERATOR. Mets-y un son, ou garde ceux qui n'ont pas de nom. La page dit
+   quelle banque de playlist y est (voir 15).
 7. Tout est gardé dans le navigateur : **Exporter** de temps en temps (un fichier), **Importer** pour le remettre ou
    le passer à quelqu'un. Sous Exporter, la page dit depuis quand tu n'as pas exporté.
 8. **Tags et couleur** : dans la fenêtre d'un son (✎), écris des tags séparés par des virgules (« warm-up, peak,
@@ -150,6 +149,23 @@ veux.
 11. **Sans réseau** : dans Chrome, menu ⋮, « Installer la page » (ou « Ajouter à l'écran d'accueil » sur Android).
     Ouverte une fois avec du réseau, la page marche ensuite sans, en free party. Elle se met à jour toute seule la
     fois d'après quand il y a du réseau.
+12. **Tonalités compatibles** : à côté de la tonalité, un rond plein veut dire « même tonalité que ce qui joue »
+    (parfait), un rond vide « une quinte d'écart » (ça passe bien). Tous les sons de TAWA sont en phrygien, donc seule
+    la note compte. Si **BPM du son** est coché, un écart de plus de 5 % de tempo fait perdre un cran. Le bouton
+    **Compatibles** ne garde que ces sons.
+13. **Courbe du set** : dans une playlist, les barres montrent l'énergie de chaque son et la ligne le BPM, dans
+    l'ordre. Un clic sur une barre choisit le son.
+14. **Playlist intelligente** (**+ Playlist intelligente**) : elle se remplit seule selon tes règles (BPM, énergie,
+    tonalité, groove, acid, kick, tag). **Règles** pour les changer, **Figer** pour en faire une playlist normale que
+    tu peux réordonner.
+15. **Banque de touches** : dans une playlist, 15 de ses sons choisis pour les touches de GENERATOR (au départ les 15
+    premiers). **Charger sur le FM-1** les y met d'un coup, les touches vides sont vidées. Arrête la musique une fois
+    pour qu'elle soit gardée dans le FM-1.
+16. **Variantes** : sous « À suivre », **Autre acid**, **Autre basse** et **Autre batterie** gardent la graine du son
+    et tirent une autre prise, envoyée à la barre suivante pour l'écouter (comme NEW ACID, NEW BASS et NEW DRUMS sur
+    le FM-1). **Garder la variante** l'ajoute comme un nouveau son, juste après l'original.
+17. **Partager** une playlist : un lien et un QR code qui contiennent toute la playlist. Qui l'ouvre peut l'importer
+    ; ses propres sons ne sont pas touchés, et un son qu'il a déjà n'est pas doublé.
 
 Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port
 MIDI du FM-1 dans FL Studio (le son USB, lui, continue de marcher).

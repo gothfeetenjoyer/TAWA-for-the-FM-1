@@ -64,7 +64,7 @@ below.
 - **SETS** (`app/site/sets.html`, the PC's library and playlists): SysEx zone 3, `main.c set_sysex` (INFO, NOW, PLAY at
   the bar line or on a DROP with a tempo and a name, KEY / KEEP / FREE GENERATOR's keys), `tg.pc` (the track waiting
   for its DROP, its name in HOME's info line), `tf_sane` (whatever a file held made safe); test
-  `tests/scenarios/teuf_pcset.txt`. The page offline (`sets-sw.js`, scope "sets"; `sets.webmanifest`; the font from `tools/fonts`: the Pages workflow copies them), tags and colours, the history (`db.history`), the stage (wake lock); tested against a fake FM-1 by `sh tests/site/run.sh` (not in CI). A saved sound is its 28 bytes and its seed: **a change in what a seed plays must
+  `tests/scenarios/teuf_pcset.txt`. The page offline (`sets-sw.js`, scope "sets"; `sets.webmanifest`; the font from `tools/fonts`: the Pages workflow copies them), tags and colours, the history (`db.history`), the stage (wake lock), the compatible keys (`grade`), the set's curve, smart playlists (`rules`), banks (`bank`), variants (TA/TB/TD + 1, page only), sharing (`#p=`, `qrcode.js`: qrcode-generator 2.0.4, MIT); tested against a fake FM-1 by `sh tests/site/run.sh` (not in CI). A saved sound is its 28 bytes and its seed: **a change in what a seed plays must
   be gated on a bit of the track** (`TF_GEN_VER`; TS_KIND's bits 6-7 are free), or the player's sets change sound.
 
 ## ALL NIGHTER (allnighter/): the second firmware
