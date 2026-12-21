@@ -1,0 +1,78 @@
+# TAWA: the PC's set page, protocol level 5 (main.c set_screen, common.c scr): the screen's rows for the page, taken at
+# its pace. The first ask turns the copy on (the screen drawn whole again into it); asks from every row on, then one
+# that has seen everything; the page gone 6 s, the copy off. (The rows checked against the screen: tests/site, the
+# page against a fake FM-1; the coding is fm1-base's mirror's.)
+#   app/build/host/tawa_host tests/scenarios/teuf_pcscreen.txt app/build/scenarios
+wait 4200
+tap PLAY
+wait 1000
+expect scr_on 0
+sysex F07D43483B000000000000F7
+wait 100
+expect scr_on 1
+sysex F07D43483B000000000000F7
+wait 10
+sysex F07D43483B000000000008F7
+wait 10
+sysex F07D43483B000000000010F7
+wait 10
+sysex F07D43483B000000000018F7
+wait 10
+sysex F07D43483B000000000020F7
+wait 10
+sysex F07D43483B000000000028F7
+wait 10
+sysex F07D43483B000000000030F7
+wait 10
+sysex F07D43483B000000000038F7
+wait 10
+sysex F07D43483B000000000040F7
+wait 10
+sysex F07D43483B000000000048F7
+wait 10
+sysex F07D43483B000000000050F7
+wait 10
+sysex F07D43483B000000000058F7
+wait 10
+sysex F07D43483B000000000060F7
+wait 10
+sysex F07D43483B000000000068F7
+wait 10
+sysex F07D43483B000000000070F7
+wait 10
+sysex F07D43483B000000000078F7
+wait 10
+sysex F07D43483B100000000000F7
+wait 10
+sysex F07D43483B100000000008F7
+wait 10
+sysex F07D43483B100000000010F7
+wait 10
+sysex F07D43483B100000000018F7
+wait 10
+sysex F07D43483B100000000020F7
+wait 10
+sysex F07D43483B100000000028F7
+wait 10
+sysex F07D43483B100000000030F7
+wait 10
+sysex F07D43483B100000000038F7
+wait 10
+sysex F07D43483B100000000040F7
+wait 10
+sysex F07D43483B100000000048F7
+wait 10
+sysex F07D43483B100000000050F7
+wait 10
+sysex F07D43483B100000000058F7
+wait 10
+sysex F07D43483B100000000060F7
+wait 10
+sysex F07D43483B100000000068F7
+wait 10
+sysex F07D43483B0F7F7F7F7F00F7
+wait 10
+sysex F07D43483B100000000070F7
+wait 6100
+expect scr_on 0
+expect playing 1

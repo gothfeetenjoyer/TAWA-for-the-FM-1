@@ -3847,8 +3847,78 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
  * acid off, 1 bass off), the 8 fine settings, the LFO's depth}: the track playing as it is, its seed kept; (4:) 9 KIT
  * -> {1, the drums the player's (not the generator's as it left them), the drums (TF_KITD: tf_kit_get), the kick
  * (kick_t as it is), its synth (KS_N)}; 10 HOLD {what (bit 0 the drums, 1 the kick), the drums, the kick, its synth}:
- * with the next PLAY / QUEUE's track, in with its drums (the kick made safe, its volume kept). Answers F0 7D 43 48 0x70|CMD CODE
+ * with the next PLAY / QUEUE's track, in with its drums (the kick made safe, its volume kept); (5:) 11 SCREEN {since u32,
+ * from (a row)} -> {the version u32 when it looked, the row to go on from (240: all seen), then rows {y, n u16, n bytes of
+ * its pixels as fm1-base's mirror codes them}}: the rows changed since (common.c scr), from `from` on, as many as fit
+ * (what the SysEx ring takes now: never a wait); the page's next pass asks from the version given once it saw all.
+ * Answers F0 7D 43 48 0x70|CMD CODE
  * DATA F7, CODE 0 done, 2 out of place. Any time: no flash written here */
+/* a row of the screen as fm1-base's mirror codes a rect's pixels (device/mirror.c; the page's decoder is its viewer's):
+ * 0nnnnnnn n + 1 more of the colour now, 10iiiiii the colour now from the cache, 11nnnnnn hi lo a new colour (cached)
+ * n + 1 times; 0 when it doesn't fit in room */
+static uint32_t scr_code(const uint16_t *px, uint8_t *o, uint32_t room)
+{
+    uint16_t cache[64], cur = 0u;
+    uint32_t i = 0u, k = 0u;
+    memset(cache, 0, sizeof cache);
+    while (i < 240u) {
+        uint16_t c = (uint16_t)(px[i] >> 8 | px[i] << 8);
+        uint32_t n = 1u, h = (uint32_t)c * 40503u >> 10 & 63u, m;
+        while (i + n < 240u && px[i + n] == px[i])
+            n++;
+        if (k + 3u + n / 128u + 1u > room)
+            return 0u;
+        if (c != cur) {                  /* (its first pixel, or as many as one new colour takes) */
+            if (cache[h] == c) {
+                o[k++] = (uint8_t)(0x80u | h);
+                m = 1u;
+            } else {
+                m = n > 64u ? 64u : n;
+                o[k++] = (uint8_t)(0xC0u | (m - 1u));
+                o[k++] = (uint8_t)(c >> 8);
+                o[k++] = (uint8_t)c;
+                cache[h] = c;
+            }
+            cur = c;
+            i += m;
+            n -= m;
+        }
+        for (; n; n -= m, i += m) {
+            m = n > 128u ? 128u : n;
+            o[k++] = (uint8_t)(m - 1u);
+        }
+    }
+    return k;
+}
+static void set_screen(uint32_t since, uint32_t from)   /* (5: SCREEN) */
+{
+    uint8_t *o = scr.out;
+    uint32_t k = 5u, y, n, room = plat_sysex_room(), g = scr.g;
+    uint32_t budget = room < 64u ? 5u : (room - 10u) * 7u / 8u;   /* (what the SysEx ring takes now: never a wait) */
+    scr.t = plat_ms();
+    if (!scr.on) {                       /* (the page looks: the screen drawn whole again, into the copy) */
+        scr.on = 1u;
+        app_redraw();
+    }
+    if (budget > sizeof scr.out)
+        budget = sizeof scr.out;
+    for (y = from < 240u ? from : 240u; y < 240u; y++) {
+        if (scr.ver[y] <= since)
+            continue;
+        if (k + 3u >= budget || !(n = scr_code(scr.fb + y * 240u, o + k + 3u, budget - k - 3u)))
+            break;
+        o[k] = (uint8_t)y;
+        o[k + 1u] = (uint8_t)n;
+        o[k + 2u] = (uint8_t)(n >> 8);
+        k += 3u + n;
+    }
+    o[0] = (uint8_t)g;
+    o[1] = (uint8_t)(g >> 8);
+    o[2] = (uint8_t)(g >> 16);
+    o[3] = (uint8_t)(g >> 24);
+    o[4] = (uint8_t)y;
+    cu_reply(0x3Bu, 0u, o, k);
+}
 static void set_kit_reply(void)         /* (4: KIT: the drums, mine or the generator's, and the kick) */
 {
     uint8_t o[2u + TF_KITD + sizeof(kick_t) + KS_N];
@@ -3897,8 +3967,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[6] = (uint8_t)(set.tempo_x10 >> 8);
         r[7] = (uint8_t)m;
         r[8] = (uint8_t)(m >> 8);
-        r[9] = 4u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
-                                          * and HOLD; r[0]
+        r[9] = 5u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
+                                          * and HOLD; 5, SCREEN; r[0]
                                           * stays 1 for the pages that check it) */
         cu_reply(0x31u, 0u, r, 10u);
         return 1;
@@ -3971,6 +4041,10 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
             app_say("ON THE DROP", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
         }
         cu_reply(0x30u | cmd, 0u, 0, 0u);
+        return 1;
+    }
+    if (cmd == 11u && len >= 5u) {       /* (5: SCREEN) */
+        set_screen((uint32_t)u[0] | (uint32_t)u[1] << 8 | (uint32_t)u[2] << 16 | (uint32_t)u[3] << 24, u[4]);
         return 1;
     }
     if (cmd == 9u) {                     /* (4: KIT) */
@@ -4305,8 +4379,8 @@ int app_expect(const char *what, int *got)
                                     "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "homek4", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked",
                                     "tf_energy", "tf_acid", "tf_bass", "tf_mut", "tf_root", "tf_style", "tf_flags",
                                     "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1", "tf_kind", "tf_next", "tf_nh", "tf_favs", "tf_smp", "stab", "syn_acut", "syn_bdrv",
-                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style", "gl_on"};   /* (TEUF; TAWA: SYNTH) */
-    int v[298];
+                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style", "gl_on", "scr_on"};   /* (TEUF; TAWA: SYNTH) */
+    int v[299];
     uint32_t i;
     v[0] = ui.page;
     v[1] = ui.gpage;
@@ -4649,6 +4723,7 @@ int app_expect(const char *what, int *got)
     v[295] = tg.barn;
     v[296] = b_style;                    /* (the build's style: the PC's own, DROP's kept) */
     v[297] = tg.gl.on;
+    v[298] = scr.on && plat_ms() - scr.t <= SCR_IDLE_MS;   /* (TAWA: the PC's page looking at the screen) */
     v[286] = set2.tf[TS_SMP];                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
     v[161] = set.vinyl & 3u;             /* (0.9.54: VINYL BREAK's THRU, 0 BOTH 1 BREAK 2 KICK) */
     v[140] = kx2_at(set.kslot)->tok;     /* (0.9.45: the kick's TOK level) */

@@ -163,6 +163,16 @@ svg.pk rect{fill:var(--flesh)}
 .recs .r{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .recs .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .recs audio{width:100%}
+#screen{position:fixed;inset:0;z-index:20;background:var(--b0) url(tawa_bark.png) 0 0/128px 128px repeat;display:grid;grid-template-columns:auto minmax(320px,1fr);gap:16px;padding:16px;overflow:auto}
+#fmscr{height:min(calc(100vh - 32px),calc(100vw - 368px));aspect-ratio:1;image-rendering:pixelated;box-shadow:0 0 0 3px var(--bord2),8px 8px 0 var(--b0)}
+#screen aside{display:flex;flex-direction:column;gap:12px;min-width:0}
+#screen #deck{grid-template-columns:1fr;padding:0}
+#screen .bar{display:flex;gap:10px;align-items:center}
+#screen .bar .sp{flex:1}
+#scr-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+#scr-list li{padding:8px 12px;background:var(--b1);box-shadow:inset 0 0 0 1px var(--bord);cursor:pointer;color:var(--bone);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#scr-list li small{color:var(--flesh);margin-left:8px}
+@media (max-aspect-ratio:1/1){#screen{grid-template-columns:1fr}#fmscr{height:auto;width:100%}}
 #stage{position:fixed;inset:0;z-index:20;background:var(--b0) url(tawa_bark.png) 0 0/128px 128px repeat;display:flex;flex-direction:column;gap:14px;padding:16px;overflow:auto}
 #stage .slot .name{font-size:clamp(34px,9vw,80px);white-space:normal}
 #stage .slot.next .name{font-size:clamp(40px,11vw,104px)}
@@ -203,6 +213,7 @@ svg.pk rect{fill:var(--flesh)}
   <button id="connect" class="bile">Connecter le FM-1</button>
   <button id="recbtn" class="ghost" aria-pressed="false" title="Enregistrer ce qui sort du FM-1 (son USB), avec un repère à chaque son envoyé">● REC</button>
   <button id="trainbtn" class="ghost" aria-pressed="false" title="Le site te propose un son compatible pas encore joué : envoie-le sur une fin de phrase">🎯 Entraînement</button>
+  <button id="scrbtn" class="ghost" disabled title="L'écran du FM-1 en direct, en grand, avec le son en cours et le suivant à côté">📺 Écran</button>
   <button id="stagebtn" class="ghost" title="Plein écran pour le live : le son en cours, le suivant, deux gros boutons">Scène</button>
 </header>
 
@@ -294,6 +305,11 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
   <ol id="imlist"></ol>
   <div class="row"><button value="ok" class="bile">Importer</button><button value="cancel" class="ghost">Ignorer</button></div>
 </form></dialog>
+<div id="screen" hidden>
+  <canvas id="fmscr" width="240" height="240" aria-label="L'écran du FM-1, en direct"></canvas>
+  <aside><div class="bar"><span id="scr-state"></span><span class="sp"></span><button id="scr-exit" class="ghost">✕ Quitter</button></div>
+    <ol id="scr-list" aria-label="Les sons d'après"></ol></aside>
+</div>
 <div id="stage" hidden>
   <div class="bar"><button id="st-prev" class="icon" aria-label="Son précédent">↑</button><button id="st-next" class="icon" aria-label="Son suivant">↓</button><span class="sp"></span><button id="st-pause" class="ghost" hidden>⏸ Pause</button><span id="st-state"></span><button id="st-exit" class="ghost">✕ Quitter</button></div>
   <div class="slot t live"><small>Sur le FM-1</small><div class="name" id="st-now"></div><div class="meta" id="st-nowmeta"></div></div>
@@ -412,13 +428,13 @@ async function connect() {
     if (d[0] !== 1 || d[2] !== 16 || d[3] !== 12) throw new Error("Ce firmware ne connaît pas cette page : installe la dernière version de TAWA.");
     gen = d[1]; proto = d.length > 9 ? d[9] : 1;   /* (2: QUEUE, the bar clock) */
     $("state").textContent = "FM-1 connecté"; $("state").classList.add("on");
-    $("connect").hidden = true; $("capture").disabled = false;
+    $("connect").hidden = true; $("capture").disabled = $("scrbtn").disabled = false;
     m.onstatechange = (e) => { if (e.port === out && e.port.state === "disconnected") lost(); };
     await poll(); setInterval(poll, 750);
     draw();
   } catch (e) { out = inp = null; say(e.message || String(e), 1); }
 }
-function lost() { out = inp = null; now = null; auto = chain = train = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = true; drawDeck(); }
+function lost() { out = inp = null; now = null; auto = chain = train = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = $("scrbtn").disabled = true; screen(false); drawDeck(); }
 async function poll() {
   if (!out || waiting) return;
   try {
@@ -708,6 +724,7 @@ function drawDeck() {
   drawStates();
   $("prevbtn").disabled = !out || !navigator.mediaDevices || prevBusy;
   $("st-pause").hidden = !auto;
+  drawScrList();
   if ($("stage").hidden) return;
   [["st-now", "nowname"], ["st-nowmeta", "nowmeta"], ["st-nextname", "nextname"], ["st-nextmeta", "nextmeta"], ["st-state", "state"]].forEach(([a, b]) => ($(a).textContent = $(b).textContent));
 }
@@ -1197,6 +1214,64 @@ $("usebpm").onchange = () => markLive();
 COL.forEach((c, i) => { const l = document.createElement("label"); l.innerHTML = `<input type="radio" name="col" value="${i}"><span></span>`; l.title = i ? "Couleur " + i : "Sans couleur"; l.querySelector("span").style.background = c || "var(--b2)"; l.querySelector("input").setAttribute("aria-label", l.title); $("f-col").append(l); });
 /* the stage: on a phone beside the FM-1, the screen kept on */
 async function keepAwake() { try { if (navigator.wakeLock && !$("stage").hidden) wake = await navigator.wakeLock.request("screen"); } catch (e) { /* refused: the screen may sleep */ } }
+/* the FM-1's screen live (5: SCREEN, main.c set_screen): the page takes the rows changed since its last pass, a few at
+   a time, as fast as the FM-1's SysEx ring has room (it never waits for it: the music and the screen go on); the rows
+   coded as fm1-base's mirror codes them. The deck moves beside it */
+const fb = new Uint16Array(240 * 240);
+let scrOn = false, scrPaint = false, deckAt = null;
+function scrRow(y, b) {   /* 0nnnnnnn more of the colour now, 10iiiiii a cached one, 11nnnnnn hi lo a new one */
+  const cache = new Uint16Array(64), o = y * 240;
+  let i = 0, p = 0, cur = 0;
+  const put = (n) => { if (p + n > 240) return false; fb.fill(cur, o + p, o + p + n); p += n; return true; };
+  while (i < b.length) {
+    const op = b[i++];
+    if (op < 0x80) { if (!put(op + 1)) return; }
+    else if (op < 0xc0) { cur = cache[op & 63]; if (!put(1)) return; }
+    else { cur = b[i] << 8 | b[i + 1]; i += 2; cache[(Math.imul(cur, 40503) >>> 10) & 63] = cur; if (!put((op & 63) + 1)) return; }
+  }
+}
+function scrDraw() {
+  scrPaint = false;
+  const cx = $("fmscr").getContext("2d"), img = cx.createImageData(240, 240), px = img.data;
+  for (let i = 0, j = 0; i < fb.length; i++, j += 4) { const c = fb[i]; px[j] = (c >> 8 & 0xf8) | c >> 13; px[j + 1] = (c >> 3 & 0xfc) | (c >> 9 & 3); px[j + 2] = (c << 3 & 0xf8) | (c >> 2 & 7); px[j + 3] = 255; }
+  cx.putImageData(img, 0, 0);
+}
+async function scrPull() {
+  let since = 0, from = 0;
+  while (scrOn && out) {
+    const t0 = performance.now();
+    let d;
+    try { d = await must(11, [since & 255, since >> 8 & 255, since >> 16 & 255, since >>> 24, from]); } catch (e) { await new Promise((ok) => setTimeout(ok, 500)); continue; }
+    const g = (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0, next = d[4];
+    let k = 5;
+    while (k + 3 <= d.length) { const y = d[k], n = d[k + 1] | d[k + 2] << 8; if (y < 240) scrRow(y, d.subarray(k + 3, k + 3 + n)); k += 3 + n; }
+    if (k > 5 && !scrPaint) { scrPaint = true; requestAnimationFrame(scrDraw); }
+    if (next >= 240) { since = g; from = 0; } else from = next;
+    await new Promise((ok) => setTimeout(ok, Math.max(0, (k > 5 ? 15 : 80) - (performance.now() - t0))));   /* (a breath between asks, a longer one when nothing changed) */
+  }
+}
+function screen(on) {
+  if (!on === $("screen").hidden) return;
+  if (on && proto < 5) return say("Ce firmware n'envoie pas son écran : installe la dernière version de TAWA.", 1);
+  $("screen").hidden = !on;
+  scrOn = on;
+  if (on) {
+    fb.fill(0); scrDraw();
+    deckAt = $("deck").nextElementSibling; $("screen").querySelector("aside .bar").after($("deck"));
+    scrPull(); drawDeck();
+  } else deckAt.before($("deck"));
+}
+function drawScrList() {   /* (the next few of the list, a click picks one) */
+  if ($("screen").hidden) return;
+  const r = rows(), i = r.findIndex((t) => t.id === selId), L = $("scr-list");
+  $("scr-state").textContent = $("state").textContent;
+  L.textContent = "";
+  r.slice(i + 1, i + 7).forEach((t) => {
+    const li = document.createElement("li"); li.textContent = t.name;
+    const m = document.createElement("small"); m.textContent = metaOf(unhex(t.t), t.bpm).split(" · ").slice(0, 2).join(" · "); li.append(m);
+    li.onclick = () => { selId = t.id; draw(); }; L.append(li);
+  });
+}
 function stage(on) {
   $("stage").hidden = !on;
   if (on) { document.documentElement.requestFullscreen?.().catch(() => {}); keepAwake(); drawDeck(); }
@@ -1205,6 +1280,8 @@ function stage(on) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
 function step(d) { const r = rows(), i = r.findIndex((t) => t.id === selId), j = Math.max(0, Math.min(r.length - 1, i + d)); if (r[j]) { selId = r[j].id; draw(); document.querySelector("tr.sel")?.scrollIntoView({ block: "nearest" }); } }
 $("stagebtn").onclick = () => stage(true);
+$("scrbtn").onclick = () => screen(true);
+$("scr-exit").onclick = () => screen(false);
 $("trainbtn").onclick = trainToggle;
 $("st-exit").onclick = () => stage(false);
 $("st-send").onclick = () => play(cur());
@@ -1220,6 +1297,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.closest("input,textarea,select,dialog") || e.ctrlKey || e.metaKey || e.altKey) { if (e.key === "Escape" && e.target.id === "q") e.target.blur(); return; }
   if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); step(e.key === "ArrowDown" ? 1 : -1); }
   else if (e.key === "Escape" && !$("stage").hidden) stage(false);
+  else if (e.key === "Escape" && !$("screen").hidden) screen(false);
   else if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); play(cur()); }
   else if (e.key === "d" || e.key === "D") play(cur(), true);
   else if ((e.key === "c" || e.key === "C") && out) capture();

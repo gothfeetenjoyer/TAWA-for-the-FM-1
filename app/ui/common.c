@@ -70,6 +70,31 @@ static uint32_t ui_blits;                /* LOAF BREAKER: the strips sent to the
 /* LOAF BREAKER: what each screen row shows, as a hash of its pixels (0: not known): a full-width strip sends only its
  * rows that changed (none: nothing sent). A narrower strip, a fill, a page's whole redraw forget the rows they touch */
 static uint32_t row_h[240];
+/* TAWA: the screen for the PC's page (main.c set_sysex SCREEN): while the page looks (scr.t, its last ask: 6 s), a
+ * copy of what goes to the screen (the panel's byte order) and each row's version (scr.g the last): the page takes the
+ * rows changed since its last pass, a few at a time, at its own pace. fm1-base's mirror pushes every change instead and,
+ * with TAWA's textures, never gets past the top rows that move */
+#define SCR_IDLE_MS 6000u
+static struct {
+    uint16_t fb[240u * 240u];
+    uint32_t ver[240], g, t;
+    uint8_t on;
+    uint8_t out[1024];
+} scr PLAT_POOL;
+static void scr_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
+{
+    uint32_t r;
+    if (!scr.on)
+        return;
+    if (plat_ms() - scr.t > SCR_IDLE_MS) {   /* (the page gone: nothing copied) */
+        scr.on = 0u;
+        return;
+    }
+    for (r = 0; r < h && y + r < 240u; r++) {
+        memcpy(scr.fb + (y + r) * 240u + x, px + r * stride, (x + w > 240u ? 240u - x : w) * 2u);
+        scr.ver[y + r] = ++scr.g;
+    }
+}
 static void rows_forget(uint32_t y, uint32_t h)
 {
     uint32_t i;
@@ -81,6 +106,7 @@ static void rows_send(uint32_t x, uint32_t y)
     uint32_t r, r0 = cv_h, r1 = 0u, i;
     if (x || cv_w != 240u) {             /* (a narrow one: sent, its rows no longer known) */
         rows_forget(y, cv_h);
+        scr_rows(x, y, cv_w, cv_h, cv_px, cv_w);
         ui_blits++;
         cv_blit(x, y);
         return;
@@ -100,6 +126,7 @@ static void rows_send(uint32_t x, uint32_t y)
     if (r0 < r1) {
         ui_blits++;
         lcd_blit(x, y + r0, 240u, r1 - r0, cv_px + r0 * 240u);
+        scr_rows(0u, y + r0, 240u, r1 - r0, cv_px + r0 * 240u, 240u);
     }
 }
 /* TAWA, "La chair qui danse" (art_data.h, tools/make_tawa_art.py, from the player's photos): every pixel a page
@@ -246,6 +273,14 @@ static void scr_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     rows_forget(y, h);                   /* (the rows it covers no longer known) */
     lcd_fill(x, y, w, h, c);
+    if (scr.on && x < 240u) {            /* (TAWA: the page's copy too) */
+        uint32_t r, i;
+        for (r = y; r < y + h && r < 240u; r++) {
+            for (i = x; i < x + w && i < 240u; i++)
+                scr.fb[r * 240u + i] = (uint16_t)(c >> 8 | c << 8);
+            scr.ver[r] = ++scr.g;
+        }
+    }
 }
 #define lcd_fill scr_fill
 

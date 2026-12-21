@@ -204,6 +204,13 @@ veux.
     joue et pas encore joué, et compte les mesures jusqu'à la prochaine phrase (toutes les 8 mesures depuis PLAY). Tu
     l'envoies quand tu veux ; la page dit s'il est tombé sur la phrase et tient le score (sons passés, sur la phrase,
     même tonalité), puis en propose un autre. L'enregistrement (● REC) se lance avec, pour réécouter tes enchaînements.
+26. **📺 Écran** (en haut) : l'écran du FM-1 en direct, en grand, avec à côté le son en cours (ses états), le
+    suivant, Envoyer, Au drop, les variantes et les sons d'après de la liste (un clic en choisit un). Échap ou ✕ Quitter
+    pour revenir. La page prend l'image à son rythme, ligne par ligne, seulement quand le FM-1 a de la place pour
+    l'envoyer : le son et le FM-1 ne ralentissent pas. L'image entière arrive en 3 ou 4 secondes ; ensuite un texte ou
+    une valeur qui change arrive presque tout de suite, mais la grande forme d'onde ne se met à jour qu'environ une fois
+    par seconde (le câble MIDI ne peut pas faire plus sans gêner le reste). Si tu
+    synchronises FL Studio sur l'horloge MIDI du FM-1, ferme l'écran pendant que tu enregistres.
 
 Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port
 MIDI du FM-1 dans FL Studio (le son USB, lui, continue de marcher).
