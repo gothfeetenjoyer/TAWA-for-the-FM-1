@@ -3844,8 +3844,39 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
  * (DROP_BARS's index + 1, 0 DROP's), the track, its name}: DROP's settings untouched; (3:) when 2, a glide: in its
  * last u[4] bars (0 all) the macros and the SYNTH page drift to the track's, the energy a step a bar line, then it is
  * in on its bar line; NOW's last byte: the glide (1 armed, 2 on); 8 SCENE {energy, acid, bass, mutation, flags (bits 0
- * acid off, 1 bass off), the 8 fine settings, the LFO's depth}: the track playing as it is, its seed kept. Answers F0 7D 43 48 0x70|CMD CODE
+ * acid off, 1 bass off), the 8 fine settings, the LFO's depth}: the track playing as it is, its seed kept; (4:) 9 KIT
+ * -> {1, the drums the player's (not the generator's as it left them), the drums (TF_KITD: tf_kit_get), the kick
+ * (kick_t as it is), its synth (KS_N)}; 10 HOLD {what (bit 0 the drums, 1 the kick), the drums, the kick, its synth}:
+ * with the next PLAY / QUEUE's track, in with its drums (the kick made safe, its volume kept). Answers F0 7D 43 48 0x70|CMD CODE
  * DATA F7, CODE 0 done, 2 out of place. Any time: no flash written here */
+static void set_kit_reply(void)         /* (4: KIT: the drums, mine or the generator's, and the kick) */
+{
+    uint8_t o[2u + TF_KITD + sizeof(kick_t) + KS_N];
+    const pat_t *p = &pats.p[set.pattern % NPAT];
+    uint32_t b, own = !tf_drums_mine();
+    for (b = 0; b < 4u; b++)             /* (a kick other than four to the floor: programmed too) */
+        own |= kick_bar(p, b) != 0x1111u;
+    o[0] = 1u;
+    o[1] = (uint8_t)own;
+    tf_kit_get(o + 2);
+    memcpy(o + 2u + TF_KITD, &set.kick, sizeof(kick_t));
+    memcpy(o + 2u + TF_KITD + sizeof(kick_t), set.ksyn, KS_N);
+    cu_reply(0x39u, 0u, o, sizeof o);
+}
+static int set_hold(const uint8_t *u, uint32_t len)   /* (4: HOLD {what, the drums, the kick, its synth}) */
+{
+    if (len < 1u + TF_KITD + sizeof(kick_t) + KS_N) {
+        cu_reply(0x3Au, 2u, 0, 0u);
+        return 1;
+    }
+    memcpy(tg.kit.d, u + 1, TF_KITD);
+    memcpy(&tg.kit.k, u + 1 + TF_KITD, sizeof(kick_t));
+    memcpy(tg.kit.ks, u + 1 + TF_KITD + sizeof(kick_t), KS_N);
+    tf_kick_sane(&tg.kit.k, tg.kit.ks);
+    tg.kit.arm = u[0] & 3u;
+    cu_reply(0x3Au, 0u, 0, 0u);
+    return 1;
+}
 #define TF_GEN_VER 1u                    /* (a change in what a seed plays: gate it on a bit of the track, TS_KIND's 6-7
                                           * free, so the PC's saved tracks keep their sound) */
 static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
@@ -3866,7 +3897,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[6] = (uint8_t)(set.tempo_x10 >> 8);
         r[7] = (uint8_t)m;
         r[8] = (uint8_t)(m >> 8);
-        r[9] = 3u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; r[0]
+        r[9] = 4u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
+                                          * and HOLD; r[0]
                                           * stays 1 for the pages that check it) */
         cu_reply(0x31u, 0u, r, 10u);
         return 1;
@@ -3911,6 +3943,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
             tg.nx.on = 0u;
         tg.pc.on = 0u;
         tg.gl.on = 0u;
+        tg.kit.pc = tg.kit.arm;          /* (4: the drums and kick HOLD sent before it, if any) */
+        tg.kit.arm = 0u;
         if (u[0] == 2u && playing_now() && n >= 2u) {   /* (3: a glide, its last u[4] bars (0: all of them)) */
             tg.pc.at = (uint16_t)(tg.barn + n);
             tg.pc.on = 2u;
@@ -3937,6 +3971,10 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
             app_say("ON THE DROP", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
         }
         cu_reply(0x30u | cmd, 0u, 0, 0u);
+        return 1;
+    }
+    if (cmd == 9u) {                     /* (4: KIT) */
+        set_kit_reply();
         return 1;
     }
     if (cmd == 8u && len >= 5u + TFX_N + 1u) {   /* (3: SCENE {energy, acid, bass, mutation, flags (acid off, bass off),
@@ -4005,6 +4043,12 @@ int app_sysex(const uint8_t *p, uint32_t n)
         ui.redraw |= RG_ALL;
         len = unpack7(p + 4, n - 4u > 700u ? 700u : n - 4u, u);
         return kit_sysex(cmd, u, len);
+    }
+    if (z == 3u && cmd == 10u) {         /* (TAWA: HOLD, a drum kit's size: as zone 2, in the canvas) */
+        lcd_sync();
+        ui.idle_t = plat_ms();
+        ui.redraw |= RG_ALL;
+        return set_hold(u, unpack7(p + 4, n - 4u > 700u ? 700u : n - 4u, u));
     }
     if (z == 3u) {                       /* (TAWA: the PC's set page) */
         uint8_t b[64];

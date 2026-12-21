@@ -5,18 +5,18 @@ const port = process.argv[2] || '8766', shots = process.argv[3] || '', url = `ht
 let fails = 0;
 const ok = (c, what) => { console.log((c ? 'ok   ' : 'FAIL ') + what); if (!c) fails++; };
 
-/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), SCENE and the glide (level 3), what it plays in `fm.b`; its bar clock moved
+/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), SCENE and the glide (level 3), KIT and HOLD (level 4: fm.kd, fm.kk, fm.mine), what it plays in `fm.b`; its bar clock moved
    by the test (fm.bars(n)); fm.real: a drop waits for its build (else a sound sent is in at once, as the older checks
    expect); every frame the page sent in fm.raw (replayed in the simulator by run.sh) */
 function fake() {
   const pack7 = (b) => { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...g.map((x) => x & 127)); } return o; };
   const unpack7 = (s) => { const o = []; for (let i = 0; i < s.length; i += 8) for (let j = 1; j < 8 && i + j < s.length; j++) o.push(s[i + j] | (s[i] >> (j - 1) & 1) << 7); return o; };
   const DB = [0, 1, 2, 4, 8];
-  const fm = window.fm = { level: 3, gl: 0, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
+  const fm = window.fm = { level: 4, gl: 0, mine: 0, kd: Array(233).fill(0), kk: Array(144).fill(0), arm: null, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
   const inp = { name: 'TAWA FM-1', onmidimessage: null };
   const answer = (cmd, code, data) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from([0xf0, 0x7d, 0x43, 0x48, 0x70 | cmd, code, ...pack7(data), 0xf7]) }), 3);
   const left = () => (fm.pend ? fm.pend.at - fm.barn : 0);
-  const land = () => { fm.gl = 0; fm.b = fm.pend.b; if (fm.pend.bpm) fm.tempo = fm.pend.bpm; fm.pend = null; fm.pc = 0; };
+  const land = () => { const k = fm.pend.kit; if (k) { if (k[0] & 1) { fm.kd = k.slice(1, 234); fm.mine = 1; } fm.kk = k.slice(234, 378); } fm.gl = 0; fm.b = fm.pend.b; if (fm.pend.bpm) fm.tempo = fm.pend.bpm; fm.pend = null; fm.pc = 0; };
   fm.bars = (n) => { for (let i = 0; i < n; i++) { fm.barn++;
     if (fm.pc === 2 && left() <= 1) land(); else if (fm.pc === 3 && left() <= fm.pend.bb + 1) fm.pc = 1; else if (fm.pc === 1 && left() <= 1) land(); } };
   const out = { name: 'TAWA FM-1', state: 'connected', send(d) {
@@ -26,7 +26,7 @@ function fake() {
     else if (cmd === 2) answer(2, 0, [...fm.b, fm.tempo & 255, fm.tempo >> 8, ...(fm.level >= 2 ? [fm.barn & 255, fm.barn >> 8, fm.step, fm.pc === 1 ? 2 : 0, fm.pc, Math.max(0, left()), ...(fm.level >= 3 ? [fm.gl] : [])] : [])]);
     else if (cmd === 7 && fm.level >= 2) {
       const p = { b: u.slice(6, 34), bpm: u[1] | u[2] << 8, bb: DB[u[5] ? u[5] - 1 : 3] }, n = u[3];
-      fm.pend = p; fm.sentQ = u;
+      fm.pend = p; fm.sentQ = u; p.kit = fm.arm; fm.arm = null;
       if (u[0] !== 1 && n <= 1) land();
       else if (u[0] !== 1) { p.at = fm.barn + n; fm.pc = 2; fm.gl = u[0] === 2 ? 1 : 0; }
       else if (!fm.real) land();
@@ -34,6 +34,8 @@ function fake() {
       else { p.at = fm.barn + 1 + p.bb; fm.pc = 1; }
       answer(7, 0, []);
     }
+    else if (cmd === 9 && fm.level >= 4) answer(9, 0, [1, fm.mine, ...fm.kd, ...fm.kk]);
+    else if (cmd === 10 && fm.level >= 4) { fm.arm = u; answer(10, u.length >= 378 ? 0 : 2, []); }
     else if (cmd === 8 && fm.level >= 3) { [1, 2, 3, 4].forEach((j, i) => (fm.b[j] = u[i])); fm.b[7] = fm.b[7] & ~3 | u[4] & 3;
       for (let i = 0; i < 8; i++) fm.b[16 + i] = u[5 + i]; fm.b[25] = u[13]; answer(8, 0, []); }
     else if (cmd === 3) { fm.b = u.slice(3, 31); if (u[1] | u[2] << 8) fm.tempo = u[1] | u[2] << 8; answer(3, 0, []); }
@@ -347,8 +349,52 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await s8.evaluate(() => fm.bars(8)); await s8.waitForTimeout(900);
   ok(await s8.evaluate(() => fm.b[8] === 2 && fm.gl === 0) && (await s8.textContent('#nowname')) === 'Suite', 'Suite in');
   ok(await s8.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).history.pop().mode) === 'glide', 'noted as a glide');
-  require('fs').writeFileSync(process.env.FRAMES || '/tmp/frames.txt', frames.concat(await s8.evaluate(() => fm.raw)).join('\n') + '\n');
+  frames.push(...await s8.evaluate(() => fm.raw));
   await c8.close();
+
+  /* session 6: the player's drums and kick kept with a sound, sent with it; training */
+  const c9 = await b.newContext(); await c9.addInitScript(fake);
+  const s9 = await c9.newPage(); s9.on('pageerror', (e) => errs.push(e.message)); s9.on('dialog', (d) => d.accept());
+  await s9.goto(url); await s9.click('#connect'); await s9.waitForSelector('#state.on');
+  await s9.evaluate(() => { fm.mine = 1; fm.kd[17] = 0x55; fm.kk[17] = 77; });
+  const cap9 = async (sd, n, kit) => { await seed(s9, sd); await s9.click('#capture'); await s9.fill('#f-name', n); if (kit !== undefined) await s9.setChecked('#f-kit', kit); await s9.click('#f-ok'); await s9.waitForTimeout(80); };
+  await seed(s9, 0x401); await s9.click('#capture'); await s9.waitForSelector('#dlg[open]');
+  ok(await s9.isVisible('#f-kitl') && await s9.isChecked('#f-kit'), 'the capture offers the drums and the kick, ticked');
+  await s9.fill('#f-name', 'Avec kit'); await s9.click('#f-ok'); await s9.waitForTimeout(80);
+  await cap9(0x402, 'Sans kit', false);
+  await seed(s9, 0x403); await s9.click('#capture'); await s9.waitForSelector('#dlg[open]');
+  ok(!await s9.isChecked('#f-kit'), 'the choice remembered'); await s9.click('#dlg button[value="cancel"]'); await s9.waitForTimeout(50);
+  await s9.evaluate(() => (fm.mine = 0));
+  await cap9(0x403, 'Kick seul', true);
+  const k9 = await s9.evaluate(() => Object.fromEntries(JSON.parse(localStorage.getItem('tawa-sets-v1')).tracks.map((t) => [t.name, t.kit || null])));
+  ok(k9['Avec kit'].d.length === 466 && k9['Avec kit'].k.length === 288 && k9['Avec kit'].d.slice(34, 36) === '55' && k9['Avec kit'].k.slice(34, 36) === '4d', 'the drums (the player\'s) and the kick kept');
+  ok(!k9['Sans kit'] && k9['Kick seul'] && !k9['Kick seul'].d, 'none unticked; the generator\'s drums not kept, the kick is');
+  await s9.evaluate(() => { fm.kd = Array(233).fill(0); fm.kk = Array(144).fill(0); });
+  await s9.locator('tbody tr', { hasText: 'Avec kit' }).locator('td.nm').click();
+  ok((await s9.textContent('#nextmeta')).includes('ta batterie, ton kick'), 'the next one says it carries them');
+  await s9.click('#send'); await s9.waitForTimeout(300);
+  const hs = await s9.evaluate(() => { const i = fm.sent.map((x) => x[0]).lastIndexOf(7); return [fm.sent[i - 1][0], fm.sent[i - 1][1]]; });
+  ok(hs[0] === 10 && hs[1] === 3 && await s9.evaluate(() => fm.kd[17] === 0x55 && fm.kk[17] === 77), 'HOLD sent just before it, the drums and the kick in with it: ' + hs);
+  await s9.locator('tbody tr', { hasText: 'Sans kit' }).locator('td.nm').click(); await s9.click('#send'); await s9.waitForTimeout(300);
+  ok(await s9.evaluate(() => fm.sent[fm.sent.length - 2][0] !== 10), 'a sound without: no HOLD');
+  /* training: all in D, a phrase every 8 bar lines */
+  for (const [sd, n] of [[0x404, 'T1'], [0x405, 'T2'], [0x406, 'T3']]) await cap9(sd, n);
+  await s9.evaluate(() => { fm.barn = 6; }); await s9.waitForTimeout(900);
+  await s9.click('#trainbtn'); await s9.waitForTimeout(300);
+  const tg = await s9.textContent('#nextname');
+  ok(['T1', 'T2', 'T3', 'Kick seul'].includes(tg) && await s9.getAttribute('#trainbtn', 'aria-pressed') === 'true', 'training: a sound not played yet picked: ' + tg);
+  ok((await s9.textContent('#train')).includes('Prochaine phrase dans 2 mesures'), 'the phrase counted: ' + await s9.textContent('#train'));
+  await s9.evaluate(() => { fm.barn = 7; }); await s9.click('#send'); await s9.waitForTimeout(1200);
+  const tx = await s9.textContent('#train'), tg2 = await s9.textContent('#nextname');
+  ok(tx.startsWith('✓ Sur la phrase') && tx.includes('1 son · 1/1 sur la phrase · 1/1 même tonalité') && tg2 !== tg && tg2 !== 'Avec kit', 'in on the phrase, scored, the next picked: ' + tx + ' / ' + tg2);
+  if (shots) await s9.locator('#deck').screenshot({ path: shots + '/sets_entrainement.png' });
+  await s9.evaluate(() => { fm.barn = 9; }); await s9.click('#send'); await s9.waitForTimeout(1200);
+  ok((await s9.textContent('#train')).startsWith('✗ À côté') && (await s9.textContent('#train')).includes('2 sons · 1/2'), 'beside it: ' + await s9.textContent('#train'));
+  await s9.click('#trainbtn'); await s9.waitForTimeout(100);
+  ok(await s9.locator('#train').isHidden(), 'training off');
+  frames.push(...await s9.evaluate(() => fm.raw));
+  require('fs').writeFileSync(process.env.FRAMES || '/tmp/frames.txt', frames.join('\n') + '\n');
+  await c9.close();
   /* an older TAWA (level 1): PLAY as before, no chain */
   const c5 = await b.newContext(); await c5.addInitScript(fake);
   const s5 = await c5.newPage(); s5.on('pageerror', (e) => errs.push(e.message));

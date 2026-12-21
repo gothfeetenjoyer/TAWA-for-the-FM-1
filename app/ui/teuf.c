@@ -10,6 +10,7 @@
 /* AUTO DROP: off, every 32, 64, 128 bars; PARTY: every 64, every other drop a new track, a new track at power on */
 #define TF_PARTY 4u
 #define TF_FAV 0xA5u
+#define TF_KITD 233u                    /* (TAWA: the drums as the PC keeps them, tf_kit_get) */
 static const uint8_t TF_AUTO_BARS[5] = {0u, 32u, 64u, 128u, 64u};
 static const char *const TF_AUTO_NAME[5] = {"OFF", "32 BARS", "64 BARS", "128 BARS", "PARTY"};
 static const char *const TF_KEY_NAME[12] = {"A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"};
@@ -69,6 +70,14 @@ static struct {
         uint8_t on, bars, fe, fa, fb, fm;
         int8_t fs[TFX_N + 1];            /* (the fine settings, then the LFO's depth) */
     } gl;
+    struct {                             /* (TAWA, protocol 4: the player's drums and kick, KIT in main.c: held for the
+                                          * next PLAY / QUEUE (arm), the PC's track's (pc), in with its drums (due); bit 0
+                                          * the drums, 1 the kick) */
+        uint8_t arm, pc, due;
+        uint8_t d[TF_KITD];
+        kick_t k;
+        int8_t ks[KS_N];
+    } kit;
 } tg PLAT_POOL;                          /* (the FM-1's pool: zeroed at the start, its RAM nearly full) */
 
 static void tf_defaults(void)
@@ -234,11 +243,96 @@ static void tf_gen(int force)
     tf_pattern(TF_ACID, &tg.base[TF_ACID]);
     tg.drums_due = force ? 2u : 1u;
 }
+/* TAWA (protocol 4): the drums of the pattern playing as the PC keeps them (TF_KITD bytes): its lengths, each drum's
+ * four bars, its steps' HITS / COND / NUDGE (stepb), the open hats, the kick's notes two a byte, each drum's HITS */
+static void tf_kit_get(uint8_t *o)
+{
+    uint32_t pi = set.pattern % NPAT, d, b, i, k = 0u;
+    const pat_t *p = &pats.p[pi];
+    o[k++] = PAT_LEN(p);
+    for (d = 0; d < NDRUMS; d++)
+        for (b = 0; b < 4u; b++) {
+            uint32_t m = drum_bar(p, d, b);
+            o[k++] = (uint8_t)m;
+            o[k++] = (uint8_t)(m >> 8);
+        }
+    for (d = 0; d < NDRUMS; d++)
+        for (i = 0; i < (d == DR_KICK ? 64u : 32u); i++)
+            o[k++] = *stepb(pi, d, i);
+    for (i = 0; i < 4u; i++)
+        o[k + i] = 0u;
+    for (i = 0; i < 32u; i++)
+        o[k + i / 8u] = (uint8_t)(o[k + i / 8u] | (hat_open(pi, i) ? 1u : 0u) << (i & 7u));
+    k += 4u;
+    for (i = 0; i < 64u; i += 2u)
+        o[k++] = (uint8_t)(((uint32_t)kick_note(p, i) & 15u) | ((uint32_t)kick_note(p, i + 1u) & 15u) << 4);
+    for (d = 0; d < NDRUMS; d++)
+        o[k++] = pats.hits[pi][d];
+}
+static void tf_kit_put(const uint8_t *o)   /* (into the pattern playing: the player's from now, the generator's left out) */
+{
+    uint32_t pi = set.pattern % NPAT, d, b, i, k = 0u;
+    pat_t *p = &pats.p[pi];
+    PAT_LEN(p) = o[k++];
+    for (d = 0; d < NDRUMS; d++)
+        for (b = 0; b < 4u; b++, k += 2u)
+            drum_bar_set(p, d, b, (uint32_t)o[k] | (uint32_t)o[k + 1u] << 8);
+    for (d = 0; d < NDRUMS; d++)
+        for (i = 0; i < (d == DR_KICK ? 64u : 32u); i++)
+            *stepb(pi, d, i) = o[k++];
+    for (i = 0; i < 32u; i++)
+        hat_open_set(pi, i, o[k + i / 8u] >> (i & 7u) & 1u);
+    k += 4u;
+    for (i = 0; i < 64u; i += 2u, k++) {
+        kick_note_set(p, i, (int32_t)(o[k] & 15u) - (o[k] & 8u ? 16 : 0));
+        kick_note_set(p, i + 1u, (int32_t)(o[k] >> 4) - (o[k] & 0x80u ? 16 : 0));
+    }
+    for (d = 0; d < NDRUMS; d++)
+        pats.hits[pi][d] = o[k + d] > 4u ? 4u : o[k + d];
+    pat_lanes_out();
+    tg.pat_seen = set.pattern;
+    tg.ckick = 0u;
+    tg.dpat = 0u;                        /* (the player's: the generator's variations keep off them) */
+}
+static float tf_01(float x) { return x >= 0.0f ? (x > 1.0f ? 1.0f : x) : 0.0f; }   /* (NaN: 0) */
+static void tf_kick_sane(kick_t *k, int8_t *ks)   /* (a kick from the PC: each of its settings in its range) */
+{
+    uint32_t i, j;
+    for (i = 0; i < KICK_LAYERS; i++) {
+        kick_layer_t *l = &k->l[i];
+        l->level = tf_01(l->level);
+        l->pitch = tf_01(l->pitch);
+        l->decay = tf_01(l->decay);
+        l->tone = tf_01(l->tone);
+        l->fa = tf_01(l->fa);
+        l->fb = tf_01(l->fb);
+        l->wet = tf_01(l->wet);
+        l->fx = (uint8_t)(l->fx % KICK_FX);
+        for (j = 0; j < 3u; j++)         /* (TERROR, TERROR 2, SCREECH 0 .. 100; TERROR's TYPE; the rest -50 .. +50) */
+            l->rsv[j] = (uint8_t)(!j && i != KL_GRIT ? (l->rsv[j] > 100u ? 100u : l->rsv[j])
+                                  : j == 2u && i == KL_GRIT ? l->rsv[j] % KICK_T_TYPES
+                                  : (uint8_t)clamp((int8_t)l->rsv[j], -50, 50));
+    }
+    k->intensity = tf_01(k->intensity);
+    for (i = 0; i < KS_N; i++)
+        ks[i] = (int8_t)(i == KS_TUNE ? clamp(ks[i], -12, 12) : clamp(ks[i], -50, 50));
+}
 static void tf_drums_due(void)
 {
-    if (tg.drums_due == 2u)
-        tf_drums_out(&tg.dbase);
-    else
+    if (tg.drums_due == 2u) {
+        if (tg.kit.due & 1u)             /* (TAWA: the PC's track's own drums, with it) */
+            tf_kit_put(tg.kit.d);
+        else
+            tf_drums_out(&tg.dbase);
+        if (tg.kit.due & 2u) {           /* (and its kick, the volume kept) */
+            float v = set.kick.volume;
+            set.kick = tg.kit.k;
+            set.kick.volume = v;
+            memcpy(set.ksyn, tg.kit.ks, sizeof set.ksyn);
+            changed_kick();
+        }
+        tg.kit.due = 0u;
+    } else
         tf_drums_auto(&tg.dbase);
     tg.drums_due = 0u;
 }
@@ -354,6 +448,8 @@ static void tf_sane(uint8_t *k, int8_t *ks)
 static void tf_pc_go(void)               /* (the PC's track in: as a saved one, with its tempo) */
 {
     tg.pc.on = 0u;
+    tg.kit.due = tg.kit.pc;              /* (its drums and kick: in with its drums, tf_drums_due) */
+    tg.kit.pc = 0u;
     tf_put(tg.pc.k, tg.pc.ks, 1);
     if (tg.pc.bpm && !ext_active()) {
         set.tempo_x10 = tg.pc.bpm;
@@ -756,10 +852,10 @@ static void tf_poll(void)
     tg.bar = bar;
     if (tg.gl.on)
         tf_glide(&st, 1);
-    if (tg.pc.on >= 2u)
-        tf_pc_due();
     if (tg.drums_due && !tg.fill)        /* (just past a bar line) */
         tf_drums_due();
+    if (tg.pc.on >= 2u)                  /* (after: the PC's track's drums on its own bar line, with its patterns) */
+        tf_pc_due();
     if (tg.nx.on == 2u && build_p < 0.0f && !build_wait)   /* (NEW TRACK: its key with its patterns, on the bar line) */
         tf_land();
     if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && set2.tf[TS_MUT] && build_p < 0.0f) {

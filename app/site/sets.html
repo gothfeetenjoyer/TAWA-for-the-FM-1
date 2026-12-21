@@ -154,6 +154,9 @@ dialog select{width:100%}
 #stage .count{font-size:clamp(24px,6vw,44px)}
 #recbtn[aria-pressed=true]::before{background:var(--rust);box-shadow:none}
 #recbtn[aria-pressed=true]{color:var(--bone)}
+#trainbtn[aria-pressed=true]{color:var(--b1)}
+#trainbtn[aria-pressed=true]::before{background:var(--bile);box-shadow:none}
+#train{color:var(--pus);font-weight:700}
 svg.pk{width:48px;height:18px;vertical-align:middle;margin-left:8px;cursor:pointer;background:var(--b0)}
 svg.pk rect{fill:var(--flesh)}
 .recs{display:flex;flex-direction:column;gap:14px}
@@ -199,6 +202,7 @@ svg.pk rect{fill:var(--flesh)}
   <span id="state" class="t">FM-1 pas connecté</span>
   <button id="connect" class="bile">Connecter le FM-1</button>
   <button id="recbtn" class="ghost" aria-pressed="false" title="Enregistrer ce qui sort du FM-1 (son USB), avec un repère à chaque son envoyé">● REC</button>
+  <button id="trainbtn" class="ghost" aria-pressed="false" title="Le site te propose un son compatible pas encore joué : envoie-le sur une fin de phrase">🎯 Entraînement</button>
   <button id="stagebtn" class="ghost" title="Plein écran pour le live : le son en cours, le suivant, deux gros boutons">Scène</button>
 </header>
 
@@ -215,6 +219,7 @@ svg.pk rect{fill:var(--flesh)}
     <div class="name" id="nextname">Rien de choisi</div>
     <div class="meta" id="nextmeta">Choisis un son dans la liste.</div>
     <div class="count" id="count" aria-live="polite"></div>
+    <div class="meta" id="train" hidden></div>
     <div class="row">
       <button id="send" class="big" disabled>▶ Envoyer <kbd>Entrée</kbd></button>
       <button id="senddrop" class="big ghost" disabled>⚡ Au drop <kbd>D</kbd></button>
@@ -304,6 +309,7 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
   <div class="fl" role="radiogroup" aria-label="Couleur">Couleur<span class="sw" id="f-col"></span></div>
   <label>Note<textarea id="f-note" rows="2" maxlength="300"></textarea></label>
   <label class="chk" id="f-prevl"><input type="checkbox" id="f-prev"> Garder un aperçu sonore (8 s)</label>
+  <label class="chk" id="f-kitl" hidden><input type="checkbox" id="f-kit"> Garder ta batterie SEQ et ton kick avec ce son</label>
   <div class="row"><button value="ok" id="f-ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
 </form></dialog>
 
@@ -311,6 +317,7 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
 <script>
 "use strict";
 /* the FM-1's side: app/ui/main.c set_sysex. A sound: set2.tf's 16 bytes then set2.syn's 12 (TS_*, SY_*) */
+const KD = 233;   /* (4: KIT's drums; then the kick and its synth, 144 bytes: main.c set_kit_reply) */
 const TL = 28, KEY = ["A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"], GROOVE = ["AUTO", "ROLL", "OFFBEAT", "GALLOP", "BOUNCE"];
 const ACID = ["303", "RAVE FOLD", "FM LEAD", "SUPERSAW"], BASS = ["SYNTH", "REESE", "FM BASS"], KICK = ["synthé", "HARDTEK", "TEKNO A", "KICKBASS D#", "BOUNCE F#"];
 const T = { ENERGY: 1, ACID: 2, BASS: 3, MUT: 4, ROOT: 5, STYLE: 6, FLAGS: 7, SEED0: 8, SEED1: 9, TA: 11, TB: 12, TD: 13, KIND: 14, SMP: 15 };
@@ -411,14 +418,14 @@ async function connect() {
     draw();
   } catch (e) { out = inp = null; say(e.message || String(e), 1); }
 }
-function lost() { out = inp = null; now = null; auto = chain = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = true; drawDeck(); }
+function lost() { out = inp = null; now = null; auto = chain = train = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = true; drawDeck(); }
 async function poll() {
   if (!out || waiting) return;
   try {
     setNow(await must(2));
     const sig = now.b[T.ROOT] + "/" + now.bpm;
     if (sig !== nowSig && compatF && !($("q") && $("q").matches(":focus"))) { nowSig = sig; drawList(); } else nowSig = sig;
-    drawDeck(); markLive(); autoStep();
+    trainStep(); drawDeck(); markLive(); autoStep();
   } catch (e) { /* next time */ }
 }
 /* NOW: the sound, the tempo, (2:) the clock: the bar lines since PLAY, the step (0xFF stopped), the build, the PC's
@@ -453,12 +460,16 @@ function rows() {
 async function capture() {
   try {
     const d = await must(2), b = d.slice(0, TL), bpm = (d[TL] | d[TL + 1] << 8) / 10, i = info(b), old = findTrack(b);
+    const k = proto >= 4 ? await must(9) : null;   /* (4: its drums, when they're the player's, and its kick) */
     $("f-prevl").hidden = !navigator.mediaDevices; $("f-prev").checked = localStorage.getItem(PREV) === "1";
+    $("f-kitl").hidden = !k; $("f-kit").checked = localStorage.getItem(KIT) !== "0";
     const r = await ask("Garder ce son", { name: (old && !changed(unhex(old.t), b) ? old.name + " (bis)" : `Son ${db.tracks.length + 1} — ${i.key} ${i.groove}`), bpm, note: "", tags: old ? old.tags : [], color: old ? old.color : 0 });
-    const wantPrev = !$("f-prevl").hidden && $("f-prev").checked; $("f-prevl").hidden = true;
+    const wantPrev = !$("f-prevl").hidden && $("f-prev").checked, wantKit = k && $("f-kit").checked; $("f-prevl").hidden = $("f-kitl").hidden = true;
     if (!r) return;
     localStorage.setItem(PREV, wantPrev ? "1" : "0");
+    if (k) localStorage.setItem(KIT, wantKit ? "1" : "0");
     const t = { id: uid(), ...r, t: hex(b), gen, added: new Date().toISOString() };
+    if (wantKit) t.kit = { k: hex(k.slice(2 + KD)), ...(k[1] ? { d: hex(k.slice(2, 2 + KD)) } : {}) };
     if (wantPrev) setTimeout(() => preview(t), 0);
     db.tracks.unshift(t);
     if (view.startsWith("pl:") && !plOf(view.slice(3)).rules) plOf(view.slice(3)).items.push(t.id);
@@ -480,12 +491,15 @@ async function play(t, drop, x = {}) {
   const n = glide ? Math.max(2, x.in || o.gl || 4) : x.in || 0;
   try {
     const bpm = bpmOf(t);
+    if (proto >= 4 && t.kit) await must(10, [(t.kit.d ? 1 : 0) | 2, ...(t.kit.d ? unhex(t.kit.d) : Array(KD).fill(0)), ...unhex(t.kit.k)]);   /* (held: in with it) */
     if (proto >= 2) await must(7, [glide ? 2 : drop ? 1 : 0, bpm & 255, bpm >> 8, Math.min(255, n), glide ? o.gl || 4 : drop ? o.ds || 0 : 0, drop ? o.db || 0 : 0, ...unhex(t.t), ...nameBytes(t.name)]);
     else await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
     if (proto >= 2) {                  /* its bar line, as the FM-1 counts it */
       setNow(await must(2));
       const c = now.c;
-      chain = pid && c && c.step !== 0xff ? { pl: pid, id: t.id, T: c.barn + (c.pc ? Math.max(1, c.left) : 1) } : null;
+      const T = c && c.step !== 0xff ? c.barn + (c.pc ? Math.max(1, c.left) : 1) : null;   /* (the bar line it lands on) */
+      chain = pid && T !== null ? { pl: pid, id: t.id, T } : null;
+      if (train && train.target === t.id) trainSent(T);
     }
     played.add(t.id); sessionStorage.setItem("tawa-played", JSON.stringify([...played]));
     db.history.push({ at: new Date().toISOString(), id: t.id, name: t.name, mode: glide ? "glide" : drop ? "drop" : "bar", bpm: bpm / 10 || 0, pl: view.startsWith("pl:") ? view.slice(3) : null, ...(rec ? { rec: rec.name } : {}) });
@@ -525,6 +539,38 @@ function autoToggle(pl) {
                                        plays, if it's of the set, its bars from now) */
     chain = live && c && itemsOf(pl).includes(live.id) ? { pl: pl.id, id: live.id, T: c.barn + 1 } : null;
   say(chain && chain.pl === pl.id ? "Enchaînement auto" : "Enchaînement auto : envoie un son de la playlist pour lancer"); draw();
+}
+/* training (2: the FM-1 counts the bar lines since PLAY): a sound compatible with what plays and not played yet, at
+   random; you send it, on a phrase's first bar line (every 8 since PLAY) or not; the rehearsal recorded meanwhile */
+let train = null;
+function trainPick() {
+  const live = now && findTrack(now.b), c = db.tracks.filter((t) => !played.has(t.id) && (!live || t.id !== live.id) && grade(t) > 0);
+  if (!c.length) { trainStop(); return say("Entraînement fini : plus de son compatible pas encore joué"); }
+  const t = c[Math.floor(Math.random() * c.length)];
+  train.target = t.id; train.g = grade(t); selId = t.id; draw();
+}
+function trainToggle() {
+  if (train) { trainStop(); return say("Entraînement arrêté"); }
+  if (!out || !now || !now.c) return say(out ? "Ce firmware ne compte pas les mesures : installe la dernière version de TAWA." : "Connecte le FM-1 d'abord.", 1);
+  if (now.c.step === 0xff) return say("Lance le FM-1 (PLAY) d'abord.", 1);
+  train = { target: null, wait: null, n: 0, phrase: 0, key: 0, last: null };
+  if (!rec) recToggle();
+  trainPick(); say("Entraînement : envoie le son proposé pour qu'il tombe sur une fin de phrase");
+}
+function trainSent(T) {
+  const on = T !== null && T % 8 === 0;
+  train.n++; train.phrase += on ? 1 : 0; train.key += train.g === 2 ? 1 : 0; train.last = on;
+  train.wait = train.target; train.target = null;
+}
+function trainStop() { train = null; draw(); }
+function trainStep() {   /* (the one sent is in: the next) */
+  if (train && train.wait && now && now.c && !now.c.pc && (findTrack(now.b) || {}).id === train.wait) { train.wait = null; trainPick(); }
+}
+function trainText() {
+  if (!train) return "";
+  const c = now && now.c, left = c && c.step !== 0xff ? 8 - c.barn % 8 : 0;
+  return (train.last === null ? "" : train.last ? "✓ Sur la phrase ! " : "✗ À côté de la phrase. ") + (train.target && left ? `Prochaine phrase dans ${left} mesure${left > 1 ? "s" : ""}. ` : "") +
+    `${train.n} son${train.n > 1 ? "s" : ""} · ${train.phrase}/${train.n} sur la phrase · ${train.key}/${train.n} même tonalité`;
 }
 function countText() {
   const c = now && now.c;
@@ -585,6 +631,7 @@ async function editOpts(pl, t) {
 const cleanOpt = (o) => ({ how: ["bar", "drop", "glide"].includes(o.how) ? o.how : "", ds: int(o.ds, 0, DSN.length, 0), db: int(o.db, 0, 5, 0), bars: int(o.bars, 0, 255, 0), gl: int(o.gl, 2, 16, 4) });
 const optText = (o) => [o.bars ? o.bars + " mes." : "", o.how === "glide" ? `≈ fondu ${o.gl || 4} m` : o.how === "drop" || o.ds || o.db ? "⚡ " + (o.ds ? DSN[o.ds - 1] : "drop") + (o.db ? " " + ["", "0", "1", "2", "4", "8"][o.db] + " m" : "") : o.how === "bar" ? "▶ barre" : ""].filter(Boolean).join(" · ");
 $("f-prevl").hidden = true;   /* (the preview's box: only when a sound is captured) */
+$("f-kitl").hidden = true;
 function ask(title, v) {
   return new Promise((ok) => {
     const d = $("dlg");
@@ -653,9 +700,11 @@ function drawDeck() {
   document.querySelectorAll("#vars button[data-v]").forEach((x) => (x.disabled = !(s && out)));
   $("vkeep").hidden = !trial;
   $("nextname").textContent = s ? s.name : "Rien de choisi";
-  $("nextmeta").textContent = s ? metaOf(unhex(s.t), s.bpm) + (s.note ? " · " + s.note : "") : "Choisis un son dans la liste.";
+  $("nextmeta").textContent = s ? metaOf(unhex(s.t), s.bpm) + (s.kit ? (s.kit.d ? " · ta batterie, ton kick" : " · ton kick") : "") + (s.note ? " · " + s.note : "") : "Choisis un son dans la liste.";
   $("send").disabled = $("senddrop").disabled = $("st-send").disabled = $("st-drop").disabled = !(s && out);
   $("count").textContent = $("st-count").textContent = countText();
+  $("train").hidden = !train; $("train").textContent = trainText();
+  $("trainbtn").setAttribute("aria-pressed", !!train);
   drawStates();
   $("prevbtn").disabled = !out || !navigator.mediaDevices || prevBusy;
   $("st-pause").hidden = !auto;
@@ -874,7 +923,8 @@ async function vary(k) {
   drawDeck(); setTimeout(poll, 300);
 }
 function keepTrial() {
-  const s = db.tracks.find((t) => t.id === trial.id), t = { id: uid(), name: trialName(), bpm: s.bpm, note: s.note, tags: (s.tags || []).slice(), color: s.color, t: hex(trial.b), gen, added: new Date().toISOString() };
+  const s = db.tracks.find((t) => t.id === trial.id), t = { id: uid(), name: trialName(), bpm: s.bpm, note: s.note, tags: (s.tags || []).slice(), color: s.color, t: hex(trial.b), gen, added: new Date().toISOString(),
+    ...(s.kit ? { kit: { k: s.kit.k } } : {}) };   /* (its kick: the drums are the variant's) */
   db.tracks.splice(db.tracks.indexOf(s) + 1, 0, t);
   const pl = view.startsWith("pl:") && plOf(view.slice(3));
   if (pl && !pl.rules && pl.items.includes(s.id)) pl.items.splice(pl.items.indexOf(s.id) + 1, 0, t.id);
@@ -936,7 +986,7 @@ function openShared() {
 }
 
 /* the FM-1's sound: it is a USB audio input ("TAWA FM-1"), opened raw (no echo cancelling, noise cutting or gain) */
-const PREV = "tawa-sets-preview", RECFMT = "tawa-sets-recfmt";
+const PREV = "tawa-sets-preview", RECFMT = "tawa-sets-recfmt", KIT = "tawa-sets-kit";
 let inStream = null, rec = null, prevBusy = false;
 async function fmInput() {
   if (inStream && inStream.active) return inStream;
@@ -1116,7 +1166,8 @@ $("import").onchange = async (e) => {
     if (d.app !== "TAWA sets" || !Array.isArray(d.tracks)) throw new Error("Ce fichier n'est pas un export de TAWA sets.");
     let n = 0;
     d.tracks.forEach((t) => { if (typeof t.t === "string" && /^[0-9a-f]{56}$/.test(t.t) && !db.tracks.some((x) => x.id === t.id)) { db.tracks.push({ id: String(t.id), name: String(t.name || "Son"), bpm: +t.bpm || 0, note: String(t.note || ""), tags: tagsOf((t.tags || []).join(",")), color: COL[t.color] ? +t.color : 0, t: t.t, gen: +t.gen || 1, added: t.added,
-      ...(Array.isArray(t.peaks) ? { peaks: t.peaks.slice(0, 48).map((v) => int(v, 0, 99, 0)) } : {}), ...(Array.isArray(t.states) ? { states: cleanStates(t.states) } : {}) }); n++; } });
+      ...(Array.isArray(t.peaks) ? { peaks: t.peaks.slice(0, 48).map((v) => int(v, 0, 99, 0)) } : {}),
+      ...(t.kit && /^[0-9a-f]{288}$/.test(t.kit.k) ? { kit: { k: t.kit.k, ...(/^[0-9a-f]{466}$/.test(t.kit.d) ? { d: t.kit.d } : {}) } } : {}), ...(Array.isArray(t.states) ? { states: cleanStates(t.states) } : {}) }); n++; } });
     for (const [id, p] of Object.entries(d.previews || {})) if (db.tracks.some((t) => t.id === id) && p && typeof p.b64 === "string")
       await idbDo("readwrite", (st) => st.put(new Blob([Uint8Array.from(atob(p.b64), (c) => c.charCodeAt(0))], { type: String(p.type || "audio/webm") }), id)).catch(() => {});
     const seen = new Set(db.history.map((h) => h.at + h.id));
@@ -1154,6 +1205,7 @@ function stage(on) {
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
 function step(d) { const r = rows(), i = r.findIndex((t) => t.id === selId), j = Math.max(0, Math.min(r.length - 1, i + d)); if (r[j]) { selId = r[j].id; draw(); document.querySelector("tr.sel")?.scrollIntoView({ block: "nearest" }); } }
 $("stagebtn").onclick = () => stage(true);
+$("trainbtn").onclick = trainToggle;
 $("st-exit").onclick = () => stage(false);
 $("st-send").onclick = () => play(cur());
 $("st-pause").onclick = () => { auto = null; say("Enchaînement en pause"); draw(); };

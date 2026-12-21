@@ -194,6 +194,16 @@ veux.
     l'acid, la basse, la mutation et la page SYNTH vers le son suivant pendant ces mesures, l'énergie monte ou descend à
     chaque barre, et le son suivant (sa graine, ses motifs) arrive sur la dernière. L'écran affiche GLIDE et les mesures
     qui restent. Une touche NEW TRACK l'annule.
+24. **Ta batterie et ton kick avec le son** : à la capture, coche « Garder ta batterie SEQ et ton kick avec ce son »
+    (la page se souvient de ton choix). La batterie n'est gardée que si tu l'as faite ou changée dans SEQ ; celle du
+    générateur se refait toute seule. Le kick garde ses réglages EDIT (les couches, DRIVE, DISTO, TAIL, P DROP, TUNE…),
+    pas ceux du KICK LAB, et ton volume de kick ne bouge pas. À l'envoi, la batterie et le kick arrivent à la même barre
+    que le son, et les variations du générateur n'y touchent pas. Un son gardé sans eux joue la batterie du générateur
+    et laisse le kick comme il est. Les liens de partage ne les emportent pas ; l'export, si.
+25. **🎯 Entraînement** (en haut) : le FM-1 doit jouer. La page te propose au hasard un son compatible avec ce qui
+    joue et pas encore joué, et compte les mesures jusqu'à la prochaine phrase (toutes les 8 mesures depuis PLAY). Tu
+    l'envoies quand tu veux ; la page dit s'il est tombé sur la phrase et tient le score (sons passés, sur la phrase,
+    même tonalité), puis en propose un autre. L'enregistrement (● REC) se lance avec, pour réécouter tes enchaînements.
 
 Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port
 MIDI du FM-1 dans FL Studio (le son USB, lui, continue de marcher).
