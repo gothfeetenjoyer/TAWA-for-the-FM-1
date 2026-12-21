@@ -1,0 +1,15 @@
+{
+  "name": "TAWA sets",
+  "short_name": "TAWA sets",
+  "description": "Tes sons TAWA nommés, tes playlists, envoyés au FM-1.",
+  "lang": "fr",
+  "start_url": "sets.html",
+  "scope": "sets",
+  "display": "standalone",
+  "background_color": "#120606",
+  "theme_color": "#280b0c",
+  "icons": [
+    { "src": "sets-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "sets-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

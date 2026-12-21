@@ -138,7 +138,18 @@ veux.
    15 premiers sons d'une playlist (**Mettre sur les touches**) pour jouer sans ordinateur. Arrête la musique une fois
    pour qu'ils soient gardés dans le FM-1.
 7. Tout est gardé dans le navigateur : **Exporter** de temps en temps (un fichier), **Importer** pour le remettre ou
-   le passer à quelqu'un.
+   le passer à quelqu'un. Sous Exporter, la page dit depuis quand tu n'as pas exporté.
+8. **Tags et couleur** : dans la fenêtre d'un son (✎), écris des tags séparés par des virgules (« warm-up, peak,
+   tribe ») et choisis une couleur. Les tags s'affichent en boutons au-dessus de la liste : un clic n'y laisse que
+   les sons qui ont ce tag.
+9. **Historique** : chaque son envoyé est noté, avec l'heure. Un set s'arrête après 30 minutes sans envoi. Pour
+   chaque set : **En faire une playlist** (pour le rejouer) et **Copier la tracklist**.
+10. **Scène** : un plein écran pour le live, sur un téléphone posé à côté du FM-1. Le son en cours, le suivant, ↑ ↓
+    pour changer le suivant, et deux gros boutons, Envoyer et Au drop. L'écran ne s'éteint pas tant que la scène est
+    ouverte.
+11. **Sans réseau** : dans Chrome, menu ⋮, « Installer la page » (ou « Ajouter à l'écran d'accueil » sur Android).
+    Ouverte une fois avec du réseau, la page marche ensuite sans, en free party. Elle se met à jour toute seule la
+    fois d'après quand il y a du réseau.
 
 Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port
 MIDI du FM-1 dans FL Studio (le son USB, lui, continue de marcher).

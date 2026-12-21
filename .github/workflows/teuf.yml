@@ -62,7 +62,7 @@ jobs:
           python3 tools/make_installer.py allnighter/build/allnighter.fwsc installer/ALLNIGHTER-installer.html "$GITHUB_REF_NAME" allnighter
           cp tools/site_index.html installer/index.html
           node --check allnighter/strudel/fm1ctl.js
-          cp allnighter/site/nuit*.png app/site/tawa_splash.png app/site/tawa_bark.png app/site/sets.html allnighter/strudel/fm1ctl.js installer/
+          cp allnighter/site/nuit*.png app/site/tawa_splash.png app/site/tawa_bark.png app/site/sets.html app/site/sets-sw.js app/site/sets.webmanifest app/site/sets-192.png app/site/sets-512.png tools/fonts/RubikWetPaint-Regular.ttf tools/fonts/RubikWetPaint-OFL.txt allnighter/strudel/fm1ctl.js installer/
           { echo 'ALL NIGHTER'; echo '```'; grep -i -E 'image|flash|ram|pool|slot|text' build-an.log | tail -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Size report

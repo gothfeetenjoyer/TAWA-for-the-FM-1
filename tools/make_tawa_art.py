@@ -10,7 +10,7 @@ Sixteen colours, dried blood to bone (ART_PAL); every picture is 4 bits a pixel 
   WORD     the header's word for each part (LIVE, SONG ...), Rubik Wet Paint (tools/fonts, OFL)
   SPLASH   the start (the starburst, the hands, the mouth, the rose, the name dripping)
   DRIP     how far the header drips, column by column
-and for the web (the installer, the site's front page): app/site/tawa_splash.png (SPLASH x3), tawa_bark.png (BARK x4)
+and for the web (the installer, the site's front page): app/site/tawa_splash.png (SPLASH x3), tawa_bark.png (BARK x4), sets-192.png and sets-512.png (the sets page's icons)
 
 The photos are not in the repository (the player's own): python3 tools/make_tawa_art.py PHOTOS_DIR [--preview DIR]
 """
@@ -248,6 +248,8 @@ def main():
     site.mkdir(exist_ok=True)
     splash.convert("RGB").resize((splash.width * 3, splash.height * 3), Image.NEAREST).save(site / "tawa_splash.png")
     bark.convert("RGB").resize((bark.width * 4, bark.height * 4), Image.NEAREST).save(site / "tawa_bark.png")
+    for n in (192, 512):                 # the sets page's icons, installed (app/site/sets.webmanifest)
+        splash.convert("RGB").resize((n, n), Image.LANCZOS).save(site / f"sets-{n}.png")
     if prev:
         prev.mkdir(parents=True, exist_ok=True)
         for n, im in (("ground", ground), ("wood", wood), ("bark", bark), ("splash", splash)):
