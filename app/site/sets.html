@@ -412,13 +412,17 @@ function send(cmd, payload = []) {   /* one at a time: the FM-1's answers carry 
 }
 function onMidi(e) {
   const d = e.data;
-  if (d[0] !== 0xf0 || d[1] !== 0x7d || d[2] !== 0x43 || d[3] !== 0x48 || !waiting) return;
-  if (d[4] === (0x70 | waiting.cmd)) waiting.done(d[5], unpack7(d.slice(6, d.length - 1)));
+  if (d[0] !== 0xf0 || d[1] !== 0x7d || d[2] !== 0x43 || d[3] !== 0x48) return;
+  if (d[4] === 0x7b) scrFrame(unpack7(d.slice(6, d.length - 1)));   /* (the screen, pushed while the page looks) */
+  if (waiting && d[4] === (0x70 | waiting.cmd)) waiting.done(d[5], unpack7(d.slice(6, d.length - 1)));
 }
 async function must(cmd, payload) { const r = await send(cmd, payload); if (r.code) throw new Error("Le FM-1 a refusé (code " + r.code + ")"); return r.data; }
 
+let locked = false;   /* (one tab at a time talks to the FM-1: its answers reach every tab, two would take each other's) */
+const lockTab = () => locked || !navigator.locks || new Promise((ok) => navigator.locks.request("tawa-fm1", { ifAvailable: true }, (l) => { ok(locked = !!l); return l && new Promise(() => {}); }));
 async function connect() {
   try {
+    if (!(await lockTab())) throw new Error("La page est déjà ouverte et connectée au FM-1 dans un autre onglet : ferme cet onglet-ci, ou l'autre.");
     const m = await navigator.requestMIDIAccess({ sysex: true });
     const pick = (ports) => [...ports.values()].find((p) => /TAWA/i.test(p.name)) || [...ports.values()].find((p) => /FM-1/i.test(p.name));
     out = pick(m.outputs); inp = pick(m.inputs);
@@ -1214,15 +1218,16 @@ $("usebpm").onchange = () => markLive();
 COL.forEach((c, i) => { const l = document.createElement("label"); l.innerHTML = `<input type="radio" name="col" value="${i}"><span></span>`; l.title = i ? "Couleur " + i : "Sans couleur"; l.querySelector("span").style.background = c || "var(--b2)"; l.querySelector("input").setAttribute("aria-label", l.title); $("f-col").append(l); });
 /* the stage: on a phone beside the FM-1, the screen kept on */
 async function keepAwake() { try { if (navigator.wakeLock && !$("stage").hidden) wake = await navigator.wakeLock.request("screen"); } catch (e) { /* refused: the screen may sleep */ } }
-/* the FM-1's screen live (5: SCREEN, main.c set_screen): the page takes the rows changed since its last pass, a few at
-   a time, as fast as the FM-1's SysEx ring has room (it never waits for it: the music and the screen go on); the rows
-   coded as fm1-base's mirror codes them. The deck moves beside it */
+/* the FM-1's screen live (6: SCREEN, main.c scr_push): while the page looks, the FM-1 pushes what changed on its
+   screen as fast as USB takes it (~12 KB/s): small changes sharp at once, wide ones (the waveform, a new page) as a
+   coarse picture of one moment, made sharp again once still; coded as fm1-base's mirror codes rows. The deck moves
+   beside it */
 const fb = new Uint16Array(240 * 240);
 let scrOn = false, scrPaint = false, deckAt = null;
-function scrRow(y, x, b) {   /* (a piece of a row from x) 0nnnnnnn more of the colour now, 10iiiiii a cached one, 11nnnnnn hi lo a new one */
-  const cache = new Uint16Array(64), o = y * 240;
+function scrRow(y, x, b, q) {   /* (a piece of a row from x) 0nnnnnnn more of the colour now, 10iiiiii a cached one, 11nnnnnn hi lo a new one; q: coarse, each pixel twice, the row below the same */
+  const cache = new Uint16Array(64), o = y * 240, w = q ? 2 : 1;
   let i = 0, p = x, cur = 0;
-  const put = (n) => { if (p + n > 240) return false; fb.fill(cur, o + p, o + p + n); p += n; return true; };
+  const put = (n) => { n *= w; if (p + n > 240) return false; fb.fill(cur, o + p, o + p + n); if (q && y < 239) fb.fill(cur, o + 240 + p, o + 240 + p + n); p += n; return true; };
   while (i < b.length) {
     const op = b[i++];
     if (op < 0x80) { if (!put(op + 1)) return; }
@@ -1236,23 +1241,22 @@ function scrDraw() {
   for (let i = 0, j = 0; i < fb.length; i++, j += 4) { const c = fb[i]; px[j] = (c >> 8 & 0xf8) | c >> 13; px[j + 1] = (c >> 3 & 0xfc) | (c >> 9 & 3); px[j + 2] = (c << 3 & 0xf8) | (c >> 2 & 7); px[j + 3] = 255; }
   cx.putImageData(img, 0, 0);
 }
-async function scrPull() {
-  let since = 0, from = 0, fx = 0;
+function scrFrame(d) {   /* pieces {y, x, n u16 (bit 15: coarse), its code} */
+  if (!scrOn) return;
+  let k = 0;
+  while (k + 4 <= d.length) { const y = d[k], n = (d[k + 2] | d[k + 3] << 8) & 0x7fff; if (y < 240) scrRow(y, d[k + 1], d.subarray(k + 4, k + 4 + n), d[k + 3] >> 7); k += 4 + n; }
+  if (k && !scrPaint) { scrPaint = true; requestAnimationFrame(scrDraw); }
+}
+async function scrPull() {   /* (the FM-1 pushes what changes while the page looks: asked again every 2 s, all of it at first) */
+  let all = 1;
   while (scrOn && out) {
-    const t0 = performance.now();
-    let d;
-    try { d = await must(11, [since & 255, since >> 8 & 255, since >> 16 & 255, since >>> 24, from, fx]); } catch (e) { await new Promise((ok) => setTimeout(ok, 500)); continue; }
-    const g = (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0;
-    let k = 6;
-    while (k + 4 <= d.length) { const y = d[k], n = d[k + 2] | d[k + 3] << 8; if (y < 240) scrRow(y, d[k + 1], d.subarray(k + 4, k + 4 + n)); k += 4 + n; }
-    if (k > 6 && !scrPaint) { scrPaint = true; requestAnimationFrame(scrDraw); }
-    if (d[4] >= 240) { since = g; from = fx = 0; } else { from = d[4]; fx = d[5]; }
-    await new Promise((ok) => setTimeout(ok, Math.max(0, (k > 6 ? 15 : 80) - (performance.now() - t0))));   /* (a breath between asks, a longer one when nothing changed) */
+    try { await must(11, [all]); all = 0; } catch (e) { /* next time */ }
+    await new Promise((ok) => setTimeout(ok, 2000));
   }
 }
 function screen(on) {
   if (!on === $("screen").hidden) return;
-  if (on && proto < 5) return say("Ce firmware n'envoie pas son écran : installe la dernière version de TAWA.", 1);
+  if (on && proto < 6) return say("Ce firmware n'envoie pas son écran : installe la dernière version de TAWA.", 1);
   $("screen").hidden = !on;
   scrOn = on;
   if (on) {

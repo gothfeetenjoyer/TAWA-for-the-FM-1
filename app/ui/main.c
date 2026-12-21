@@ -2511,11 +2511,13 @@ void app_ui_init(void)
     ui.redraw = RG_HEAD;
 }
 
+static void scr_push(void);
 void app_frame(void)
 {
     brk_status_t st;
     const brk_break_t *b;
     uint32_t now = plat_ms(), hdr;
+    scr_push();                          /* (TAWA: the screen to the PC's page, what changed) */
     spk_poll();                          /* (0.9.98: MIX › LEVELS K4 SPEAKER) */
     if (park.on && !playing_now() && !wiped)   /* (0.9.99: a group left changed while playing, written once stopped) */
         (void)park_save();
@@ -3847,25 +3849,24 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
  * acid off, 1 bass off), the 8 fine settings, the LFO's depth}: the track playing as it is, its seed kept; (4:) 9 KIT
  * -> {1, the drums the player's (not the generator's as it left them), the drums (TF_KITD: tf_kit_get), the kick
  * (kick_t as it is), its synth (KS_N)}; 10 HOLD {what (bit 0 the drums, 1 the kick), the drums, the kick, its synth}:
- * with the next PLAY / QUEUE's track, in with its drums (the kick made safe, its volume kept); (5:) 11 SCREEN {since u32,
- * from (a row), its pixel} -> {the version u32 when it looked, the row and pixel to go on from (row 240: all seen), then
- * pieces of rows {y, x, n u16, n bytes of its pixels from x as fm1-base's mirror codes them}}: the rows changed since
- * (common.c scr), from `from` on, as many as fit
- * (what the SysEx ring takes now: never a wait); the page's next pass asks from the version given once it saw all.
+ * with the next PLAY / QUEUE's track, in with its drums (the kick made safe, its volume kept); (6:) 11 SCREEN {what (1
+ * everything again: the page starts; 0 still looking: at least every 6 s)} -> {}: then, while it looks, the FM-1
+ * pushes frames 0x7B, CODE 0, of pieces of rows {y, x, n u16, n bytes of its pixels from x as fm1-base's mirror codes
+ * them}: what changed on the screen (common.c scr, scr_push), as fast as the SysEx ring empties
  * Answers F0 7D 43 48 0x70|CMD CODE
  * DATA F7, CODE 0 done, 2 out of place. Any time: no flash written here */
-/* a piece of a row of the screen, from pixel x on, as fm1-base's mirror codes a rect's pixels (device/mirror.c; the
+/* a piece of a row of the screen, from pixel x to e, as fm1-base's mirror codes a rect's pixels (device/mirror.c; the
  * page's decoder is its viewer's): 0nnnnnnn n + 1 more of the colour now, 10iiiiii the colour now from the cache,
  * 11nnnnnn hi lo a new colour (cached) n + 1 times. As many pixels as fit in room (*x moved past them): its bytes */
-static uint32_t scr_code(const uint16_t *px, uint32_t *x, uint8_t *o, uint32_t room)
+static uint32_t scr_code(const uint16_t *px, uint32_t *x, uint32_t e, uint8_t *o, uint32_t room)
 {
     uint16_t cache[64], cur = 0u;
     uint32_t i = *x, k = 0u;
     memset(cache, 0, sizeof cache);
-    while (i < 240u) {
+    while (i < e) {
         uint16_t c = (uint16_t)(px[i] >> 8 | px[i] << 8);
         uint32_t n = 1u, h = (uint32_t)c * 40503u >> 10 & 63u, m;
-        while (i + n < 240u && px[i + n] == px[i])
+        while (i + n < e && px[i + n] == px[i])
             n++;
         if (c != cur) {                  /* (its first pixel, or as many as one new colour takes) */
             if (cache[h] == c) {
@@ -3896,43 +3897,134 @@ static uint32_t scr_code(const uint16_t *px, uint32_t *x, uint8_t *o, uint32_t r
     *x = i;
     return k;
 }
-/* (5: SCREEN) the rows changed since `since`, from row `from`, pixel `fx` on: whole rows or pieces of them (a busy row
- * codes to more than the ring takes at once: the rest in the next answer), {y, x, n u16, its code} each */
-static void set_screen(uint32_t since, uint32_t from, uint32_t fx)
+/* what a row has to send, by kind: 0 its changed segments (a few: below), 1 those it had coarse, now still, 2 (y a
+ * pair of rows, 0..119) the pair's segments in the coarse picture taken */
+static uint32_t scr_mask(uint32_t y, uint32_t kind)
 {
-    uint8_t *o = scr.out;
-    uint32_t k = 6u, y, x = 0u, n, room = plat_sysex_room(), g = scr.g;
-    uint32_t budget = room < 64u ? 6u : (room - 12u) * 7u / 8u - 2u;   /* (what the SysEx ring takes now, the frame
-                                          * packed (8 bytes for 7) with its head and F7: never a wait) */
+    return kind == 0u ? scr.dirty[y] : kind == 1u ? (scr.dirty[y] ? 0u : scr.fine[y]) : y < 120u ? scr.snap[y] : 0u;
+}
+/* the row's runs of segments to send from segment *s on into the frame from *k, {y, x, n u16 (bit 15: coarse, from
+ * the picture taken: every other pixel, for two rows), its code} each, as many as fit: 0 when it is full, *s where to
+ * go on (the rest of a run cut short, though the row changes again meanwhile: the waveform's rows change every frame,
+ * they would be begun again forever) */
+static int scr_row(uint32_t y, uint32_t kind, uint32_t *s, uint32_t *k, uint32_t budget)
+{
+    uint32_t m, q = kind == 2u, w = q ? 8u : 16u;
+    while ((m = scr_mask(y, kind) & (0x7FFFu << *s & 0x7FFFu)) != 0u) {
+        uint32_t s0 = *s, s1, x, n, sent;
+        while (!(m >> s0 & 1u))
+            s0++;
+        for (s1 = s0; s1 < 15u && (m >> s1 & 1u); s1++)
+            ;
+        x = s0 * w;
+        if (*k + 8u > budget || !(n = scr_code(q ? scr.lo + y * 120u : scr.fb + y * 240u, &x, s1 * w,
+                                                 scr.out + *k + 4u, budget - *k - 4u))) {
+            *s = s0;
+            return 0;
+        }
+        scr.out[*k] = (uint8_t)(q ? y * 2u : y);
+        scr.out[*k + 1u] = (uint8_t)(s0 * 16u);
+        scr.out[*k + 2u] = (uint8_t)n;
+        scr.out[*k + 3u] = (uint8_t)(n >> 8 | q << 7);
+        *k += 4u + n;
+        sent = (1u << (x / w)) - (1u << s0);   /* (the segments sent whole) */
+        if (q) {
+            scr.snap[y] &= (uint16_t)~sent;
+        } else {
+            scr.dirty[y] &= (uint16_t)~sent;
+            scr.fine[y] &= (uint16_t)~sent;
+        }
+        *s = x / w;
+        if (x < s1 * w)
+            return 0;
+    }
+    *s = 0u;
+    return 1;
+}
+static uint32_t pop16(uint32_t m)
+{
+    uint32_t n = 0u;
+    for (; m; m &= m - 1u)
+        n++;
+    return n;
+}
+/* the coarse picture of what changed widely (the waveform, a new page), taken at once: sent in about a second, it
+ * shows one moment (rows taken one by one as they go, the waveform's bars come out as noise). Every other pixel of
+ * every other row, 3 bits a channel (a sixth of the bytes); those segments to be sent sharp once still */
+static void scr_take(void)
+{
+    uint32_t p, i;
+    for (p = 0u; p < 120u; p++) {
+        uint32_t m = scr.dirty[2u * p] | scr.dirty[2u * p + 1u];
+        if (pop16(m) <= 4u)              /* (a few segments: sent sharp, kind 0) */
+            continue;
+        for (i = 0u; i < 120u; i++)
+            if (m >> (i >> 3) & 1u)
+                scr.lo[p * 120u + i] = (uint16_t)(scr.fb[2u * p * 240u + 2u * i] & 0x1CE7u);   /* (0xE71C, swapped) */
+        scr.snap[p] = (uint16_t)m;
+        scr.dirty[2u * p] &= (uint16_t)~m;
+        scr.dirty[2u * p + 1u] &= (uint16_t)~m;
+        scr.fine[2u * p] |= (uint16_t)m;
+        scr.fine[2u * p + 1u] |= (uint16_t)m;
+    }
+}
+/* (6: SCREEN) every UI pass while the page looks: a frame of what changed, as much as the SysEx ring takes now (room
+ * kept for the other answers: they never wait behind the screen). First the rows with a few segments changed (a value,
+ * the playhead), sharp; then, in turn, the coarse picture (taken again once sent) and the rows still that went
+ * coarse, sharp again. Each kind goes on where it stopped */
+static void scr_push(void)
+{
+    static const uint8_t ORD[2][3] = {{0u, 2u, 1u}, {0u, 1u, 2u}};
+    uint32_t room, budget, k = 0u, c, j, i, y;
+    if (!scr_live() || (room = plat_sysex_room()) < 224u)
+        return;
+    budget = (room - 96u) * 7u / 8u - 8u;
+    if (budget > sizeof scr.out)
+        budget = sizeof scr.out;
+    scr.turn ^= 1u;
+    for (j = 0u; j < 3u; j++) {
+        c = ORD[scr.turn][j];
+        if (c == 2u && !scr.seg[2]) {    /* (the picture all sent: a new one) */
+            for (i = 0u; i < 120u && !scr.snap[i]; i++)
+                ;
+            if (i == 120u)
+                scr_take();
+        }
+        for (i = 0u; i < 240u; i++) {
+            uint32_t s = i ? 0u : scr.seg[c], m;   /* (a row cut short: its rest first, however it changed since) */
+            y = (scr.cur[c] + i) % 240u;
+            if (!(m = scr_mask(y, c)) || (c == 0u && !s && pop16(m) > 4u))
+                continue;
+            if (!scr_row(y, c, &s, &k, budget)) {
+                scr.cur[c] = (uint8_t)y;
+                scr.seg[c] = (uint8_t)s;
+                break;
+            }
+        }
+        if (i < 240u)
+            break;
+        scr.seg[c] = 0u;
+    }
+    if (k)
+        cu_reply_in(scr.f, 0x3Bu, 0u, scr.out, k);
+}
+/* (5: SCREEN {what}: 1 everything again (the page starts), 0 still looking) */
+static void set_screen(uint32_t all)
+{
+    uint32_t y;
     scr.t = plat_ms();
+    if (!scr.on || all)
+        for (y = 0u; y < 240u; y++) {
+            scr.dirty[y] = 0x7FFFu;
+            scr.fine[y] = 0u;
+            if (y < 120u)
+                scr.snap[y] = 0u;
+        }
     if (!scr.on) {                       /* (the page looks: the screen drawn whole again, into the copy) */
         scr.on = 1u;
         app_redraw();
     }
-    if (budget > sizeof scr.out)
-        budget = sizeof scr.out;
-    for (y = from < 240u ? from : 240u; y < 240u; y++, x = 0u) {
-        uint32_t x0;
-        if (scr.ver[y] <= since)
-            continue;
-        x = x0 = y == from && fx < 240u ? fx : 0u;
-        if (k + 8u > budget || !(n = scr_code(scr.fb + y * 240u, &x, o + k + 4u, budget - k - 4u)))
-            break;
-        o[k] = (uint8_t)y;
-        o[k + 1u] = (uint8_t)x0;
-        o[k + 2u] = (uint8_t)n;
-        o[k + 3u] = (uint8_t)(n >> 8);
-        k += 4u + n;
-        if (x < 240u)                    /* (full: the rest of it next time) */
-            break;
-    }
-    o[0] = (uint8_t)g;
-    o[1] = (uint8_t)(g >> 8);
-    o[2] = (uint8_t)(g >> 16);
-    o[3] = (uint8_t)(g >> 24);
-    o[4] = (uint8_t)y;
-    o[5] = (uint8_t)(x < 240u ? x : 0u);
-    cu_reply(0x3Bu, 0u, o, k);
+    cu_reply(0x3Bu, 0u, 0, 0u);
 }
 static void set_kit_reply(void)         /* (4: KIT: the drums, mine or the generator's, and the kick) */
 {
@@ -3982,8 +4074,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[6] = (uint8_t)(set.tempo_x10 >> 8);
         r[7] = (uint8_t)m;
         r[8] = (uint8_t)(m >> 8);
-        r[9] = 5u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
-                                          * and HOLD; 5, SCREEN; r[0]
+        r[9] = 6u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
+                                          * and HOLD; 5, SCREEN; 6, the screen pushed; r[0]
                                           * stays 1 for the pages that check it) */
         cu_reply(0x31u, 0u, r, 10u);
         return 1;
@@ -4058,8 +4150,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         cu_reply(0x30u | cmd, 0u, 0, 0u);
         return 1;
     }
-    if (cmd == 11u && len >= 5u) {       /* (5: SCREEN) */
-        set_screen((uint32_t)u[0] | (uint32_t)u[1] << 8 | (uint32_t)u[2] << 16 | (uint32_t)u[3] << 24, u[4], len >= 6u ? u[5] : 0u);
+    if (cmd == 11u && len >= 1u) {       /* (5: SCREEN) */
+        set_screen(u[0] & 1u);
         return 1;
     }
     if (cmd == 9u) {                     /* (4: KIT) */
@@ -4394,8 +4486,8 @@ int app_expect(const char *what, int *got)
                                     "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "homek4", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked",
                                     "tf_energy", "tf_acid", "tf_bass", "tf_mut", "tf_root", "tf_style", "tf_flags",
                                     "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1", "tf_kind", "tf_next", "tf_nh", "tf_favs", "tf_smp", "stab", "syn_acut", "syn_bdrv",
-                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style", "gl_on", "scr_on"};   /* (TEUF; TAWA: SYNTH) */
-    int v[299];
+                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style", "gl_on", "scr_on", "scr_left"};   /* (TEUF; TAWA: SYNTH) */
+    int v[300];
     uint32_t i;
     v[0] = ui.page;
     v[1] = ui.gpage;
@@ -4739,6 +4831,9 @@ int app_expect(const char *what, int *got)
     v[296] = b_style;                    /* (the build's style: the PC's own, DROP's kept) */
     v[297] = tg.gl.on;
     v[298] = scr.on && plat_ms() - scr.t <= SCR_IDLE_MS;   /* (TAWA: the PC's page looking at the screen) */
+    v[299] = 0;                          /* (TAWA: the rows the page does not have as they are, sharp) */
+    for (i = 0; i < 240; i++)
+        v[299] += (scr.dirty[i] | scr.fine[i] | (i < 120 ? scr.snap[i] : 0u)) != 0u;
     v[286] = set2.tf[TS_SMP];                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
     v[161] = set.vinyl & 3u;             /* (0.9.54: VINYL BREAK's THRU, 0 BOTH 1 BREAK 2 KICK) */
     v[140] = kx2_at(set.kslot)->tok;     /* (0.9.45: the kick's TOK level) */

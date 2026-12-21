@@ -70,30 +70,46 @@ static uint32_t ui_blits;                /* LOAF BREAKER: the strips sent to the
 /* LOAF BREAKER: what each screen row shows, as a hash of its pixels (0: not known): a full-width strip sends only its
  * rows that changed (none: nothing sent). A narrower strip, a fill, a page's whole redraw forget the rows they touch */
 static uint32_t row_h[240];
-/* TAWA: the screen for the PC's page (main.c set_sysex SCREEN): while the page looks (scr.t, its last ask: 6 s), a
- * copy of what goes to the screen (the panel's byte order) and each row's version (scr.g the last): the page takes the
- * rows changed since its last pass, a few at a time, at its own pace. fm1-base's mirror pushes every change instead and,
- * with TAWA's textures, never gets past the top rows that move */
+/* TAWA: the screen for the PC's page (main.c set_sysex SCREEN, scr_push): while the page looks (scr.t, its last ask:
+ * 6 s), a copy of what goes to the screen (the panel's byte order) and, for each row, its 16-pixel segments that
+ * changed since the page had them (scr.dirty, bit s: pixels 16 s .. 16 s + 15; pixels drawn again the same: not a
+ * change). The USB link takes ~12 KB/s and a TAWA screen codes to ~70 KB (its textures): only what changed goes, the
+ * narrow changes (a value, the playhead) before the wide ones (the waveform), as fast as the SysEx ring empties.
+ * fm1-base's mirror pushes every blit whole and, with TAWA's textures, never gets past the top rows that move */
 #define SCR_IDLE_MS 6000u
 static struct {
     uint16_t fb[240u * 240u];
-    uint32_t ver[240], g, t;
-    uint8_t on;
-    uint8_t out[1024];
+    uint16_t dirty[240], fine[240];   /* (the segments changed; those the page has coarse) */
+    uint16_t lo[120u * 120u], snap[120];   /* (main.c scr_take: the coarse picture, its segments not yet sent) */
+    uint32_t t;
+    uint8_t on, cur[3], seg[3], turn;   /* (each kind of row: where it goes on, the row and its segment) */
+    uint8_t out[400], f[480];   /* (the pieces; the frame: out packed) */
 } scr PLAT_POOL;
+static void scr_put(uint32_t y, uint32_t x, uint32_t w, const uint16_t *px, uint16_t fill)   /* (px 0: fill) */
+{
+    uint16_t *d = scr.fb + y * 240u;
+    uint32_t i, e = x + w > 240u ? 240u : x + w;
+    for (i = x; i < e; i++) {
+        uint16_t c = px ? px[i - x] : fill;
+        if (d[i] != c) {
+            d[i] = c;
+            scr.dirty[y] |= (uint16_t)(1u << (i >> 4));
+        }
+    }
+}
+static int scr_live(void)
+{
+    if (scr.on && plat_ms() - scr.t > SCR_IDLE_MS)   /* (the page gone: nothing copied) */
+        scr.on = 0u;
+    return scr.on;
+}
 static void scr_rows(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint16_t *px, uint32_t stride)
 {
     uint32_t r;
-    if (!scr.on)
+    if (!scr_live())
         return;
-    if (plat_ms() - scr.t > SCR_IDLE_MS) {   /* (the page gone: nothing copied) */
-        scr.on = 0u;
-        return;
-    }
-    for (r = 0; r < h && y + r < 240u; r++) {
-        memcpy(scr.fb + (y + r) * 240u + x, px + r * stride, (x + w > 240u ? 240u - x : w) * 2u);
-        scr.ver[y + r] = ++scr.g;
-    }
+    for (r = 0; r < h && y + r < 240u; r++)
+        scr_put(y + r, x, w, px + r * stride, 0u);
 }
 static void rows_forget(uint32_t y, uint32_t h)
 {
@@ -273,13 +289,10 @@ static void scr_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 {
     rows_forget(y, h);                   /* (the rows it covers no longer known) */
     lcd_fill(x, y, w, h, c);
-    if (scr.on && x < 240u) {            /* (TAWA: the page's copy too) */
-        uint32_t r, i;
-        for (r = y; r < y + h && r < 240u; r++) {
-            for (i = x; i < x + w && i < 240u; i++)
-                scr.fb[r * 240u + i] = (uint16_t)(c >> 8 | c << 8);
-            scr.ver[r] = ++scr.g;
-        }
+    if (x < 240u && scr_live()) {        /* (TAWA: the page's copy too) */
+        uint32_t r;
+        for (r = y; r < y + h && r < 240u; r++)
+            scr_put(r, x, w, 0, (uint16_t)(c >> 8 | c << 8));
     }
 }
 #define lcd_fill scr_fill

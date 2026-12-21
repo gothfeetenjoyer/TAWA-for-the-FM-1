@@ -5,27 +5,32 @@ const port = process.argv[2] || '8766', shots = process.argv[3] || '', url = `ht
 let fails = 0;
 const ok = (c, what) => { console.log((c ? 'ok   ' : 'FAIL ') + what); if (!c) fails++; };
 
-/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), SCENE and the glide (level 3), KIT and HOLD (level 4: fm.kd, fm.kk, fm.mine), SCREEN (level 5), what it plays in `fm.b`; its bar clock moved
+/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), SCENE and the glide (level 3), KIT and HOLD (level 4: fm.kd, fm.kk, fm.mine), SCREEN (level 6: pushed), what it plays in `fm.b`; its bar clock moved
    by the test (fm.bars(n)); fm.real: a drop waits for its build (else a sound sent is in at once, as the older checks
    expect); every frame the page sent in fm.raw (replayed in the simulator by run.sh) */
 function fake() {
   const pack7 = (b) => { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...g.map((x) => x & 127)); } return o; };
   const unpack7 = (s) => { const o = []; for (let i = 0; i < s.length; i += 8) for (let j = 1; j < 8 && i + j < s.length; j++) o.push(s[i + j] | (s[i] >> (j - 1) & 1) << 7); return o; };
   const DB = [0, 1, 2, 4, 8];
-  const fm = window.fm = { level: 5, gl: 0, mine: 0, kd: Array(233).fill(0), kk: Array(144).fill(0), arm: null, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
+  const fm = window.fm = { level: 6, gl: 0, mine: 0, kd: Array(233).fill(0), kk: Array(144).fill(0), arm: null, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
   const inp = { name: 'TAWA FM-1', onmidimessage: null };
   const answer = (cmd, code, data) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from([0xf0, 0x7d, 0x43, 0x48, 0x70 | cmd, code, ...pack7(data), 0xf7]) }), 3);
   const left = () => (fm.pend ? fm.pend.at - fm.barn : 0);
   const land = () => { const k = fm.pend.kit; if (k) { if (k[0] & 1) { fm.kd = k.slice(1, 234); fm.mine = 1; } fm.kk = k.slice(234, 378); } fm.gl = 0; fm.b = fm.pend.b; if (fm.pend.bpm) fm.tempo = fm.pend.bpm; fm.pend = null; fm.pc = 0; };
   fm.bars = (n) => { for (let i = 0; i < n; i++) { fm.barn++;
     if (fm.pc === 2 && left() <= 1) land(); else if (fm.pc === 3 && left() <= fm.pend.bb + 1) fm.pc = 1; else if (fm.pc === 1 && left() <= 1) land(); } };
-  /* the screen (level 5: SCREEN): fm.img (240 x 240 RGB565, else red with a green 4-pixel run at 10, 20 and row 30 a
-     colour a pixel, too long for one answer), every row changed once (version 1), 300 bytes an answer at most, a row
-     cut where it fills; fm.scr counts the asks */
+  /* the screen (level 6: SCREEN, then pushed): fm.img (240 x 240 RGB565, else red with a green 4-pixel run at 10, 20,
+     row 30 a colour a pixel (in pieces: 300 bytes a frame at most) and rows 40-41 blue, coarse), all of it pushed after
+     a SCREEN asking for everything; fm.scr counts the asks */
   const scrPx = (y, x) => (fm.img ? fm.img[y * 240 + x] : y === 30 ? (x * 2654435761 >>> 16) | 1 : y === 20 && x >= 10 && x < 14 ? 0x07e0 : 0xf800);
   const scrCode = (y, x, room) => { const o = [];
     while (x < 240 && o.length + 3 <= room) { const c = scrPx(y, x); let n = 1; while (x + n < 240 && scrPx(y, x + n) === c && n < 64) n++; o.push(0xc0 | (n - 1), c >> 8, c & 255); x += n; }
     return [o, x]; };
+  const scrPush = () => { const fr = []; let r = [];
+    for (let y = 0; y < 240; y++) for (let x = 0; x < 240;) { if (r.length + 8 > 300) { fr.push(r); r = []; } const x0 = x, [c, x1] = scrCode(y, x0, 300 - r.length - 4); x = x1; r.push(y, x0, c.length & 255, c.length >> 8, ...c); }
+    if (!fm.img) r.push(40, 0, 4, 0x80, 0xc0 | 59, 0x00, 0x1f, 59);   /* (60 + 60 pixels, each twice) */
+    fr.push(r);
+    fr.forEach((f, i) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from([0xf0, 0x7d, 0x43, 0x48, 0x7b, 0, ...pack7(f), 0xf7]) }), 5 + i)); };
   fm.scr = 0; fm.midi = (a) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from(a) }), 3);
   const out = { name: 'TAWA FM-1', state: 'connected', send(d) {
     const cmd = d[4] & 15, u = unpack7(Array.from(d.slice(5, d.length - 1)));
@@ -42,10 +47,7 @@ function fake() {
       else { p.at = fm.barn + 1 + p.bb; fm.pc = 1; }
       answer(7, 0, []);
     }
-    else if (cmd === 11 && fm.level >= 5) { fm.scr++; const since = u[0] | u[1] << 8 | u[2] << 16 | u[3] << 24, r = [1, 0, 0, 0, 240, 0];
-      if (!since) for (let y = u[4], x0 = u[5]; y < 240; y++, x0 = 0) { if (r.length + 8 > 300) { r[4] = y; r[5] = x0; break; }
-        const [c, x] = scrCode(y, x0, 300 - r.length - 4); r.push(y, x0, c.length & 255, c.length >> 8, ...c); if (x < 240) { r[4] = y; r[5] = x; break; } }
-      answer(11, 0, r); }
+    else if (cmd === 11 && fm.level >= 6) { fm.scr++; answer(11, 0, []); if (u[0] & 1) scrPush(); }
     else if (cmd === 9 && fm.level >= 4) answer(9, 0, [1, fm.mine, ...fm.kd, ...fm.kk]);
     else if (cmd === 10 && fm.level >= 4) { fm.arm = u; answer(10, u.length >= 378 ? 0 : 2, []); }
     else if (cmd === 8 && fm.level >= 3) { [1, 2, 3, 4].forEach((j, i) => (fm.b[j] = u[i])); fm.b[7] = fm.b[7] & ~3 | u[4] & 3;
@@ -410,18 +412,21 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
     await s9.evaluate((a) => (fm.img = a), Array.from({ length: 240 * 240 }, (_, i) => raw[2 * i] << 8 | raw[2 * i + 1]));
   }
   await s9.click('#scrbtn'); await s9.waitForTimeout(3000);
-  const px = await s9.evaluate(() => { const c = $('fmscr').getContext('2d'); return [...c.getImageData(0, 0, 1, 1).data, ...c.getImageData(11, 20, 1, 1).data, ...c.getImageData(239, 30, 1, 1).data, ...c.getImageData(5, 239, 1, 1).data]; });
+  const px = await s9.evaluate(() => { const c = $('fmscr').getContext('2d'); return [[0, 0], [11, 20], [239, 30], [5, 239], [100, 40], [239, 41]].map(([x, y]) => [...c.getImageData(x, y, 1, 1).data].slice(0, 3).join()); });
   const want30 = (239 * 2654435761 >>> 16) | 1, rgb = (c) => [(c >> 8 & 0xf8) | c >> 13, (c >> 3 & 0xfc) | (c >> 9 & 3), (c << 3 & 0xf8) | (c >> 2 & 7)].join();
-  if (!process.env.SCR_RAW) ok(px.slice(0, 3).join() === '255,0,0' && px.slice(4, 7).join() === '0,255,0' && px.slice(8, 11).join() === rgb(want30 & 0xffff) && px.slice(12, 15).join() === '255,0,0',
-    'the screen drawn as the FM-1 sent it, a busy row in pieces, down to the last row: ' + px);
+  if (!process.env.SCR_RAW) ok(px.join('/') === ['255,0,0', '0,255,0', rgb(want30 & 0xffff), '255,0,0', '0,0,255', '0,0,255'].join('/'),
+    'the screen drawn as the FM-1 pushed it: a busy row in pieces, down to the last row, a coarse pair of rows: ' + px.join(' / '));
   ok(await s9.locator('#screen aside #deck').count() === 1 && await s9.isVisible('#send'), 'the deck beside it');
   ok(await s9.locator('#scr-list li').count() >= 1, 'the next ones listed: ' + await s9.locator('#scr-list li').count());
   if (shots) { await s9.setViewportSize({ width: 1400, height: 820 }); await s9.waitForTimeout(600); await s9.screenshot({ path: shots + '/sets_ecran.png' }); }
-  const n1 = await s9.evaluate(() => fm.scr); await s9.waitForTimeout(600);
-  ok(await s9.evaluate(() => fm.scr) > n1, 'it keeps asking: ' + n1);
+  const n1 = await s9.evaluate(() => fm.scr); await s9.waitForTimeout(2300);
+  ok(await s9.evaluate(() => fm.scr) > n1 && (await s9.evaluate(() => fm.sent.filter((x) => x[0] === 11).map((x) => x[1]).join(''))).startsWith('10'), 'it keeps asking, everything once: ' + n1);
   await s9.keyboard.press('Escape'); await s9.waitForTimeout(300);
   const n2 = await s9.evaluate(() => fm.scr); await s9.waitForTimeout(500);
   ok(await s9.evaluate(() => fm.scr) === n2 && await s9.locator('#screen').isHidden() && await s9.locator('body > #deck').count() === 1, 'closed: no more asks, the deck back');
+  { const t2 = await c9.newPage(); await t2.goto(url); await t2.click('#connect'); await t2.waitForTimeout(300);   /* (a second tab) */
+    ok(!(await t2.isVisible('#state.on')) && /autre onglet/.test(await t2.textContent('#msg')), 'a second tab does not talk to the FM-1: ' + await t2.textContent('#msg'));
+    await t2.close(); }
   frames.push(...await s9.evaluate(() => fm.raw));
   require('fs').writeFileSync(process.env.FRAMES || '/tmp/frames.txt', frames.join('\n') + '\n');
   await c9.close();
