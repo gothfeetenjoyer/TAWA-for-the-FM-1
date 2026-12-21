@@ -3841,14 +3841,17 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
  * kept), the track, its name (16 at most)}; 4 KEY {n} -> {n, kept, the track}; 5 KEEP {n, the track} (to the store at
  * the next stop, as a key's); 6 FREE {n}; (2:) 7 QUEUE {when, tempo_x10 u16, in (bar lines, 0 or 1 the next; on a
  * DROP: the drop on the nth, its build started to land there), its drop's style (DS_* + 1, 0 DROP's), its build
- * (DROP_BARS's index + 1, 0 DROP's), the track, its name}: DROP's settings untouched. Answers F0 7D 43 48 0x70|CMD CODE
+ * (DROP_BARS's index + 1, 0 DROP's), the track, its name}: DROP's settings untouched; (3:) when 2, a glide: in its
+ * last u[4] bars (0 all) the macros and the SYNTH page drift to the track's, the energy a step a bar line, then it is
+ * in on its bar line; NOW's last byte: the glide (1 armed, 2 on); 8 SCENE {energy, acid, bass, mutation, flags (bits 0
+ * acid off, 1 bass off), the 8 fine settings, the LFO's depth}: the track playing as it is, its seed kept. Answers F0 7D 43 48 0x70|CMD CODE
  * DATA F7, CODE 0 done, 2 out of place. Any time: no flash written here */
 #define TF_GEN_VER 1u                    /* (a change in what a seed plays: gate it on a bit of the track, TS_KIND's 6-7
                                           * free, so the PC's saved tracks keep their sound) */
 static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
 {
     enum { TL = 16 + SY_N };
-    uint8_t r[8 + TL];
+    uint8_t r[9 + TL];
     uint32_t i;
     if (cmd == 1u) {
         uint32_t m = 0u;
@@ -3863,8 +3866,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[6] = (uint8_t)(set.tempo_x10 >> 8);
         r[7] = (uint8_t)m;
         r[8] = (uint8_t)(m >> 8);
-        r[9] = 2u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; r[0] stays 1 for the pages
-                                          * that check it) */
+        r[9] = 3u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; r[0]
+                                          * stays 1 for the pages that check it) */
         cu_reply(0x31u, 0u, r, 10u);
         return 1;
     }
@@ -3883,7 +3886,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[TL + 5] = (uint8_t)(build_p >= 0.0f ? 2u : build_wait ? 1u : 0u);
         r[TL + 6] = tg.pc.on;
         r[TL + 7] = (uint8_t)(l < 0 ? 0 : l > 255 ? 255 : l);
-        cu_reply(0x32u, 0u, r, TL + 8u);
+        r[TL + 8] = tg.gl.on;            /* (3: its glide, 1 armed, 2 on) */
+        cu_reply(0x32u, 0u, r, TL + 9u);
         return 1;
     }
     if ((cmd == 3u && len >= 3u + TL) || (cmd == 7u && len >= 6u + TL)) {
@@ -3906,7 +3910,15 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         if (tg.nx.on == 1u)              /* (a NEW TRACK waiting: the PC's instead) */
             tg.nx.on = 0u;
         tg.pc.on = 0u;
-        if (!playing_now() || (u[0] != 1u && n <= 1u)) {
+        tg.gl.on = 0u;
+        if (u[0] == 2u && playing_now() && n >= 2u) {   /* (3: a glide, its last u[4] bars (0: all of them)) */
+            tg.pc.at = (uint16_t)(tg.barn + n);
+            tg.pc.on = 2u;
+            tg.pc.ds = 0u;
+            tg.gl.bars = (uint8_t)(u[4] && u[4] <= n ? u[4] : n);
+            tg.gl.on = 1u;
+            app_say("GLIDE", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
+        } else if (!playing_now() || (u[0] != 1u && n <= 1u)) {
             tf_pc_go();
             app_say(playing_now() ? "NEXT BAR" : "READY", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
         } else if (u[0] != 1u) {
@@ -3925,6 +3937,28 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
             app_say("ON THE DROP", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
         }
         cu_reply(0x30u | cmd, 0u, 0, 0u);
+        return 1;
+    }
+    if (cmd == 8u && len >= 5u + TFX_N + 1u) {   /* (3: SCENE {energy, acid, bass, mutation, flags (acid off, bass off),
+                                          * the fine settings, the LFO's depth}: the track playing, its seed kept) */
+        uint32_t i;
+        if (u[0] != set2.tf[TS_ENERGY]) {   /* (the patterns again, at the next bar line) */
+            tg.gen_due = 1u;
+            tg.gen_t = plat_ms() - 1000u;
+        }
+        set2.tf[TS_ENERGY] = u[0] > 100u ? 100u : u[0];
+        set2.tf[TS_ACID] = u[1] > 100u ? 100u : u[1];
+        set2.tf[TS_BASS] = u[2] > 100u ? 100u : u[2];
+        set2.tf[TS_MUT] = u[3] > 100u ? 100u : u[3];
+        set2.tf[TS_FLAGS] = (uint8_t)((set2.tf[TS_FLAGS] & ~(TFF_ACID_OFF | TFF_BASS_OFF)) | (u[4] & (TFF_ACID_OFF | TFF_BASS_OFF)));
+        for (i = 0; i < TFX_N; i++)
+            set2.syn[i] = (int8_t)clamp((int8_t)u[5 + i], -50, 50);
+        set2.syn[SY_LDEPTH] = (int8_t)clamp((int8_t)u[5 + TFX_N], 0, 100);
+        tg.gl.on = 0u;                   /* (a glide under way: this instead) */
+        set_dirty = 1u;
+        foot_dirty = 1u;
+        ui.redraw |= RG_ALL;
+        cu_reply(0x38u, 0u, 0, 0u);
         return 1;
     }
     if (cmd >= 4u && cmd <= 6u && len >= 1u && u[0] < 15u) {
@@ -4227,8 +4261,8 @@ int app_expect(const char *what, int *got)
                                     "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "homek4", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked",
                                     "tf_energy", "tf_acid", "tf_bass", "tf_mut", "tf_root", "tf_style", "tf_flags",
                                     "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1", "tf_kind", "tf_next", "tf_nh", "tf_favs", "tf_smp", "stab", "syn_acut", "syn_bdrv",
-                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style"};   /* (TEUF; TAWA: SYNTH) */
-    int v[297];
+                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style", "gl_on"};   /* (TEUF; TAWA: SYNTH) */
+    int v[298];
     uint32_t i;
     v[0] = ui.page;
     v[1] = ui.gpage;
@@ -4570,6 +4604,7 @@ int app_expect(const char *what, int *got)
     v[294] = (int)tf_pc_left();
     v[295] = tg.barn;
     v[296] = b_style;                    /* (the build's style: the PC's own, DROP's kept) */
+    v[297] = tg.gl.on;
     v[286] = set2.tf[TS_SMP];                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
     v[161] = set.vinyl & 3u;             /* (0.9.54: VINYL BREAK's THRU, 0 BOTH 1 BREAK 2 KICK) */
     v[140] = kx2_at(set.kslot)->tok;     /* (0.9.45: the kick's TOK level) */

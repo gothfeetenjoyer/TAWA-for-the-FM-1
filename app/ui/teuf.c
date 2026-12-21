@@ -63,6 +63,12 @@ static struct {
         char name[17];
     } pc;
     uint16_t barn;                       /* (TAWA: the bar lines crossed since PLAY: the PC's clock) */
+    struct {                             /* (TAWA: the PC's track in through a glide: its last bars (bars) the macros and
+                                          * the SYNTH page drifting from where they were (f*) to its own, the energy a step
+                                          * a bar; 1 armed, 2 gliding) */
+        uint8_t on, bars, fe, fa, fb, fm;
+        int8_t fs[TFX_N + 1];            /* (the fine settings, then the LFO's depth) */
+    } gl;
 } tg PLAT_POOL;                          /* (the FM-1's pool: zeroed at the start, its RAM nearly full) */
 
 static void tf_defaults(void)
@@ -387,6 +393,45 @@ static void tf_pc_due(void)              /* (the bar line before its own: in; or
             tf_pc_build();
     }
 }
+static void tf_glide(const brk_status_t *st, int bar)   /* (every pass while one is armed; bar: a bar line crossed) */
+{
+    float pos, s0, p;
+    uint32_t i;
+    if (tg.pc.on != 2u || !st->playing || st->pat_pos == 0xFFFFu) {   /* (cancelled, landed or stopped) */
+        tg.gl.on = 0u;
+        return;
+    }
+    pos = (float)tg.barn + (float)(st->pat_pos % 16u) * (1.0f / 16.0f);
+    s0 = (float)tg.barn + (float)(int16_t)(uint16_t)(tg.pc.at - tg.gl.bars - tg.barn);   /* (its start) */
+    if (pos < s0)
+        return;
+    if (tg.gl.on == 1u) {                /* (it starts: from here) */
+        tg.gl.on = 2u;
+        tg.gl.fe = set2.tf[TS_ENERGY], tg.gl.fa = set2.tf[TS_ACID], tg.gl.fb = set2.tf[TS_BASS], tg.gl.fm = set2.tf[TS_MUT];
+        for (i = 0; i < TFX_N; i++)
+            tg.gl.fs[i] = set2.syn[i];
+        tg.gl.fs[TFX_N] = set2.syn[SY_LDEPTH];
+        set_dirty = 1u;
+    }
+    p = brk_clampf((pos - s0) / (float)(tg.gl.bars > 1u ? tg.gl.bars - 1u : 1u), 0.0f, 1.0f);   /* (its own at the last
+                                          * bar's start: then it is in, tf_pc_due) */
+#define TF_LERP(a, b) ((float)(a) + ((float)(b) - (float)(a)) * p + 0.5f)
+    set2.tf[TS_ACID] = (uint8_t)TF_LERP(tg.gl.fa, tg.pc.k[TS_ACID]);
+    set2.tf[TS_BASS] = (uint8_t)TF_LERP(tg.gl.fb, tg.pc.k[TS_BASS]);
+    set2.tf[TS_MUT] = (uint8_t)TF_LERP(tg.gl.fm, tg.pc.k[TS_MUT]);
+    for (i = 0; i < TFX_N; i++)
+        set2.syn[i] = (int8_t)((int32_t)TF_LERP(tg.gl.fs[i] + 50, tg.pc.ks[i] + 50) - 50);
+    set2.syn[SY_LDEPTH] = (int8_t)TF_LERP(tg.gl.fs[TFX_N], tg.pc.ks[SY_LDEPTH]);
+    if (bar) {                           /* (the energy changes the patterns: a step a bar line) */
+        uint8_t e = (uint8_t)TF_LERP(tg.gl.fe, tg.pc.k[TS_ENERGY]);
+        if (e != set2.tf[TS_ENERGY]) {
+            set2.tf[TS_ENERGY] = e;
+            tg.gen_due = 1u;
+            tg.gen_t = plat_ms() - 1000u;
+        }
+    }
+#undef TF_LERP
+}
 static int tf_pc_shows(void)             /* (its name in HOME's info line: while its seed plays) */
 {
     return tg.pc.name[0] && !tg.pc.on && set2.tf[TS_SEED0] == (uint8_t)tg.pc.seed &&
@@ -649,6 +694,7 @@ static void tf_poll(void)
         if (tg.pc.on)                    /* (stopped: no DROP to wait for) */
             tf_pc_go();
         tg.barn = 0u;
+        tg.gl.on = 0u;
         if (tg.fav_dirty) {              /* (a saved track to the store: stopped, no audio to stall) */
             tg.fav_dirty = 0u;
             klab_save();
@@ -701,11 +747,15 @@ static void tf_poll(void)
     if (st.pat_pos == 0xFFFFu)
         return;
     bar = st.pat_pos / 16u;
+    if (tg.gl.on && bar == tg.bar)
+        tf_glide(&st, 0);
     if (bar == tg.bar)
         return;
     if (tg.bar != ~0u)
         tg.barn++;
     tg.bar = bar;
+    if (tg.gl.on)
+        tf_glide(&st, 1);
     if (tg.pc.on >= 2u)
         tf_pc_due();
     if (tg.drums_due && !tg.fill)        /* (just past a bar line) */

@@ -185,6 +185,15 @@ veux.
     **Exporter** avec « avec les aperçus » cochée les met dans le fichier.
 21. **Partager** une playlist : un lien et un QR code qui contiennent toute la playlist. Qui l'ouvre peut l'importer
     ; ses propres sons ne sont pas touchés, et un son qu'il a déjà n'est pas doublé.
+22. **États d'un son** (sous « Sur le FM-1 ») : des pastilles pour changer le son qui joue sans changer sa graine.
+    **Intro** (énergie 30, acid coupé), **Peak** (énergie 100, acid 80), **Break** (énergie 20, basse coupée), **Comme
+    gardé** pour revenir. **+ État** garde ce qui joue (énergie, acid, basse, mutation, la page SYNTH, la profondeur du
+    LFO) comme un état de ce son, sous le nom que tu choisis ; ✕ l'oublie. L'énergie change à la barre suivante, le reste
+    tout de suite.
+23. **En fondu** (⚙ d'une ligne de playlist, Arrivée « En fondu », sur 2, 4, 8 ou 16 mesures) : le FM-1 fait glisser
+    l'acid, la basse, la mutation et la page SYNTH vers le son suivant pendant ces mesures, l'énergie monte ou descend à
+    chaque barre, et le son suivant (sa graine, ses motifs) arrive sur la dernière. L'écran affiche GLIDE et les mesures
+    qui restent. Une touche NEW TRACK l'annule.
 
 Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port
 MIDI du FM-1 dans FL Studio (le son USB, lui, continue de marcher).

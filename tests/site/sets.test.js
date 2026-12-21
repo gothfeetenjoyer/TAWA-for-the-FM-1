@@ -5,35 +5,37 @@ const port = process.argv[2] || '8766', shots = process.argv[3] || '', url = `ht
 let fails = 0;
 const ok = (c, what) => { console.log((c ? 'ok   ' : 'FAIL ') + what); if (!c) fails++; };
 
-/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), what it plays in `fm.b`; its bar clock moved
+/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), SCENE and the glide (level 3), what it plays in `fm.b`; its bar clock moved
    by the test (fm.bars(n)); fm.real: a drop waits for its build (else a sound sent is in at once, as the older checks
    expect); every frame the page sent in fm.raw (replayed in the simulator by run.sh) */
 function fake() {
   const pack7 = (b) => { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...g.map((x) => x & 127)); } return o; };
   const unpack7 = (s) => { const o = []; for (let i = 0; i < s.length; i += 8) for (let j = 1; j < 8 && i + j < s.length; j++) o.push(s[i + j] | (s[i] >> (j - 1) & 1) << 7); return o; };
   const DB = [0, 1, 2, 4, 8];
-  const fm = window.fm = { level: 2, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
+  const fm = window.fm = { level: 3, gl: 0, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
   const inp = { name: 'TAWA FM-1', onmidimessage: null };
   const answer = (cmd, code, data) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from([0xf0, 0x7d, 0x43, 0x48, 0x70 | cmd, code, ...pack7(data), 0xf7]) }), 3);
   const left = () => (fm.pend ? fm.pend.at - fm.barn : 0);
-  const land = () => { fm.b = fm.pend.b; if (fm.pend.bpm) fm.tempo = fm.pend.bpm; fm.pend = null; fm.pc = 0; };
+  const land = () => { fm.gl = 0; fm.b = fm.pend.b; if (fm.pend.bpm) fm.tempo = fm.pend.bpm; fm.pend = null; fm.pc = 0; };
   fm.bars = (n) => { for (let i = 0; i < n; i++) { fm.barn++;
     if (fm.pc === 2 && left() <= 1) land(); else if (fm.pc === 3 && left() <= fm.pend.bb + 1) fm.pc = 1; else if (fm.pc === 1 && left() <= 1) land(); } };
   const out = { name: 'TAWA FM-1', state: 'connected', send(d) {
     const cmd = d[4] & 15, u = unpack7(Array.from(d.slice(5, d.length - 1)));
     fm.sent.push([cmd, ...u]); fm.raw.push(Array.from(d, (x) => x.toString(16).padStart(2, '0')).join('').toUpperCase());
-    if (cmd === 1) answer(1, 0, [1, 1, 16, 12, 1, fm.tempo & 255, fm.tempo >> 8, 0, 0, ...(fm.level >= 2 ? [2] : [])]);
-    else if (cmd === 2) answer(2, 0, [...fm.b, fm.tempo & 255, fm.tempo >> 8, ...(fm.level >= 2 ? [fm.barn & 255, fm.barn >> 8, fm.step, fm.pc === 1 ? 2 : 0, fm.pc, Math.max(0, left())] : [])]);
+    if (cmd === 1) answer(1, 0, [1, 1, 16, 12, 1, fm.tempo & 255, fm.tempo >> 8, 0, 0, ...(fm.level >= 2 ? [fm.level] : [])]);
+    else if (cmd === 2) answer(2, 0, [...fm.b, fm.tempo & 255, fm.tempo >> 8, ...(fm.level >= 2 ? [fm.barn & 255, fm.barn >> 8, fm.step, fm.pc === 1 ? 2 : 0, fm.pc, Math.max(0, left()), ...(fm.level >= 3 ? [fm.gl] : [])] : [])]);
     else if (cmd === 7 && fm.level >= 2) {
       const p = { b: u.slice(6, 34), bpm: u[1] | u[2] << 8, bb: DB[u[5] ? u[5] - 1 : 3] }, n = u[3];
       fm.pend = p; fm.sentQ = u;
       if (u[0] !== 1 && n <= 1) land();
-      else if (u[0] !== 1) { p.at = fm.barn + n; fm.pc = 2; }
+      else if (u[0] !== 1) { p.at = fm.barn + n; fm.pc = 2; fm.gl = u[0] === 2 ? 1 : 0; }
       else if (!fm.real) land();
       else if (n) { p.at = fm.barn + n; fm.pc = 3; if (left() <= p.bb + 1) fm.pc = 1; }
       else { p.at = fm.barn + 1 + p.bb; fm.pc = 1; }
       answer(7, 0, []);
     }
+    else if (cmd === 8 && fm.level >= 3) { [1, 2, 3, 4].forEach((j, i) => (fm.b[j] = u[i])); fm.b[7] = fm.b[7] & ~3 | u[4] & 3;
+      for (let i = 0; i < 8; i++) fm.b[16 + i] = u[5 + i]; fm.b[25] = u[13]; answer(8, 0, []); }
     else if (cmd === 3) { fm.b = u.slice(3, 31); if (u[1] | u[2] << 8) fm.tempo = u[1] | u[2] << 8; answer(3, 0, []); }
     else if (cmd === 4) answer(4, 0, fm.keys[u[0]] ? [u[0], 1, ...fm.keys[u[0]]] : [u[0], 0, 16, 12]);
     else if (cmd === 5) { fm.keys[u[0]] = u.slice(1, 29); answer(5, 0, []); }
@@ -304,8 +306,49 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await s4.click('.lhead button:text("Enchaînement auto")');
   await s4.waitForTimeout(400); await s4.evaluate(() => (fm.step = 0xff)); await s4.waitForTimeout(1000);
   ok((await s4.textContent('#msg')).includes('arrêté'), 'the FM-1 stopped: the chain paused: ' + await s4.textContent('#msg'));
-  require('fs').writeFileSync(process.env.FRAMES || '/tmp/frames.txt', (await s4.evaluate(() => fm.raw)).join('\n') + '\n');
+  const frames = await s4.evaluate(() => fm.raw);
   await c4.close();
+
+  /* session 5: a sound's states (SCENE), a glide into the next */
+  const c8 = await b.newContext(); await c8.addInitScript(fake);
+  const s8 = await c8.newPage(); s8.on('pageerror', (e) => errs.push(e.message)); s8.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Mon intro' : undefined));
+  await s8.goto(url); await s8.click('#connect'); await s8.waitForSelector('#state.on');
+  await s8.evaluate(() => { fm.b[16] = 10; fm.b[17] = 256 - 20; fm.b[25] = 40; });
+  for (const [sd, n] of [[0x301, 'Base'], [0x302, 'Suite']]) { await seed(s8, sd); await s8.click('#capture'); await s8.fill('#f-name', n); await s8.click('#f-ok'); await s8.waitForTimeout(50); }
+  await seed(s8, 0x301); await s8.waitForTimeout(1000);
+  ok(await s8.locator('#states button').count() === 5 && await s8.getAttribute('#states button:text("Comme gardé")', 'aria-pressed') === 'true', 'the states of what plays: 3 made from it, as kept, + État');
+  await s8.click('#states button:text("Intro")'); await s8.waitForTimeout(300);
+  const sc = await s8.evaluate(() => fm.sent.filter((x) => x[0] === 8).pop().slice(1));
+  ok(sc.length === 14 && sc[0] === 30 && sc[1] === 50 && (sc[4] & 1) && sc[5] === 10 && sc[6] === 236 && sc[13] === 40, 'Intro sent as SCENE, the fine settings kept: ' + sc);
+  ok(await s8.getAttribute('#states button:text("Intro")', 'aria-pressed') === 'true' && (await s8.textContent('#nowname')) === 'Base (modifié)', 'Intro lit, the sound still known: ' + await s8.textContent('#nowname'));
+  await s8.evaluate(() => { fm.b[2] = 77; fm.b[17] = 5; }); await s8.waitForTimeout(900);
+  await s8.click('#states button:text("+ État")'); await s8.waitForTimeout(200);
+  const st = await s8.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).tracks.find((t) => t.name === 'Base').states);
+  ok(st.length === 1 && st[0].name === 'Mon intro' && st[0].v[1] === 77 && st[0].v[6] === 5, 'a state kept from what plays: ' + JSON.stringify(st));
+  await s8.click('#states button:text("Comme gardé")'); await s8.waitForTimeout(300);
+  ok(await s8.evaluate(() => fm.b[1] === 60 && fm.b[2] === 50 && fm.b[17] === 236), 'back as kept');
+  if (shots) await s8.locator('#deck').screenshot({ path: shots + '/sets_etats.png' });
+  await s8.click('#states button:text("Mon intro")'); await s8.waitForTimeout(300);
+  ok(await s8.evaluate(() => fm.b[2] === 77 && fm.b[1] === 30), 'its own state again');
+  await s8.click('#states button[title="Oublier l\'état Mon intro"]'); await s8.waitForTimeout(200);
+  ok(await s8.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).tracks.find((t) => t.name === 'Base').states.length === 0), 'forgotten');
+  await s8.click('#newpl'); await s8.waitForTimeout(200);
+  for (const n of ['Base', 'Suite']) { await s8.click('nav a[data-view="all"]'); await s8.locator('tbody tr', { hasText: n }).locator('button[title^="Ajouter"]').click(); await s8.click('.pop a:text("Mon intro")'); }
+  await s8.click('nav a:has-text("Mon intro")');
+  await s8.locator('tbody tr').nth(1).locator('button[title^="Réglages"]').click();
+  await s8.selectOption('#i-how', 'glide'); await s8.selectOption('#i-gl', '8');
+  await s8.click('#idlg button[value="ok"]'); await s8.waitForTimeout(100);
+  ok(await s8.locator('tbody tr').nth(1).locator('.iopt').textContent() === '≈ fondu 8 m', 'a glide in the set: ' + await s8.locator('tbody tr').nth(1).locator('.iopt').textContent());
+  await s8.locator('tbody tr').nth(1).locator('td.nm').click(); await s8.keyboard.press('Enter'); await s8.waitForTimeout(300);
+  const gq = await s8.evaluate(() => fm.sentQ.slice(0, 5));
+  ok(gq[0] === 2 && gq[3] === 8 && gq[4] === 8 && await s8.evaluate(() => fm.pc === 2 && fm.gl === 1), 'sent as a glide over 8 bars: ' + gq);
+  await s8.waitForTimeout(900);
+  ok(await s8.textContent('#count') === 'Suite : fondu, là dans 8 mesures', 'the countdown: ' + await s8.textContent('#count'));
+  await s8.evaluate(() => fm.bars(8)); await s8.waitForTimeout(900);
+  ok(await s8.evaluate(() => fm.b[8] === 2 && fm.gl === 0) && (await s8.textContent('#nowname')) === 'Suite', 'Suite in');
+  ok(await s8.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).history.pop().mode) === 'glide', 'noted as a glide');
+  require('fs').writeFileSync(process.env.FRAMES || '/tmp/frames.txt', frames.concat(await s8.evaluate(() => fm.raw)).join('\n') + '\n');
+  await c8.close();
   /* an older TAWA (level 1): PLAY as before, no chain */
   const c5 = await b.newContext(); await c5.addInitScript(fake);
   const s5 = await c5.newPage(); s5.on('pageerror', (e) => errs.push(e.message));
@@ -314,6 +357,7 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await s5.click('#capture'); await s5.fill('#f-name', 'Vieux'); await s5.click('#f-ok'); await s5.waitForTimeout(50);
   await s5.locator('tbody tr').first().locator('td.nm').click(); await s5.keyboard.press('Enter'); await s5.waitForTimeout(300);
   ok(await s5.evaluate(() => fm.sent.filter((x) => x[0] === 3).length === 1 && !fm.sent.some((x) => x[0] === 7)), 'level 1: sent with PLAY');
+  ok(await s5.locator('#states').isHidden(), 'level 1: no states');
   await c5.close();
 
   /* session 4: the FM-1's sound (Chromium's fake input, named as the FM-1): previews, rehearsals */

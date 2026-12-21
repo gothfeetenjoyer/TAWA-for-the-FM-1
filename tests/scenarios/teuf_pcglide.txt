@@ -1,0 +1,68 @@
+# TAWA: the PC's set page, protocol level 3 (main.c set_sysex's SCENE, QUEUE's glide; teuf.c tf_glide): a state of
+# the track playing (its seed kept, the energy's patterns at the next bar line); a glide to the next track over its
+# last 4 bars of 8 (sent at 0.69 of a bar: the values below follow): armed, then the acid, the bass and the SYNTH page drifting, the energy a step a bar line, the track
+# in on its bar line; NEW TRACK cancels it; a SCENE too short refused. At 175 BPM a bar is 1371 ms.
+#   app/build/host/tawa_host tests/scenarios/teuf_pcglide.txt app/build/scenarios
+wait 4200
+tap PLAY
+wait 2000
+sysex F07D4348370000000000000054003C3232140501000011110000000005004100000000000000000000000000440045425554F7
+wait 1500
+expect tf_seed 4369
+sysex F07D4348382014000000014E000000000000000000F7
+wait 100
+expect tf_energy 20
+expect tf_acid 0
+expect tf_bass 0
+expect tf_mut 0
+expect tf_flags 1
+expect syn_acut -50
+expect syn_ldepth 0
+expect tf_seed 4369
+sysex F07D43483700020000080400540064646400050100003412000000000500413200000000000000000064000046004F4E4455F7
+wait 50
+expect pc_on 2
+expect pc_left 8
+expect gl_on 1
+wait 2742
+expect gl_on 1
+expect tf_acid 0
+wait 2742
+expect gl_on 2
+expect tf_acid 23
+expect tf_energy 20
+expect syn_acut -27
+wait 1371
+expect tf_acid 56
+expect tf_energy 47
+expect tf_bass 56
+shot pcglide.png
+wait 1371
+expect gl_on 2
+expect pc_on 2
+expect tf_acid 90
+expect tf_energy 73
+expect syn_acut 40
+expect syn_ldepth 90
+expect tf_seed 4369
+wait 1371
+expect gl_on 0
+expect pc_on 0
+expect tf_seed 4660
+expect tf_acid 100
+expect tf_energy 100
+expect syn_acut 50
+expect syn_ldepth 100
+sysex F07D43483700020000080400540064646400050100003412000000000500413200000000000000000064000046004F4E4455F7
+wait 6000
+expect gl_on 2
+key w0 down
+wait 50
+key w0 up
+wait 100
+expect pc_on 0
+expect gl_on 0
+sysex_out
+sysex F07D43483800010203F7
+wait 50
+expect_sysex F07D43487802F7

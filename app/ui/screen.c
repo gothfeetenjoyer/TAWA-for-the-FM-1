@@ -433,7 +433,7 @@ static void draw_wave(const brk_status_t *st, const brk_break_t *b)
     } else if (ui.rec)
         text_cat(u, "REC");
     else if (tg.pc.on >= 2u && st->playing) {   /* (TAWA: the PC's next, its bar lines to come) */
-        text_cat(u, tg.pc.on == 2u ? "NEXT IN " : "DROP IN ");
+        text_cat(u, tg.gl.on == 2u ? "GLIDE " : tg.pc.on == 2u ? "NEXT IN " : "DROP IN ");
         int_text(tf_pc_left() > 99 ? 99 : tf_pc_left(), u + text_n(u));
     } else if (st->playing) {
         int_text((int32_t)(st->bar % 999u) + 1, u);
