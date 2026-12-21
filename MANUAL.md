@@ -174,7 +174,16 @@ veux.
     c'est toi qui envoies le suivant. **Pause** arrête l'enchaînement ; NEW TRACK sur le FM-1, ou la musique arrêtée,
     le met en pause aussi. Pendant ce temps, l'autopilote du FM-1 (AUTO DROP) ne lance pas de drop.
     Il faut la dernière version de TAWA sur le FM-1 ; avec une plus ancienne, la page envoie les sons comme avant.
-19. **Partager** une playlist : un lien et un QR code qui contiennent toute la playlist. Qui l'ouvre peut l'importer
+19. **Enregistrer tes répétitions** (**● REC** en haut) : la page enregistre ce qui sort du FM-1 (son entrée audio
+    USB), avec un repère à chaque son envoyé. La première fois, Chrome demande l'accès au micro : c'est le FM-1.
+    **Enregistrements** (à gauche) : écouter, télécharger, et **Repères (Audacity)** donne un fichier de repères
+    (dans Audacity : Fichier › Importer › Étiquettes). Format au choix : WAV (qualité CD, environ 635 Mo par heure)
+    ou Opus (environ 60 Mo par heure). Les fichiers restent dans le navigateur : télécharge ceux que tu veux garder.
+    Sur Android, Chrome peut prendre le micro du téléphone au lieu du FM-1 : écoute le début avant de compter dessus.
+20. **Aperçu sonore** : à la capture, coche « Garder un aperçu sonore », ou **◉ Aperçu 8 s** pour un son déjà gardé
+    qui joue. La page garde 8 secondes du son et sa forme d'onde, à côté du nom : un clic la joue, sans le FM-1.
+    **Exporter** avec « avec les aperçus » cochée les met dans le fichier.
+21. **Partager** une playlist : un lien et un QR code qui contiennent toute la playlist. Qui l'ouvre peut l'importer
     ; ses propres sons ne sont pas touchés, et un son qu'il a déjà n'est pas doublé.
 
 Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port

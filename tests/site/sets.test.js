@@ -47,7 +47,7 @@ function fake() {
 const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; }, s);
 
 (async () => {
-  const b = await chromium.launch();
+  const b = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--autoplay-policy=no-user-gesture-required'] });
   const ctx = await b.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
   await ctx.addInitScript(fake);
   const p = await ctx.newPage();
@@ -293,15 +293,15 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   ok(await s4.locator('.lhead button:text("Enchaînement auto")').count() === 1, 'and the chain off');
   ok(await s4.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).history.map((h) => h.name).join('|')) === 'A|B|C', 'the history: A, B, C');
   /* NEW TRACK on the FM-1 while B waits: paused */
-  await s4.click('.lhead button:text("Enchaînement auto")');
   await s4.locator('tbody tr').nth(0).locator('td.nm').click(); await s4.keyboard.press('Enter'); await s4.waitForTimeout(300);
+  await s4.click('.lhead button:text("Enchaînement auto")');
   await s4.evaluate(() => fm.bars(1)); await s4.waitForTimeout(1000);
   ok(await s4.evaluate(() => fm.pc) === 3, 'again: B waiting');
   await s4.evaluate(() => { fm.pc = 0; fm.pend = null; fm.b[8] = 0x77; }); await s4.waitForTimeout(1000);
   ok((await s4.textContent('#msg')).includes('changé de son') && await s4.locator('.lhead button:text("Enchaînement auto")').count() === 1, 'NEW TRACK on the FM-1: the chain paused');
   /* stopped */
-  await s4.click('.lhead button:text("Enchaînement auto")');
   await s4.locator('tbody tr').nth(0).locator('td.nm').click(); await s4.keyboard.press('Enter'); await s4.waitForTimeout(300);
+  await s4.click('.lhead button:text("Enchaînement auto")');
   await s4.waitForTimeout(400); await s4.evaluate(() => (fm.step = 0xff)); await s4.waitForTimeout(1000);
   ok((await s4.textContent('#msg')).includes('arrêté'), 'the FM-1 stopped: the chain paused: ' + await s4.textContent('#msg'));
   require('fs').writeFileSync(process.env.FRAMES || '/tmp/frames.txt', (await s4.evaluate(() => fm.raw)).join('\n') + '\n');
@@ -315,6 +315,65 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await s5.locator('tbody tr').first().locator('td.nm').click(); await s5.keyboard.press('Enter'); await s5.waitForTimeout(300);
   ok(await s5.evaluate(() => fm.sent.filter((x) => x[0] === 3).length === 1 && !fm.sent.some((x) => x[0] === 7)), 'level 1: sent with PLAY');
   await c5.close();
+
+  /* session 4: the FM-1's sound (Chromium's fake input, named as the FM-1): previews, rehearsals */
+  const c6 = await b.newContext({ permissions: ['microphone'] }); await c6.addInitScript(fake);
+  await c6.addInitScript(() => { const e = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+    navigator.mediaDevices.enumerateDevices = async () => (await e()).map((d) => (d.kind === 'audioinput' ? { kind: d.kind, deviceId: d.deviceId, groupId: d.groupId, label: 'TAWA FM-1' } : d)); });
+  const s6 = await c6.newPage(); s6.on('pageerror', (e) => errs.push(e.message)); s6.on('dialog', (d) => d.accept());
+  await s6.goto(url); await s6.click('#connect'); await s6.waitForSelector('#state.on');
+  await s6.click('#capture'); await s6.fill('#f-name', 'Avec aperçu');
+  ok(await s6.isVisible('#f-prevl'), 'the capture offers a preview');
+  await s6.check('#f-prev'); await s6.click('#f-ok');
+  await s6.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('tawa-sets-v1') || 'null'); return d && d.tracks[0] && d.tracks[0].peaks; }, null, { timeout: 15000 });
+  const pk = await s6.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).tracks[0].peaks);
+  ok(pk.length === 48 && pk.some((v) => v > 0), 'a preview: 48 peaks, not silent (' + pk.slice(0, 8) + '…)');
+  ok(await s6.locator('svg.pk').count() === 1, 'its waveform in the row');
+  const size = await s6.evaluate(() => new Promise((ok) => { const r = indexedDB.open('tawa-sets'); r.onsuccess = () => { const q = r.result.transaction('previews').objectStore('previews').getAll(); q.onsuccess = () => ok(q.result.map((x) => x.size)); }; }));
+  ok(size.length === 1 && size[0] > 20000 && size[0] < 400000, 'kept in IndexedDB: ' + size[0] + ' bytes');
+  await s6.click('svg.pk'); await s6.waitForTimeout(500);
+  ok(await s6.evaluate(() => !$('player').paused), 'a click plays it');
+  /* rehearsal, WAV */
+  await s6.click('#recbtn'); await s6.waitForTimeout(1000);
+  ok((await s6.textContent('#recbtn')).startsWith('■ REC'), 'recording: ' + await s6.textContent('#recbtn'));
+  await s6.locator('tbody tr').first().locator('td.nm').click(); await s6.keyboard.press('Enter');
+  await s6.waitForTimeout(2000);
+  await s6.click('#recbtn'); await s6.waitForTimeout(800);
+  const wav = await s6.evaluate(async () => { const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('rec'); const out = {};
+    for await (const [n, h] of dir.entries()) { const f = await h.getFile(); out[n] = n.endsWith('.json') ? JSON.parse(await f.text()) : { size: f.size, head: Array.from(new Uint8Array(await f.slice(0, 44).arrayBuffer())) }; } return out; });
+  const wn = Object.keys(wav).find((n) => n.endsWith('.wav')), w = wav[wn], meta = wav[wn + '.json'];
+  const u32 = (o) => w.head[o] | w.head[o + 1] << 8 | w.head[o + 2] << 16 | w.head[o + 3] * 16777216;
+  ok(String.fromCharCode(...w.head.slice(0, 4)) === 'RIFF' && u32(40) === w.size - 44 && u32(24) === 44100, 'a WAV, its header right: ' + w.size + ' bytes');
+  ok(w.size > 2.5 * 176400 && w.size < 3.6 * 176400, 'about 3 seconds of 44.1 kHz stereo 16 bits: ' + (w.size / 176400).toFixed(2) + ' s');
+  ok(meta.markers.length === 1 && meta.markers[0].name === 'Avec aperçu' && meta.markers[0].t > 0.8 && meta.markers[0].t < 1.6, 'a marker at the sound sent: ' + JSON.stringify(meta.markers));
+  ok(await s6.evaluate(() => JSON.parse(localStorage.getItem('tawa-sets-v1')).history.slice(-1)[0].rec) === wn, 'the history knows the recording');
+  await s6.click('nav a[data-view="recs"]'); await s6.waitForSelector('.recs .r');
+  ok(await s6.locator('.recs .r').count() === 1 && (await s6.textContent('.recs .r small')).includes('WAV'), 'the recordings view: ' + await s6.textContent('.recs .r small'));
+  const [lab] = await Promise.all([s6.waitForEvent('download'), s6.click('.recs button:text("Repères (Audacity)")')]);
+  const lt = require('fs').readFileSync(await lab.path(), 'utf8');
+  ok(/^\d+\.\d{3}\t\d+\.\d{3}\tAvec aperçu\n$/.test(lt), 'Audacity labels: ' + JSON.stringify(lt));
+  const [wd] = await Promise.all([s6.waitForEvent('download'), s6.click('.recs button:text("Télécharger")')]);
+  ok(require('fs').statSync(await wd.path()).size === w.size, 'the WAV downloaded whole');
+  if (shots) await s6.screenshot({ path: shots + '/sets_enregistrements.png' });
+  /* Opus */
+  await s6.selectOption('#recfmt', 'opus');
+  await s6.click('#recbtn'); await s6.waitForTimeout(2500); await s6.click('#recbtn'); await s6.waitForTimeout(800);
+  await s6.click('nav a[data-view="recs"]'); await s6.waitForTimeout(500);
+  ok(await s6.locator('.recs .r').count() === 2 && (await s6.textContent('.recs .r small')).includes('Opus'), 'an Opus recording too: ' + await s6.textContent('.recs .r small'));
+  await s6.locator('.recs .r').first().locator('button:text("Supprimer")').click(); await s6.waitForTimeout(500);
+  ok(await s6.locator('.recs .r').count() === 1, 'deleted');
+  /* export with the previews, into another browser */
+  await s6.check('#exprev');
+  const [ex] = await Promise.all([s6.waitForEvent('download'), s6.click('#export')]);
+  const ej = JSON.parse(require('fs').readFileSync(await ex.path(), 'utf8'));
+  ok(Object.keys(ej.previews || {}).length === 1, 'the export carries the preview');
+  await c6.close();
+  const c7 = await b.newContext(); await c7.addInitScript(fake);
+  const s7 = await c7.newPage(); s7.on('pageerror', (e) => errs.push(e.message)); await s7.goto(url);
+  await s7.setInputFiles('#import', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(ej)) }); await s7.waitForTimeout(500);
+  await s7.click('svg.pk'); await s7.waitForTimeout(500);
+  ok(await s7.evaluate(() => !$('player').paused), 'imported elsewhere: the preview plays');
+  await c7.close();
 
   ok(!errs.length, 'no page errors ' + errs.join(' | '));
   await b.close();

@@ -148,6 +148,14 @@ dialog select{width:100%}
 .count{font:700 18px system-ui,sans-serif;color:var(--bile);min-height:24px}
 .iopt{font-size:12px;color:var(--flesh);margin-left:8px;font-weight:400}
 #stage .count{font-size:clamp(24px,6vw,44px)}
+#recbtn[aria-pressed=true]::before{background:var(--rust);box-shadow:none}
+#recbtn[aria-pressed=true]{color:var(--bone)}
+svg.pk{width:48px;height:18px;vertical-align:middle;margin-left:8px;cursor:pointer;background:var(--b0)}
+svg.pk rect{fill:var(--flesh)}
+.recs{display:flex;flex-direction:column;gap:14px}
+.recs .r{padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+.recs .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.recs audio{width:100%}
 #stage{position:fixed;inset:0;z-index:20;background:var(--b0) url(tawa_bark.png) 0 0/128px 128px repeat;display:flex;flex-direction:column;gap:14px;padding:16px;overflow:auto}
 #stage .slot .name{font-size:clamp(34px,9vw,80px);white-space:normal}
 #stage .slot.next .name{font-size:clamp(40px,11vw,104px)}
@@ -186,6 +194,7 @@ dialog select{width:100%}
   </span>
   <span id="state" class="t">FM-1 pas connecté</span>
   <button id="connect" class="bile">Connecter le FM-1</button>
+  <button id="recbtn" class="ghost" aria-pressed="false" title="Enregistrer ce qui sort du FM-1 (son USB), avec un repère à chaque son envoyé">● REC</button>
   <button id="stagebtn" class="ghost" title="Plein écran pour le live : le son en cours, le suivant, deux gros boutons">Scène</button>
 </header>
 
@@ -194,7 +203,7 @@ dialog select{width:100%}
     <small>Sur le FM-1</small>
     <div class="name" id="nowname">Pas connecté</div>
     <div class="meta" id="nowmeta">Branche le FM-1 en USB et clique sur Connecter.</div>
-    <div class="row"><button id="capture" class="big bile" disabled>● Capturer ce son <kbd>C</kbd></button></div>
+    <div class="row"><button id="capture" class="big bile" disabled>● Capturer ce son <kbd>C</kbd></button><button id="prevbtn" class="ghost" disabled title="Garder 8 secondes du son qui joue, pour le réécouter sans le FM-1">◉ Aperçu 8 s</button></div>
   </div>
   <div class="slot t next">
     <small>À suivre</small>
@@ -219,6 +228,7 @@ dialog select{width:100%}
     <a data-view="all" class="cur">Tous les sons <span id="cnt-all">0</span></a>
     <a data-view="keys">Touches du FM-1 <span>15</span></a>
     <a data-view="hist">Historique <span id="cnt-hist">0</span></a>
+    <a data-view="recs">Enregistrements <span id="cnt-recs"></span></a>
     <h2>Playlists</h2>
     <div id="pls"></div>
     <div class="tools">
@@ -226,6 +236,7 @@ dialog select{width:100%}
       <button class="ghost" id="newsmart" title="Une playlist qui se remplit seule, selon des règles">+ Playlist intelligente</button>
       <button class="ghost" id="export">Exporter</button>
       <label class="btn ghost"><input type="file" id="import" accept=".json,application/json" hidden>Importer</label>
+      <label class="chk"><input type="checkbox" id="exprev"> avec les aperçus</label>
       <span id="expnote"></span>
     </div>
   </nav>
@@ -249,6 +260,7 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
   <label>Tag<select id="r-tag"></select></label>
   <div class="row"><button value="ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
 </form></dialog>
+<audio id="player" hidden></audio>
 <dialog id="idlg"><form method="dialog">
   <h2 id="i-h">Dans ce set</h2>
   <label>Arrivée<select id="i-how"><option value="">Comme les boutons</option><option value="bar">À la barre suivante</option><option value="drop">Au drop</option></select></label>
@@ -285,6 +297,7 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
   <label>Tags<input type="text" id="f-tags" maxlength="120" placeholder="warm-up, peak, tribe…"></label>
   <div class="fl" role="radiogroup" aria-label="Couleur">Couleur<span class="sw" id="f-col"></span></div>
   <label>Note<textarea id="f-note" rows="2" maxlength="300"></textarea></label>
+  <label class="chk" id="f-prevl"><input type="checkbox" id="f-prev"> Garder un aperçu sonore (8 s)</label>
   <div class="row"><button value="ok" id="f-ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
 </form></dialog>
 
@@ -434,9 +447,13 @@ function rows() {
 async function capture() {
   try {
     const d = await must(2), b = d.slice(0, TL), bpm = (d[TL] | d[TL + 1] << 8) / 10, i = info(b), old = findTrack(b);
+    $("f-prevl").hidden = !navigator.mediaDevices; $("f-prev").checked = localStorage.getItem(PREV) === "1";
     const r = await ask("Garder ce son", { name: (old && !changed(unhex(old.t), b) ? old.name + " (bis)" : `Son ${db.tracks.length + 1} — ${i.key} ${i.groove}`), bpm, note: "", tags: old ? old.tags : [], color: old ? old.color : 0 });
+    const wantPrev = !$("f-prevl").hidden && $("f-prev").checked; $("f-prevl").hidden = true;
     if (!r) return;
+    localStorage.setItem(PREV, wantPrev ? "1" : "0");
     const t = { id: uid(), ...r, t: hex(b), gen, added: new Date().toISOString() };
+    if (wantPrev) setTimeout(() => preview(t), 0);
     db.tracks.unshift(t);
     if (view.startsWith("pl:") && !plOf(view.slice(3)).rules) plOf(view.slice(3)).items.push(t.id);
     save(); selId = t.id; draw(); say("Gardé : " + t.name);
@@ -462,7 +479,8 @@ async function play(t, drop, x = {}) {
       chain = pid && c && c.step !== 0xff ? { pl: pid, id: t.id, T: c.barn + (c.pc ? Math.max(1, c.left) : 1) } : null;
     }
     played.add(t.id); sessionStorage.setItem("tawa-played", JSON.stringify([...played]));
-    db.history.push({ at: new Date().toISOString(), id: t.id, name: t.name, mode: drop ? "drop" : "bar", bpm: bpm / 10 || 0, pl: view.startsWith("pl:") ? view.slice(3) : null });
+    db.history.push({ at: new Date().toISOString(), id: t.id, name: t.name, mode: drop ? "drop" : "bar", bpm: bpm / 10 || 0, pl: view.startsWith("pl:") ? view.slice(3) : null, ...(rec ? { rec: rec.name } : {}) });
+    if (rec) rec.markers.push({ t: (performance.now() - rec.t0) / 1000, name: t.name, mode: drop ? "drop" : "bar" });
     if (db.history.length > 5000) db.history.splice(0, db.history.length - 5000);
     save();
     if (!x.auto) say((drop ? "Au drop : " : x.in > 1 ? `Dans ${x.in} mesures : ` : "Barre suivante : ") + t.name);
@@ -478,7 +496,7 @@ async function autoStep() {
   const c = now.c, pl = plOf(auto);
   if (!pl || c.step === 0xff) { auto = null; say("Le FM-1 s'est arrêté : enchaînement en pause", 1); draw(); return; }
   if (!chain || chain.pl !== auto) return;
-  if (!c.pc && c.barn < chain.T - 1) { auto = null; say("Le FM-1 a changé de son : enchaînement en pause", 1); draw(); return; }
+  if (!c.pc && c.barn < chain.T - 1) { auto = chain = null; say("Le FM-1 a changé de son : enchaînement en pause", 1); draw(); return; }
   if (c.pc || c.barn < chain.T) return;          /* (not in yet) */
   const o = optOf(pl, chain.id), it = itemsOf(pl), i = it.indexOf(chain.id);
   if (!o.bars) return;                           /* (this one by hand) */
@@ -493,8 +511,10 @@ function autoToggle(pl) {
   if (proto < 2) return say("Ce firmware ne sait pas enchaîner : installe la dernière version de TAWA.", 1);
   if (!itemsOf(pl).some((id) => optOf(pl, id).bars)) return say("Donne une durée aux sons (bouton ⚙ d'une ligne) pour qu'ils s'enchaînent.", 1);
   auto = pl.id;
-  const live = now && findTrack(now.b);
-  if ((!chain || chain.pl !== pl.id) && live && itemsOf(pl).includes(live.id) && now.c) chain = { pl: pl.id, id: live.id, T: now.c.barn + 1 };   /* (its bars from now) */
+  const live = now && findTrack(now.b), c = now && now.c;
+  if (!(chain && chain.pl === pl.id && c && (c.pc || c.barn >= chain.T - 1)))   /* (unless one of its own waits or plays: what
+                                       plays, if it's of the set, its bars from now) */
+    chain = live && c && itemsOf(pl).includes(live.id) ? { pl: pl.id, id: live.id, T: c.barn + 1 } : null;
   say(chain && chain.pl === pl.id ? "Enchaînement auto" : "Enchaînement auto : envoie un son de la playlist pour lancer"); draw();
 }
 function countText() {
@@ -522,6 +542,7 @@ async function editOpts(pl, t) {
 }
 const cleanOpt = (o) => ({ how: o.how === "bar" || o.how === "drop" ? o.how : "", ds: int(o.ds, 0, DSN.length, 0), db: int(o.db, 0, 5, 0), bars: int(o.bars, 0, 255, 0) });
 const optText = (o) => [o.bars ? o.bars + " mes." : "", o.how === "drop" || o.ds || o.db ? "⚡ " + (o.ds ? DSN[o.ds - 1] : "drop") + (o.db ? " " + ["", "0", "1", "2", "4", "8"][o.db] + " m" : "") : o.how === "bar" ? "▶ barre" : ""].filter(Boolean).join(" · ");
+$("f-prevl").hidden = true;   /* (the preview's box: only when a sound is captured) */
 function ask(title, v) {
   return new Promise((ok) => {
     const d = $("dlg");
@@ -536,6 +557,7 @@ async function edit(t) { const r = await ask("Modifier le son", t); if (r) { Obj
 function del(t) {
   if (!confirm(`Supprimer « ${t.name} » de la bibliothèque et de toutes les playlists ?`)) return;
   db.tracks = db.tracks.filter((x) => x !== t); db.playlists.forEach((p) => (p.items = p.items.filter((id) => id !== t.id)));
+  if (t.peaks) idbDo("readwrite", (st) => st.delete(t.id)).catch(() => {});
   if (selId === t.id) selId = null;
   save(); draw();
 }
@@ -592,6 +614,7 @@ function drawDeck() {
   $("nextmeta").textContent = s ? metaOf(unhex(s.t), s.bpm) + (s.note ? " · " + s.note : "") : "Choisis un son dans la liste.";
   $("send").disabled = $("senddrop").disabled = $("st-send").disabled = $("st-drop").disabled = !(s && out);
   $("count").textContent = $("st-count").textContent = countText();
+  $("prevbtn").disabled = !out || !navigator.mediaDevices || prevBusy;
   $("st-pause").hidden = !auto;
   if ($("stage").hidden) return;
   [["st-now", "nowname"], ["st-nowmeta", "nowmeta"], ["st-nextname", "nextname"], ["st-nextmeta", "nextmeta"], ["st-state", "state"]].forEach(([a, b]) => ($(a).textContent = $(b).textContent));
@@ -613,6 +636,7 @@ function drawList() {
   L.append(head);
   if (view === "keys") { head.querySelector("input").remove(); drawKeys(L, head); return; }
   if (view === "hist") { head.querySelector("input").remove(); drawHist(L); return; }
+  if (view === "recs") { head.querySelector("input").remove(); head.querySelector("h2").textContent = "Enregistrements"; drawRecs(L, head); return; }
   const tags = [...new Set(viewTracks().flatMap((t) => t.tags || []).concat(tagF || []))].sort();
   if (tags.length) {
     const bar = document.createElement("div"); bar.className = "tags"; bar.setAttribute("aria-label", "Filtrer par tag");
@@ -652,6 +676,12 @@ function drawList() {
     tr.innerHTML = `<td class="n">${pl && !pl.rules ? '<span class="grip" aria-hidden="true">⠿</span>' : ""}${n + 1}</td><td class="nm"></td><td>${t.bpm ? t.bpm.toFixed(1) : "—"}</td><td><i class="cd"></i>${i.key}</td><td class="opt">${i.groove}</td><td class="opt">${i.acid}</td><td class="opt">${i.kick}</td><td class="opt">${i.energy} %</td><td class="acts"></td>`;
     tr.querySelector(".nm").textContent = t.name; tr.querySelector(".nm").title = t.note || "";
     (t.tags || []).forEach((g) => { const x = document.createElement("span"); x.className = "tag"; x.textContent = g; tr.querySelector(".nm").append(x); });
+    if (t.peaks) {
+      const k = document.createElementNS("http://www.w3.org/2000/svg", "svg"); k.setAttribute("class", "pk"); k.setAttribute("viewBox", "0 0 48 20"); k.setAttribute("role", "button"); k.setAttribute("aria-label", "Écouter l'aperçu de " + t.name);
+      k.innerHTML = t.peaks.map((v, j) => `<rect x="${j}" y="${10 - v / 10}" width="0.8" height="${Math.max(0.5, v / 5)}"/>`).join("") + "<title>Écouter l'aperçu</title>";
+      k.onclick = (e) => { e.stopPropagation(); listen(t); };
+      tr.querySelector(".nm").append(k);
+    }
     if (pl && optText(optOf(pl, t.id))) { const x = document.createElement("span"); x.className = "iopt"; x.textContent = optText(optOf(pl, t.id)); tr.querySelector(".nm").append(x); }
     if (COL[t.color]) tr.querySelector(".n").style.boxShadow = `inset 6px 0 0 ${COL[t.color]}`;
     const acts = tr.querySelector(".acts");
@@ -702,6 +732,7 @@ function drawHist(L) {
       const txt = [`TAWA, ${day(a)}`, ...g.map((h) => `${hm(h.at)}  ${nameNow(h)}${h.bpm ? ` (${h.bpm.toFixed(1)} BPM)` : ""}`)].join("\n");
       navigator.clipboard.writeText(txt).then(() => say("Tracklist copiée"), () => say("Copie refusée par le navigateur", 1));
     });
+    if (g.some((h) => h.rec)) b("🎙 Enregistrement", () => { view = "recs"; draw(); });
     b("Supprimer", () => { if (confirm("Supprimer ce set de l'historique ?")) { db.history = db.history.filter((h) => !g.includes(h)); save(); draw(); } });
     const tb = s.querySelector("tbody");
     g.forEach((h) => {
@@ -861,6 +892,144 @@ function openShared() {
   d.returnValue = ""; d.showModal();
 }
 
+/* the FM-1's sound: it is a USB audio input ("TAWA FM-1"), opened raw (no echo cancelling, noise cutting or gain) */
+const PREV = "tawa-sets-preview", RECFMT = "tawa-sets-recfmt";
+let inStream = null, rec = null, prevBusy = false;
+async function fmInput() {
+  if (inStream && inStream.active) return inStream;
+  const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
+  let st = await navigator.mediaDevices.getUserMedia({ audio: raw });
+  const fm = (await navigator.mediaDevices.enumerateDevices()).find((d) => d.kind === "audioinput" && /TAWA|FM-1/i.test(d.label));
+  if (fm && fm.deviceId !== st.getAudioTracks()[0].getSettings().deviceId) {
+    st.getTracks().forEach((x) => x.stop());
+    st = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, deviceId: { exact: fm.deviceId } } });
+  }
+  if (!fm) say("Entrée audio du FM-1 introuvable : c'est l'entrée par défaut qui est enregistrée.", 1);
+  return (inStream = st);
+}
+/* IndexedDB: the previews (too big for the library's localStorage) */
+let idbP = null;
+const idb = () => idbP || (idbP = new Promise((ok, ko) => { const r = indexedDB.open("tawa-sets", 1); r.onupgradeneeded = () => r.result.createObjectStore("previews"); r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error); }));
+async function idbDo(m, fn) { const d = await idb(); return new Promise((ok, ko) => { const tx = d.transaction("previews", m), q = fn(tx.objectStore("previews")); tx.oncomplete = () => ok(q.result); tx.onerror = () => ko(tx.error); }); }
+const b64Of = async (blob) => { const u = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode(...u.subarray(i, i + 32768)); return btoa(s); };
+const opus = () => (MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "");
+/* 8 seconds of what plays, kept with the sound: its waveform in the list, played without the FM-1 */
+async function preview(t) {
+  if (prevBusy || !t) return;
+  prevBusy = true; drawDeck();
+  try {
+    const st = await fmInput(), parts = [], mr = new MediaRecorder(st, { mimeType: opus(), audioBitsPerSecond: 128000 });
+    say("Aperçu : 8 secondes…");
+    mr.ondataavailable = (e) => parts.push(e.data);
+    await new Promise((ok) => { mr.onstop = ok; mr.start(); setTimeout(() => mr.stop(), 8000); });
+    const blob = new Blob(parts, { type: mr.mimeType || "audio/webm" });
+    const ab = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(await blob.arrayBuffer()), ch = ab.getChannelData(0), w = Math.floor(ch.length / 48);
+    t.peaks = Array.from({ length: 48 }, (_, j) => { let m = 0; for (let k = j * w; k < (j + 1) * w; k++) m = Math.max(m, Math.abs(ch[k])); return Math.min(99, Math.round(m * 99)); });
+    await idbDo("readwrite", (s) => s.put(blob, t.id));
+    save(); draw(); say("Aperçu gardé : " + t.name);
+  } catch (e) { say("Aperçu impossible : " + (e.message || e), 1); }
+  prevBusy = false; drawDeck();
+}
+async function listen(t) {
+  const b = await idbDo("readonly", (s) => s.get(t.id)).catch(() => null), a = $("player");
+  if (!b) return say("Pas d'aperçu pour ce son", 1);
+  if (a.src) URL.revokeObjectURL(a.src);
+  a.src = URL.createObjectURL(b); a.play().catch(() => {});
+}
+/* rehearsals: what the FM-1 plays, written as it comes into the browser's own files (OPFS), never all in memory;
+   WAV (16 bits, 44.1 kHz stereo: ~635 MB an hour) or Opus (~60 MB an hour); a marker at every sound sent */
+const TAP = `registerProcessor("tap", class extends AudioWorkletProcessor {
+  constructor() { super(); this.b = []; this.n = 0; this.port.onmessage = () => this.out(); }
+  out() { const a = new Int16Array(this.n); let p = 0; for (const x of this.b) { a.set(x, p); p += x.length; } this.b = []; this.n = 0; this.port.postMessage(a, [a.buffer]); }
+  process(i) { const c = i[0]; if (c && c.length) { const l = c[0], r = c[1] || c[0], o = new Int16Array(l.length * 2);
+    for (let k = 0; k < l.length; k++) { o[2 * k] = Math.max(-1, Math.min(1, l[k])) * 32767; o[2 * k + 1] = Math.max(-1, Math.min(1, r[k])) * 32767; }
+    this.b.push(o); this.n += o.length; if (this.n >= 32768) this.out(); } return true; } });`;
+function wavHead(n) {
+  const h = new DataView(new ArrayBuffer(44)), w = (o, s) => [...s].forEach((c, i) => h.setUint8(o + i, c.charCodeAt(0)));
+  w(0, "RIFF"); h.setUint32(4, Math.min(0xffffffff, 36 + n), true); w(8, "WAVE"); w(12, "fmt "); h.setUint32(16, 16, true); h.setUint16(20, 1, true); h.setUint16(22, 2, true);
+  h.setUint32(24, 44100, true); h.setUint32(28, 44100 * 4, true); h.setUint16(32, 4, true); h.setUint16(34, 16, true); w(36, "data"); h.setUint32(40, Math.min(0xffffffff - 36, n), true);
+  return h.buffer;
+}
+const recDir = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("rec", { create: true });
+async function recStart() {
+  const fmt = localStorage.getItem(RECFMT) === "opus" ? "opus" : "wav", st = await fmInput(), dir = await recDir();
+  const name = "tawa-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + (fmt === "wav" ? ".wav" : ".webm");
+  const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  const r = { name, fmt, w, p: Promise.resolve(), bytes: 0, t0: performance.now(), start: new Date().toISOString(), markers: [] };
+  const put = (d) => { r.bytes += d.byteLength || d.size || 0; r.p = r.p.then(() => w.write(d)); };
+  if (fmt === "wav") {
+    r.p = w.write(new Uint8Array(44));
+    const ctx = r.ctx = new AudioContext({ sampleRate: 44100 }), u = URL.createObjectURL(new Blob([TAP], { type: "text/javascript" }));
+    await ctx.audioWorklet.addModule(u); URL.revokeObjectURL(u);
+    const node = r.node = new AudioWorkletNode(ctx, "tap", { channelCount: 2, channelCountMode: "explicit" }), mute = ctx.createGain();
+    mute.gain.value = 0; node.port.onmessage = (e) => put(e.data);
+    ctx.createMediaStreamSource(st).connect(node); node.connect(mute).connect(ctx.destination);
+  } else {
+    const mr = r.mr = new MediaRecorder(st, { mimeType: opus(), audioBitsPerSecond: 128000 });
+    mr.ondataavailable = (e) => put(e.data); mr.start(1000);
+  }
+  rec = r; r.timer = setInterval(drawRec, 1000); drawRec(); say("Enregistrement : " + name);
+}
+async function recStop() {
+  const r = rec; rec = null; clearInterval(r.timer);
+  try {
+    if (r.fmt === "wav") {
+      await new Promise((ok) => { r.node.port.onmessage = (e) => { if (e.data.byteLength) { r.bytes += e.data.byteLength; const d = e.data; r.p = r.p.then(() => r.w.write(d)); } ok(); }; r.node.port.postMessage(0); });
+      r.ctx.close(); r.p = r.p.then(() => r.w.write({ type: "write", position: 0, data: wavHead(r.bytes) }));
+    } else await new Promise((ok) => { r.mr.onstop = ok; r.mr.stop(); });
+    await r.p; await r.w.close();
+    const m = await (await (await recDir()).getFileHandle(r.name + ".json", { create: true })).createWritable();
+    await m.write(JSON.stringify({ name: r.name, start: r.start, fmt: r.fmt, dur: (performance.now() - r.t0) / 1000, markers: r.markers })); await m.close();
+    say("Enregistrement gardé : " + r.name);
+  } catch (e) { say("Enregistrement abîmé : " + (e.message || e), 1); }
+  drawRec(); draw();
+}
+const clock = (s) => `${s >= 3600 ? Math.floor(s / 3600) + ":" : ""}${String(Math.floor(s % 3600 / 60)).padStart(2, "0")}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+function drawRec() {
+  const b = $("recbtn"); b.setAttribute("aria-pressed", !!rec);
+  b.textContent = rec ? "■ REC " + clock((performance.now() - rec.t0) / 1000) : "● REC";
+}
+async function recToggle() {
+  if (rec) return recStop();
+  if (!navigator.mediaDevices || !window.AudioWorkletNode || !navigator.storage || !navigator.storage.getDirectory) return say("Ce navigateur ne sait pas enregistrer : Chrome ou Edge.", 1);
+  try { await recStart(); } catch (e) { rec = null; say("Enregistrement impossible : " + (e.message || e), 1); drawRec(); }
+}
+const dl = (blob, name) => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
+/* Audacity's labels: start, end, text, a line each (File > Import > Labels) */
+const labels = (m) => m.markers.map((k) => `${k.t.toFixed(3)}\t${k.t.toFixed(3)}\t${k.name}${k.mode === "drop" ? " (drop)" : ""}`).join("\n") + "\n";
+async function drawRecs(L, head) {
+  const f = document.createElement("label"); f.className = "chk";
+  f.innerHTML = `Format <select id="recfmt"><option value="wav">WAV (qualité CD, ~635 Mo par heure)</option><option value="opus">Opus (~60 Mo par heure)</option></select>`;
+  head.append(f); $("recfmt").value = localStorage.getItem(RECFMT) || "wav"; $("recfmt").onchange = (e) => localStorage.setItem(RECFMT, e.target.value);
+  const box = document.createElement("div"); box.className = "recs"; L.append(box);
+  if (!navigator.storage || !navigator.storage.getDirectory) { box.textContent = "Ce navigateur ne sait pas garder d'enregistrements."; return; }
+  const dir = await recDir(), metas = [];
+  for await (const [n, h] of dir.entries()) if (n.endsWith(".json")) try { metas.push(JSON.parse(await (await h.getFile()).text())); } catch (e) { /* a broken one: left */ }
+  metas.sort((a, b) => (a.start < b.start ? 1 : -1));
+  if (view !== "recs") return;
+  $("cnt-recs").textContent = metas.length || "";
+  const est = await navigator.storage.estimate().catch(() => null);
+  const p = document.createElement("p"); p.className = "hint"; p.style.padding = "0";
+  p.textContent = "● REC en haut enregistre ce qui sort du FM-1, avec un repère à chaque son envoyé. Les fichiers restent dans ce navigateur : télécharge-les." + (est ? ` Place utilisée : ${(est.usage / 1e9).toFixed(2)} Go sur ${(est.quota / 1e9).toFixed(0)} Go.` : "");
+  box.append(p);
+  if (!metas.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "Aucun enregistrement."; box.append(e); }
+  for (const m of metas) {
+    const fh = await dir.getFileHandle(m.name).catch(() => null), file = fh && await fh.getFile();
+    const d = document.createElement("div"); d.className = "r t";
+    d.innerHTML = "<b></b><small></small><div class=row></div>";
+    d.querySelector("b").textContent = `${day(m.start)} · ${hm(m.start)}`;
+    d.querySelector("small").textContent = `${clock(m.dur)} · ${m.fmt === "wav" ? "WAV" : "Opus"} · ${file ? (file.size / 1e6).toFixed(1) + " Mo" : "fichier perdu"} · ${m.markers.length} son${m.markers.length > 1 ? "s" : ""} envoyé${m.markers.length > 1 ? "s" : ""}`;
+    const row = d.querySelector(".row"), b = (t, fn) => { const x = document.createElement("button"); x.className = "ghost"; x.textContent = t; x.onclick = fn; row.append(x); };
+    if (file) {
+      b("▶ Écouter", () => { if (!d.querySelector("audio")) { const a = document.createElement("audio"); a.controls = true; a.src = URL.createObjectURL(file); d.append(a); a.play().catch(() => {}); } });
+      b("Télécharger", () => dl(file, m.name));
+    }
+    b("Repères (Audacity)", () => dl(new Blob([labels(m)], { type: "text/plain" }), m.name.replace(/\.\w+$/, "") + "-reperes.txt"));
+    b("Supprimer", async () => { if (!confirm("Supprimer cet enregistrement ?")) return; await dir.removeEntry(m.name).catch(() => {}); await dir.removeEntry(m.name + ".json").catch(() => {}); draw(); });
+    box.append(d);
+  }
+}
+
 /* GENERATOR's 15 keys */
 async function readKeys() { const k = []; for (let n = 0; n < 15; n++) { const d = await must(4, [n]); k.push(d[1] ? d.slice(2, 2 + TL) : null); } return k; }
 async function drawKeys(L) {
@@ -889,9 +1058,10 @@ async function keep(n, t) { try { await must(5, [n, ...unhex(t.t)]); say(`Touche
 function draw() { drawNav(); drawList(); drawDeck(); }
 
 /* files */
-$("export").onclick = () => {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "TAWA sets", version: 1, ...db }, null, 1)], { type: "application/json" }));
+$("export").onclick = async () => {
+  const a = document.createElement("a"), previews = {};
+  if ($("exprev").checked) for (const t of db.tracks) { const p = t.peaks && await idbDo("readonly", (st) => st.get(t.id)).catch(() => null); if (p) previews[t.id] = { type: p.type, b64: await b64Of(p) }; }
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "TAWA sets", version: 1, ...db, ...($("exprev").checked ? { previews } : {}) }, null, 1)], { type: "application/json" }));
   a.download = "tawa-sets-" + new Date().toISOString().slice(0, 10) + ".json"; a.click();
   localStorage.setItem(EXPORTED, new Date().toISOString()); drawNav();
 };
@@ -902,9 +1072,12 @@ $("import").onchange = async (e) => {
     const d = JSON.parse(await f.text());
     if (d.app !== "TAWA sets" || !Array.isArray(d.tracks)) throw new Error("Ce fichier n'est pas un export de TAWA sets.");
     let n = 0;
-    d.tracks.forEach((t) => { if (typeof t.t === "string" && /^[0-9a-f]{56}$/.test(t.t) && !db.tracks.some((x) => x.id === t.id)) { db.tracks.push({ id: String(t.id), name: String(t.name || "Son"), bpm: +t.bpm || 0, note: String(t.note || ""), tags: tagsOf((t.tags || []).join(",")), color: COL[t.color] ? +t.color : 0, t: t.t, gen: +t.gen || 1, added: t.added }); n++; } });
+    d.tracks.forEach((t) => { if (typeof t.t === "string" && /^[0-9a-f]{56}$/.test(t.t) && !db.tracks.some((x) => x.id === t.id)) { db.tracks.push({ id: String(t.id), name: String(t.name || "Son"), bpm: +t.bpm || 0, note: String(t.note || ""), tags: tagsOf((t.tags || []).join(",")), color: COL[t.color] ? +t.color : 0, t: t.t, gen: +t.gen || 1, added: t.added,
+      ...(Array.isArray(t.peaks) ? { peaks: t.peaks.slice(0, 48).map((v) => int(v, 0, 99, 0)) } : {}) }); n++; } });
+    for (const [id, p] of Object.entries(d.previews || {})) if (db.tracks.some((t) => t.id === id) && p && typeof p.b64 === "string")
+      await idbDo("readwrite", (st) => st.put(new Blob([Uint8Array.from(atob(p.b64), (c) => c.charCodeAt(0))], { type: String(p.type || "audio/webm") }), id)).catch(() => {});
     const seen = new Set(db.history.map((h) => h.at + h.id));
-    (d.history || []).forEach((h) => { if (h && !isNaN(Date.parse(h.at)) && !seen.has(h.at + h.id)) db.history.push({ at: String(h.at), id: String(h.id), name: String(h.name || "Son"), mode: h.mode === "drop" ? "drop" : "bar", bpm: +h.bpm || 0, pl: h.pl ? String(h.pl) : null }); });
+    (d.history || []).forEach((h) => { if (h && !isNaN(Date.parse(h.at)) && !seen.has(h.at + h.id)) db.history.push({ at: String(h.at), id: String(h.id), name: String(h.name || "Son"), mode: h.mode === "drop" ? "drop" : "bar", bpm: +h.bpm || 0, pl: h.pl ? String(h.pl) : null, ...(h.rec ? { rec: String(h.rec) } : {}) }); });
     db.history.sort((x, y) => (x.at < y.at ? -1 : x.at > y.at ? 1 : 0));
     (d.playlists || []).forEach((p) => { if (!db.playlists.some((x) => x.id === p.id)) { const known = (id) => db.tracks.some((t) => t.id === id), q = { id: String(p.id), name: String(p.name), items: (p.items || []).map(String).filter(known) };
       if (p.rules) q.rules = cleanRules(p.rules);
@@ -918,6 +1091,8 @@ $("import").onchange = async (e) => {
 /* controls */
 $("connect").onclick = connect;
 $("capture").onclick = capture;
+$("recbtn").onclick = recToggle;
+$("prevbtn").onclick = () => { const t = now && db.tracks.find((x) => same(unhex(x.t), now.b)); if (!t) return say("Garde d'abord ce son (Capturer), puis son aperçu.", 1); preview(t); };
 $("send").onclick = () => play(cur());
 $("senddrop").onclick = () => play(cur(), true);
 $("newpl").onclick = () => newPl();
