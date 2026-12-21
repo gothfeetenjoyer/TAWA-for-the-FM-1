@@ -19,11 +19,13 @@ function fake() {
   const land = () => { const k = fm.pend.kit; if (k) { if (k[0] & 1) { fm.kd = k.slice(1, 234); fm.mine = 1; } fm.kk = k.slice(234, 378); } fm.gl = 0; fm.b = fm.pend.b; if (fm.pend.bpm) fm.tempo = fm.pend.bpm; fm.pend = null; fm.pc = 0; };
   fm.bars = (n) => { for (let i = 0; i < n; i++) { fm.barn++;
     if (fm.pc === 2 && left() <= 1) land(); else if (fm.pc === 3 && left() <= fm.pend.bb + 1) fm.pc = 1; else if (fm.pc === 1 && left() <= 1) land(); } };
-  /* the screen (level 5: SCREEN): fm.img (240 x 240 RGB565, else red with a green 4-pixel run at 10, 20), every row
-     changed once (version 1), two rows an answer; fm.scr counts the asks */
-  const scrRow = (y) => { const px = fm.img ? fm.img.slice(y * 240, y * 240 + 240) : Array.from({ length: 240 }, (_, x) => (y === 20 && x >= 10 && x < 14 ? 0x07e0 : 0xf800)), o = [];
-    for (let x = 0; x < 240;) { const c = px[x]; let n = 1; while (x + n < 240 && px[x + n] === c && n < 64) n++; o.push(0xc0 | (n - 1), c >> 8, c & 255); x += n; }
-    return o; };
+  /* the screen (level 5: SCREEN): fm.img (240 x 240 RGB565, else red with a green 4-pixel run at 10, 20 and row 30 a
+     colour a pixel, too long for one answer), every row changed once (version 1), 300 bytes an answer at most, a row
+     cut where it fills; fm.scr counts the asks */
+  const scrPx = (y, x) => (fm.img ? fm.img[y * 240 + x] : y === 30 ? (x * 2654435761 >>> 16) | 1 : y === 20 && x >= 10 && x < 14 ? 0x07e0 : 0xf800);
+  const scrCode = (y, x, room) => { const o = [];
+    while (x < 240 && o.length + 3 <= room) { const c = scrPx(y, x); let n = 1; while (x + n < 240 && scrPx(y, x + n) === c && n < 64) n++; o.push(0xc0 | (n - 1), c >> 8, c & 255); x += n; }
+    return [o, x]; };
   fm.scr = 0; fm.midi = (a) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from(a) }), 3);
   const out = { name: 'TAWA FM-1', state: 'connected', send(d) {
     const cmd = d[4] & 15, u = unpack7(Array.from(d.slice(5, d.length - 1)));
@@ -40,8 +42,9 @@ function fake() {
       else { p.at = fm.barn + 1 + p.bb; fm.pc = 1; }
       answer(7, 0, []);
     }
-    else if (cmd === 11 && fm.level >= 5) { fm.scr++; const since = u[0] | u[1] << 8 | u[2] << 16 | u[3] << 24, r = [1, 0, 0, 0, 240];
-      if (!since) for (let y = u[4]; y < 240; y++) { if (y >= u[4] + 2) { r[4] = y; break; } const c = scrRow(y); r.push(y, c.length & 255, c.length >> 8, ...c); }
+    else if (cmd === 11 && fm.level >= 5) { fm.scr++; const since = u[0] | u[1] << 8 | u[2] << 16 | u[3] << 24, r = [1, 0, 0, 0, 240, 0];
+      if (!since) for (let y = u[4], x0 = u[5]; y < 240; y++, x0 = 0) { if (r.length + 8 > 300) { r[4] = y; r[5] = x0; break; }
+        const [c, x] = scrCode(y, x0, 300 - r.length - 4); r.push(y, x0, c.length & 255, c.length >> 8, ...c); if (x < 240) { r[4] = y; r[5] = x; break; } }
       answer(11, 0, r); }
     else if (cmd === 9 && fm.level >= 4) answer(9, 0, [1, fm.mine, ...fm.kd, ...fm.kk]);
     else if (cmd === 10 && fm.level >= 4) { fm.arm = u; answer(10, u.length >= 378 ? 0 : 2, []); }
@@ -407,8 +410,10 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
     await s9.evaluate((a) => (fm.img = a), Array.from({ length: 240 * 240 }, (_, i) => raw[2 * i] << 8 | raw[2 * i + 1]));
   }
   await s9.click('#scrbtn'); await s9.waitForTimeout(3000);
-  const px = await s9.evaluate(() => { const c = $('fmscr').getContext('2d'); return [...c.getImageData(0, 0, 1, 1).data, ...c.getImageData(11, 20, 1, 1).data]; });
-  if (!process.env.SCR_RAW) ok(px.slice(0, 3).join() === '255,0,0' && px.slice(4, 7).join() === '0,255,0', 'the screen drawn as the FM-1 sent it: ' + px);
+  const px = await s9.evaluate(() => { const c = $('fmscr').getContext('2d'); return [...c.getImageData(0, 0, 1, 1).data, ...c.getImageData(11, 20, 1, 1).data, ...c.getImageData(239, 30, 1, 1).data, ...c.getImageData(5, 239, 1, 1).data]; });
+  const want30 = (239 * 2654435761 >>> 16) | 1, rgb = (c) => [(c >> 8 & 0xf8) | c >> 13, (c >> 3 & 0xfc) | (c >> 9 & 3), (c << 3 & 0xf8) | (c >> 2 & 7)].join();
+  if (!process.env.SCR_RAW) ok(px.slice(0, 3).join() === '255,0,0' && px.slice(4, 7).join() === '0,255,0' && px.slice(8, 11).join() === rgb(want30 & 0xffff) && px.slice(12, 15).join() === '255,0,0',
+    'the screen drawn as the FM-1 sent it, a busy row in pieces, down to the last row: ' + px);
   ok(await s9.locator('#screen aside #deck').count() === 1 && await s9.isVisible('#send'), 'the deck beside it');
   ok(await s9.locator('#scr-list li').count() >= 1, 'the next ones listed: ' + await s9.locator('#scr-list li').count());
   if (shots) { await s9.setViewportSize({ width: 1400, height: 820 }); await s9.waitForTimeout(600); await s9.screenshot({ path: shots + '/sets_ecran.png' }); }

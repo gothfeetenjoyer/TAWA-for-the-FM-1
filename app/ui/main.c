@@ -3848,31 +3848,34 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
  * -> {1, the drums the player's (not the generator's as it left them), the drums (TF_KITD: tf_kit_get), the kick
  * (kick_t as it is), its synth (KS_N)}; 10 HOLD {what (bit 0 the drums, 1 the kick), the drums, the kick, its synth}:
  * with the next PLAY / QUEUE's track, in with its drums (the kick made safe, its volume kept); (5:) 11 SCREEN {since u32,
- * from (a row)} -> {the version u32 when it looked, the row to go on from (240: all seen), then rows {y, n u16, n bytes of
- * its pixels as fm1-base's mirror codes them}}: the rows changed since (common.c scr), from `from` on, as many as fit
+ * from (a row), its pixel} -> {the version u32 when it looked, the row and pixel to go on from (row 240: all seen), then
+ * pieces of rows {y, x, n u16, n bytes of its pixels from x as fm1-base's mirror codes them}}: the rows changed since
+ * (common.c scr), from `from` on, as many as fit
  * (what the SysEx ring takes now: never a wait); the page's next pass asks from the version given once it saw all.
  * Answers F0 7D 43 48 0x70|CMD CODE
  * DATA F7, CODE 0 done, 2 out of place. Any time: no flash written here */
-/* a row of the screen as fm1-base's mirror codes a rect's pixels (device/mirror.c; the page's decoder is its viewer's):
- * 0nnnnnnn n + 1 more of the colour now, 10iiiiii the colour now from the cache, 11nnnnnn hi lo a new colour (cached)
- * n + 1 times; 0 when it doesn't fit in room */
-static uint32_t scr_code(const uint16_t *px, uint8_t *o, uint32_t room)
+/* a piece of a row of the screen, from pixel x on, as fm1-base's mirror codes a rect's pixels (device/mirror.c; the
+ * page's decoder is its viewer's): 0nnnnnnn n + 1 more of the colour now, 10iiiiii the colour now from the cache,
+ * 11nnnnnn hi lo a new colour (cached) n + 1 times. As many pixels as fit in room (*x moved past them): its bytes */
+static uint32_t scr_code(const uint16_t *px, uint32_t *x, uint8_t *o, uint32_t room)
 {
     uint16_t cache[64], cur = 0u;
-    uint32_t i = 0u, k = 0u;
+    uint32_t i = *x, k = 0u;
     memset(cache, 0, sizeof cache);
     while (i < 240u) {
         uint16_t c = (uint16_t)(px[i] >> 8 | px[i] << 8);
         uint32_t n = 1u, h = (uint32_t)c * 40503u >> 10 & 63u, m;
         while (i + n < 240u && px[i + n] == px[i])
             n++;
-        if (k + 3u + n / 128u + 1u > room)
-            return 0u;
         if (c != cur) {                  /* (its first pixel, or as many as one new colour takes) */
             if (cache[h] == c) {
+                if (k + 1u > room)
+                    break;
                 o[k++] = (uint8_t)(0x80u | h);
                 m = 1u;
             } else {
+                if (k + 3u > room)
+                    break;
                 m = n > 64u ? 64u : n;
                 o[k++] = (uint8_t)(0xC0u | (m - 1u));
                 o[k++] = (uint8_t)(c >> 8);
@@ -3883,18 +3886,24 @@ static uint32_t scr_code(const uint16_t *px, uint8_t *o, uint32_t room)
             i += m;
             n -= m;
         }
-        for (; n; n -= m, i += m) {
+        for (; n && k < room; n -= m, i += m) {
             m = n > 128u ? 128u : n;
             o[k++] = (uint8_t)(m - 1u);
         }
+        if (n)
+            break;
     }
+    *x = i;
     return k;
 }
-static void set_screen(uint32_t since, uint32_t from)   /* (5: SCREEN) */
+/* (5: SCREEN) the rows changed since `since`, from row `from`, pixel `fx` on: whole rows or pieces of them (a busy row
+ * codes to more than the ring takes at once: the rest in the next answer), {y, x, n u16, its code} each */
+static void set_screen(uint32_t since, uint32_t from, uint32_t fx)
 {
     uint8_t *o = scr.out;
-    uint32_t k = 5u, y, n, room = plat_sysex_room(), g = scr.g;
-    uint32_t budget = room < 64u ? 5u : (room - 10u) * 7u / 8u;   /* (what the SysEx ring takes now: never a wait) */
+    uint32_t k = 6u, y, x = 0u, n, room = plat_sysex_room(), g = scr.g;
+    uint32_t budget = room < 64u ? 6u : (room - 12u) * 7u / 8u - 2u;   /* (what the SysEx ring takes now, the frame
+                                          * packed (8 bytes for 7) with its head and F7: never a wait) */
     scr.t = plat_ms();
     if (!scr.on) {                       /* (the page looks: the screen drawn whole again, into the copy) */
         scr.on = 1u;
@@ -3902,21 +3911,27 @@ static void set_screen(uint32_t since, uint32_t from)   /* (5: SCREEN) */
     }
     if (budget > sizeof scr.out)
         budget = sizeof scr.out;
-    for (y = from < 240u ? from : 240u; y < 240u; y++) {
+    for (y = from < 240u ? from : 240u; y < 240u; y++, x = 0u) {
+        uint32_t x0;
         if (scr.ver[y] <= since)
             continue;
-        if (k + 3u >= budget || !(n = scr_code(scr.fb + y * 240u, o + k + 3u, budget - k - 3u)))
+        x = x0 = y == from && fx < 240u ? fx : 0u;
+        if (k + 8u > budget || !(n = scr_code(scr.fb + y * 240u, &x, o + k + 4u, budget - k - 4u)))
             break;
         o[k] = (uint8_t)y;
-        o[k + 1u] = (uint8_t)n;
-        o[k + 2u] = (uint8_t)(n >> 8);
-        k += 3u + n;
+        o[k + 1u] = (uint8_t)x0;
+        o[k + 2u] = (uint8_t)n;
+        o[k + 3u] = (uint8_t)(n >> 8);
+        k += 4u + n;
+        if (x < 240u)                    /* (full: the rest of it next time) */
+            break;
     }
     o[0] = (uint8_t)g;
     o[1] = (uint8_t)(g >> 8);
     o[2] = (uint8_t)(g >> 16);
     o[3] = (uint8_t)(g >> 24);
     o[4] = (uint8_t)y;
+    o[5] = (uint8_t)(x < 240u ? x : 0u);
     cu_reply(0x3Bu, 0u, o, k);
 }
 static void set_kit_reply(void)         /* (4: KIT: the drums, mine or the generator's, and the kick) */
@@ -4044,7 +4059,7 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         return 1;
     }
     if (cmd == 11u && len >= 5u) {       /* (5: SCREEN) */
-        set_screen((uint32_t)u[0] | (uint32_t)u[1] << 8 | (uint32_t)u[2] << 16 | (uint32_t)u[3] << 24, u[4]);
+        set_screen((uint32_t)u[0] | (uint32_t)u[1] << 8 | (uint32_t)u[2] << 16 | (uint32_t)u[3] << 24, u[4], len >= 6u ? u[5] : 0u);
         return 1;
     }
     if (cmd == 9u) {                     /* (4: KIT) */

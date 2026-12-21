@@ -1219,9 +1219,9 @@ async function keepAwake() { try { if (navigator.wakeLock && !$("stage").hidden)
    coded as fm1-base's mirror codes them. The deck moves beside it */
 const fb = new Uint16Array(240 * 240);
 let scrOn = false, scrPaint = false, deckAt = null;
-function scrRow(y, b) {   /* 0nnnnnnn more of the colour now, 10iiiiii a cached one, 11nnnnnn hi lo a new one */
+function scrRow(y, x, b) {   /* (a piece of a row from x) 0nnnnnnn more of the colour now, 10iiiiii a cached one, 11nnnnnn hi lo a new one */
   const cache = new Uint16Array(64), o = y * 240;
-  let i = 0, p = 0, cur = 0;
+  let i = 0, p = x, cur = 0;
   const put = (n) => { if (p + n > 240) return false; fb.fill(cur, o + p, o + p + n); p += n; return true; };
   while (i < b.length) {
     const op = b[i++];
@@ -1237,17 +1237,17 @@ function scrDraw() {
   cx.putImageData(img, 0, 0);
 }
 async function scrPull() {
-  let since = 0, from = 0;
+  let since = 0, from = 0, fx = 0;
   while (scrOn && out) {
     const t0 = performance.now();
     let d;
-    try { d = await must(11, [since & 255, since >> 8 & 255, since >> 16 & 255, since >>> 24, from]); } catch (e) { await new Promise((ok) => setTimeout(ok, 500)); continue; }
-    const g = (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0, next = d[4];
-    let k = 5;
-    while (k + 3 <= d.length) { const y = d[k], n = d[k + 1] | d[k + 2] << 8; if (y < 240) scrRow(y, d.subarray(k + 3, k + 3 + n)); k += 3 + n; }
-    if (k > 5 && !scrPaint) { scrPaint = true; requestAnimationFrame(scrDraw); }
-    if (next >= 240) { since = g; from = 0; } else from = next;
-    await new Promise((ok) => setTimeout(ok, Math.max(0, (k > 5 ? 15 : 80) - (performance.now() - t0))));   /* (a breath between asks, a longer one when nothing changed) */
+    try { d = await must(11, [since & 255, since >> 8 & 255, since >> 16 & 255, since >>> 24, from, fx]); } catch (e) { await new Promise((ok) => setTimeout(ok, 500)); continue; }
+    const g = (d[0] | d[1] << 8 | d[2] << 16 | d[3] << 24) >>> 0;
+    let k = 6;
+    while (k + 4 <= d.length) { const y = d[k], n = d[k + 2] | d[k + 3] << 8; if (y < 240) scrRow(y, d[k + 1], d.subarray(k + 4, k + 4 + n)); k += 4 + n; }
+    if (k > 6 && !scrPaint) { scrPaint = true; requestAnimationFrame(scrDraw); }
+    if (d[4] >= 240) { since = g; from = fx = 0; } else { from = d[4]; fx = d[5]; }
+    await new Promise((ok) => setTimeout(ok, Math.max(0, (k > 6 ? 15 : 80) - (performance.now() - t0))));   /* (a breath between asks, a longer one when nothing changed) */
   }
 }
 function screen(on) {
