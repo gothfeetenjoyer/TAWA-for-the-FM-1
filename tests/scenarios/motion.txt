@@ -5,7 +5,7 @@
 wait 4200
 tap ARP
 wait 150
-turn SELECT 5 10
+turn SELECT 4 10
 wait 150
 expect opage 5
 expect mo 0

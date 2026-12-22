@@ -129,8 +129,7 @@ typedef struct {
 #define PERC_MEMS 10u
     uint8_t pslot[3];                    /* the memory playing, PV_SNARE..PV_CLAP 0..9 (SNARE 1..10...): perc_voice() is
                                           * it (the stab's: sslot) */
-    uint8_t drop_brk;                    /* LOAF BREAKER (crossbreed): the break a drop brings in, 1.. (0: the same one;
-                                          * MORE's K4; DBRK_NEXT, 0.9.71: the next one) */
+    uint8_t drop_brk;                    /* (the break a drop brought in, no more) */
     perc_voice_t pmem[3][PERC_MEMS];     /* each as left (PRESETS on EDIT; the stab's: smem) */
     /* (appended: LOAF BREAKER's LIMIT; an older save's: off) */
     uint8_t comp;                        /* SEL + K3: COMP, the whole mix compressed, 0 off .. 100 (its threshold 0 ..
@@ -227,7 +226,7 @@ typedef struct {
 static uint32_t brk_view(void);          /* (below: set is declared after) */
 /* (LOAF BREAKER, 0.244: FILL gone, set.fill_cfg unused) */
 #define DROP_SAME 0xFFu                  /* (0.9.55, FLEXOR: AFTER DROP SAME, the pattern playing again) */
-#define DBRK_NEXT 0xFFu                  /* (0.9.71, FLEXOR: DROP BREAK NEXT, the break after the one playing, round) */
+
 enum { DS_AUTO, DS_ROLL, DS_STUTTER = 3, DS_FILTER, DS_ACID = 6, DS_SILENCE = 8, DS_TAPE, DS_N = 13 };   /* (the saves'
                                           * thirteen of before, their numbers: track.c ds_of the nearest of these) */
 static const uint8_t DROP_GAP[5] = {0u, 1u, 2u, 4u, 8u};   /* its steps: AUTO (tf_build), a 16th, an 8th, a beat, half a bar */
@@ -481,7 +480,7 @@ typedef struct {
     uint8_t skx[4];                      /* SEL + K1..K4's function codes' bits 5-7 (code >> 5), the kick playing's: codes
                                           * past 31 (selk_asg / selk_asg2 / selk_hi hold the five below) */
     uint8_t skxm[20][4];                 /* each kick memory's (KICK 1-20: kx_put / kx_get) */
-    uint8_t hk4;                         /* HOME K4's function: 0 kx2.rsv's (older), else 1 + SK_* */
+    uint8_t hk4;                         /* (HOME K4's function, no more: K4 is DRUM FLT) */
     uint8_t ch[8];                       /* CHAOS+ (0.9.95): EVOLVE, TARGET, WHERE, COLOR, flags (bit 0 CHS held only,
                                           * bit 1 MATH SHIFT), the CHAOS style picked last, 2 spare */
     uint8_t bft, freso;                  /* MIX › FILTERS (0.9.97): the break filter's kind (BRK_DFT_*), RESO 0..100 */
@@ -491,7 +490,8 @@ typedef struct {
                                           * connected), 2 OFF; the headphones always play (spk_poll) */
     uint8_t tf[16];                      /* TEUF: the generator's settings, TS_* (ui/teuf.c); untagged: its defaults */
     uint8_t gift;                        /* TEUF: bit c, composition c put once in the saved tracks (tf_boot) */
-    uint8_t rsv[9];
+    uint8_t kvar;                        /* TAWA: KICK VAR: 0 OFF, 1..3 every 8, 4, 2 bars (KVAR_BARS) */
+    uint8_t rsv[8];
     uint8_t fav[15][16];                 /* TEUF: the saved tracks (GENERATOR's white keys 1-15), each a copy of tf,
                                           * [TS_TAG] TF_FAV when kept (an older save: none) */
     int8_t syn[SY_N];                    /* TAWA: the SYNTH page (SY_*; all 0: the macros' sound alone, as before) */
@@ -1919,7 +1919,7 @@ static volatile uint32_t kick_hit_n;     /* (the kick's hits so far: the simulat
 static volatile uint32_t perc_hit_n;     /* (the drums' hits so far, 0.9.85: the same) */
 /* LOAF BREAKER: the drums' HITS (pats.hits): a hit's repeats still to come, samples from this block's start */
 #define HQ_N 16u
-static struct { int32_t at; uint8_t kick, who; float pm; } hq[HQ_N];
+static struct { int32_t at; uint8_t kick, who; float pm; kick_look_t lk; } hq[HQ_N] PLAT_POOL;   /* (lk: a KICK VAR's) */
 static uint32_t hq_n;
 static void hq_push(int32_t at, uint8_t kick, uint8_t who, float pm);
 /* a drum's hit on step si of pattern pi, at off (len: a 16th): its step's CHANCE (0: skipped), its NUDGE (later) and
@@ -1951,6 +1951,7 @@ static void hq_push(int32_t at, uint8_t kick, uint8_t who, float pm)
         hq[hq_n].kick = kick;
         hq[hq_n].who = who;
         hq[hq_n].pm = pm;
+        hq[hq_n].lk.on = 0u;
         hq_n++;
     }
 }
@@ -2787,6 +2788,35 @@ static uint32_t stut_step(uint32_t from, uint32_t n, uint32_t len)
     uint32_t q = n * 4u / len, w = q < 2u ? 4u : q < 3u ? 2u : 1u;
     return (from + n % w) & 63u;
 }
+/* TAWA: KICK VAR: the kicks of the bar playing in place of the pattern's (tf_kick_var), 0 as written: every kvar_every
+ * bars where the pattern's kick is four to the floor (the player's own rhythm kept), or while its key is held; never in
+ * a build, nor under the kick's own rolls (R8 .. TRI, X2, X4) */
+static const uint8_t KVAR_BARS[4] = {0u, 8u, 4u, 2u};
+static volatile uint8_t kvar_hold;       /* (its key held) */
+static volatile uint8_t kvar_every;      /* (0 never: tf_push) */
+static volatile uint16_t kvar_seed;
+static const tf_kvar_t *kvar_at(const brk_status_t *st, uint32_t ix, int busy)   /* on step ix (in four bars) */
+{
+    static const tf_kvar_t *own;         /* (this bar's by itself, chosen on its first step) */
+    static uint8_t held, n;              /* (its key's bars so far; pressed past the half of one: the next is its first) */
+    uint32_t s = ix & 15u, b;
+    if (!s) {
+        own = tf_kick_var(kvar_seed, st->pat_pos / 16u, kvar_every);
+        for (b = 0; b < 4u; b++)
+            if (drum_now[DR_KICK][b] != 0x1111u)
+                own = 0;
+    }
+    if (!kvar_hold)
+        held = 0u;
+    else if (!held) {
+        held = 1u;
+        n = s >= 8u ? 3u : 0u;
+    } else if (!s)
+        n++;
+    if (busy || !drum_now[DR_KICK][ix >> 4])
+        return 0;
+    return held ? tf_kick_held(n) : own;
+}
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
     if (app_spk_cut) {                   /* (0.9.98: the speaker cut, the render at full level for USB: MASTER here) */
@@ -2809,6 +2839,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static int32_t half_due = -1;        /* the roll's 32nd between two steps: samples from this block's start */
     static float crash;                  /* the drop's crash, its level */
     static uint8_t gap_now;              /* LOAF BREAKER: the GAP before the drop: silent now */
+    static const tf_kvar_t *kvar;        /* TAWA: KICK VAR: the bar's, 0 the pattern's kicks */
     int vin = (set.vinyl & 3u) != 1u;    /* (THRU BOTH or KICK: the drums slow too) */
     uint32_t mb = arp_mask(1u), mk = arp_mask(2u);   /* (0.9.50, FLEXOR: each ARP effect its own THRU: the
                                           * break's, the kick's, the rest on the whole mix) */
@@ -2845,6 +2876,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 for (i = 0; i < tne; i++)
                     if (!b_rew || tidx[i] & 15u)
                         tidx[i] = (uint8_t)stut_step(b_from, b_steps, build_len);
+            for (i = 0; i < tne; i++)
+                kvar = kvar_at(&st, tidx[i], b_on || kroll || kick_x2 || kick_ovl || set.kick.volume < 0.01f ||
+                                                    (kick_hold && kil_what() != KIL_DRUMS));
+            tf_rests(kvar ? kvar->rest : 0u);
             tf_speed((set.vinyl & 3u) != 2u ? st.tape : 1.0f);   /* (VINYL BREAK through the synths too) */
             tf_render(mono, m, toff, tidx, tne, (float)BRK_SR * 15.0f / brk_get_tempo(), st.playing);
         }
@@ -2924,6 +2959,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         {                                /* the drums: on the steps of the bar their lanes have, at their samples */
             uint16_t off[8], ka[8], pa[8];
             float kpm[8];                /* (crossbreed: each kick's note, a factor) */
+            kick_look_t klk[8] = {{0}};  /* (TAWA: each kick's look, KICK VAR's) */
             uint8_t idx[8], who[8];
             uint32_t k, ne = brk_step_events(off, idx, 8u), nk = 0u, np = 0u;
             static int32_t kr_next = -1;     /* (the KICK ROLL's next hit, samples from this block's start; -1:
@@ -3060,6 +3096,18 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     w |= (uint32_t)(drum_now[d][bar] >> s & 1u) << (d - 1u);
                 if (nokick)
                     ;
+                else if (kvar && !b_on) {   /* (TAWA: KICK VAR: its hits from this step, each as long as the next lets it) */
+                    const pat_t *pp = &pats.p[set.pattern % NPAT];   /* (over the note of its beat) */
+                    float t3 = (float)BRK_SR * (15.0f / (float)TF_KSTEP) / brk_get_tempo(),   /* (a third of a 16th) */
+                          f = brk_exp2f((float)kick_note(pp, (bar % drum_bars(pp, DR_KICK)) * 16u + (s & 12u)) * (1.0f / 12.0f));
+                    for (d = 0; d < kvar->n && hq_n < HQ_N; d++)
+                        if (kvar->h[d].at / TF_KSTEP == s) {
+                            const tf_khit_t *h = &kvar->h[d];
+                            uint32_t nx = d + 1u < kvar->n ? h[1].at : 16u * TF_KSTEP;
+                            hq_push((int32_t)off[k] + (int32_t)((float)(h->at % TF_KSTEP) * t3), 1u, 0u, f);
+                            hq[hq_n - 1u].lk = (kick_look_t){0.96f * t3 * (float)(nx - h->at), 1u, h->lvl, h->semi, h->drv};
+                        }
+                }
                 else if (drum_now[DR_KICK][bar] >> s & 1u && !krp) {   /* (a KICK ROLL: its hits instead) */
                     const pat_t *pp = &pats.p[set.pattern % NPAT];   /* (its note: this step of its bar) */
                     uint32_t ks = (bar % drum_bars(pp, DR_KICK)) * 16u + s;
@@ -3103,6 +3151,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     if (hq[q].at < (int32_t)m) {
                         if (hq[q].kick && nk < 8u) {
                             kpm[nk] = hq[q].pm;
+                            klk[nk] = hq[q].lk;
                             ka[nk++] = (uint16_t)(hq[q].at < 0 ? 0 : hq[q].at);
                         } else if (!hq[q].kick && np < 8u) {
                             pa[np] = (uint16_t)(hq[q].at < 0 ? 0 : hq[q].at);
@@ -3118,10 +3167,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     for (b = a; b > 0u && ka[b - 1u] > ka[b]; b--) {
                         uint16_t to = ka[b];
                         float tp = kpm[b];
+                        kick_look_t tl = klk[b];
                         ka[b] = ka[b - 1u];
                         kpm[b] = kpm[b - 1u];
+                        klk[b] = klk[b - 1u];
                         ka[b - 1u] = to;
                         kpm[b - 1u] = tp;
+                        klk[b - 1u] = tl;
                     }
                 for (a = 1; a < np; a++)         /* (the others' rising) */
                     for (b = a; b > 0u && pa[b - 1u] > pa[b]; b--) {
@@ -3207,6 +3259,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             perc_speed(vs ? spd : 0);
             kick_hit_n += nk;
             kick_pitches(kpm);
+            kick_looks(klk);
             kick_set_beat((float)BRK_SR * 60.0f / brk_get_tempo());   /* (TEST: the REVERSE BASS's beat) */
             kick_render(kick, m, ka, nk);
             {                            /* (TEST: the kick's scope: from its hit, 250 ms) */

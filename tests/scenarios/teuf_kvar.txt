@@ -1,0 +1,88 @@
+# TAWA: KICK VAR. GENERATOR's K4: OFF the kick as written, four a bar; 4 BARS: every 4th bar other kicks (6 of them on the
+# 8th, 5 on the 12th, 8 on the 16th for this seed), the bars between as they were; LOCK: none by itself. White key 13
+# held (here on a bar's last beat): at once, that beat in triplets, then bar after bar, K4 OFF too; let go, four a bar
+# again. A rhythm of the player's own (here a composition's): left alone by itself. Kept by SAVE. 1371 ms a bar.
+#   app/build/host/tawa_host tests/scenarios/teuf_kvar.txt app/build/scenarios
+wait 4200
+tap HOME
+wait 200
+expect page 1
+expect kvar 0
+expect khits 0
+tap PLAY
+wait 5300
+expect khits 16
+turn K4 2 10
+expect kvar 2
+wait 4094
+expect khits 12
+wait 1371
+expect khits 6
+wait 4114
+expect khits 12
+wait 1371
+expect khits 5
+wait 5485
+expect khits 20
+wait 1371
+expect khits 4
+tap HOME
+tap HOME
+wait 200
+expect page 0
+key w13 down
+key w13 up
+wait 9200
+expect khits 28
+key w13 down
+key w13 up
+tap PLAY
+wait 300
+tap HOME
+wait 200
+expect page 1
+turn K4 -2 10
+expect kvar 0
+tap HOME
+tap HOME
+wait 200
+expect page 0
+expect khits 0
+tap PLAY
+wait 1000
+expect khits 4
+key w12 down
+expect tf_held 4096
+wait 1371
+expect khits 7
+wait 1371
+expect khits 7
+wait 1371
+expect khits 8
+wait 1371
+expect khits 7
+key w12 up
+expect tf_held 0
+wait 1371
+expect khits 4
+tap PLAY
+wait 300
+tap HOME
+wait 200
+expect page 1
+turn K4 5 10
+expect kvar 3
+shot teuf_kvar.png
+tap SAVE
+wait 1500
+reboot
+wait 4200
+expect kvar 3
+key w14 down
+key w14 up
+wait 600
+expect tf_kind 64
+expect khits 0
+tap PLAY
+wait 6300
+expect khits 18

@@ -2,8 +2,8 @@
 
 TAWA transforme le M-VAVE FM-1 en machine à teuf générative : un kick qui tape à la noire, une basse qui roule
 contre lui, une ligne d'acid 303, des charleys, des claps et des caisses claires. Tout part d'une graine (le *seed*)
-et tout bouge tout seul : toutes les 8 mesures quelques notes changent, le filtre de l'acid dérive, et le pilote
-automatique fait monter et tomber des drops. Toi, tu tournes quatre potards et tu appuies sur seize touches.
+et tout bouge tout seul : toutes les 8 mesures quelques notes changent, le filtre de l'acid dérive. Le kick peut varier
+aussi, et les drops tombent quand tu veux. Toi, tu tournes quatre potards et tu appuies sur seize touches.
 
 ## Démarrer en une minute
 
@@ -37,7 +37,13 @@ Appuie sur **HOME** pour passer de PERFORM à GENERATOR puis à SYNTH, et reveni
 | K1 MUTATION | combien ça change toutes les 8 mesures, et jusqu'où dérive le filtre de l'acid |
 | K2 BASS | le filtre et le punch de la basse |
 | K3 KEY | la tonalité |
-| K4 AUTO DROP | le pilote automatique : off, un drop toutes les 32, 64 ou 128 mesures (PARTY : en plus, un nouveau morceau un drop sur deux) |
+| K4 KICK VAR | le kick varie : OFF (toujours droit), une variation toutes les 8, 4 ou 2 mesures |
+
+**KICK VAR** : les petites variations (galop, kick poussé, trou, double kick) tombent sur les mesures de passage, un
+motif 3-3-2 ou tribal sur la 8e, un roulement qui monte et durcit sur la 16e. Le premier temps ne bouge jamais et la
+basse se tait sous les kicks ajoutés. Chaque morceau a les siennes, toujours les mêmes. LOCK les arrête, et un kick que
+tu as écrit toi-même dans SEQ reste le tien. Sur OFF, le kick joue exactement comme avant. Le réglage reste quand tu
+changes de morceau ; SAVE le garde.
 
 **ALGORITHM** sur HOME choisit le groove de la basse : AUTO (selon l'énergie), ROLL, OFFBEAT, GALLOP, BOUNCE. Sur
 GENERATOR il choisit le son de la basse (SYNTH, REESE, FM BASS) ; **SEL + ALGORITHM** le son de l'acid (303, RAVE
@@ -81,7 +87,7 @@ gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page 
 | 10 | SQUELCH | tenue : toutes les notes accentuées, le filtre balayé depuis le bas, ça couine |
 | 11 | SLIDE | tenue : chaque note glisse dans la suivante, sans perdre de niveau |
 | 12 | FILL | tenue : roulement de caisse claire et de charleys ; relâchée, la batterie revient comme avant |
-| 13 | ECHO | tenue : l'écho dub (le même que la touche noire DUB) ; relâchée, les répétitions s'éteignent en 3 secondes environ |
+| 13 | KICK VAR | tenue : le kick varie tout de suite, une variation forte par mesure (3-3-2 qui monte, roulement, tribal, triolets), même si le potard KICK VAR est sur OFF ; relâchée, il redevient droit |
 | 14 | LOCK | allumée : la musique figée (pas de variation) |
 | 15 | BREAKDOWN | tenue : kick et basse coupés, l'acid et les charleys restent |
 | 16 | DROP | la montée, puis le drop |
@@ -90,8 +96,9 @@ gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page 
 (le kick en triolets, à chaque double croche, doublé), FLT (un filtre jeté sur la basse et l'acid), KIL (les kicks
 coupés tant que tenue).
 
-**L'écho (DUB ou ECHO)** prend la basse, l'acid, les charleys et le clap, jamais le kick. Il est aussi fort que la
-musique et s'efface sous chaque kick. Tant que tu tiens, la basse et l'acid reculent et leurs répétitions passent devant.
+**L'écho (la touche noire DUB)** prend la basse, l'acid, les charleys et le clap, jamais le kick. Il est aussi fort que la
+musique et s'efface sous chaque kick. Tant que tu tiens, la basse et l'acid reculent et leurs répétitions passent devant ;
+relâchée, elles s'éteignent en 3 secondes environ.
 **DUB tenue** : K1 TIME, K2 FEEDBACK (combien ça dure), K3 TONE, K4 MIX (la force de l'écho). Pour une transition :
 tiens-la, fais arriver le son suivant, relâche quand il est là.
 
@@ -106,14 +113,16 @@ La touche **DROP** (touche blanche 16, ou SEL + ENV) :
 | un deuxième appui pendant la montée | le drop tombe à la mesure suivante |
 
 Après le drop, c'est le même son qui revient : l'acid, la basse et la batterie ne changent que si tu le demandes (une
-touche NEW, un autre son). Aucun drop ne part tout seul tant qu'AUTO DROP est sur OFF, son réglage de départ.
+touche NEW, un autre son). Aucun drop ne part tout seul tant qu'AUTO DROP (SONG › DROP, K3) est sur OFF,
+son réglage de départ.
 
 La montée se fait avec ce qui joue : le roulement part du rythme de ton kick, l'acid s'ouvre sur son propre riff (coupé,
 il reste coupé), le souffle qui monte finit sur la tonalité du son, et l'énergie règle la densité du roulement et la
 longueur du silence avant le drop.
 
 Dans **SONG** : onglet **BUILD**, K1 choisit le style de la montée ; **DROP BANK** garde huit drops ; **DROP** K1 la
-longueur des montées d'AUTO DROP et des sets (2, 4 ou 8 mesures...).
+longueur des montées d'AUTO DROP et des sets (2, 4 ou 8 mesures...), K3 **AUTO DROP** : off, un drop toutes les 32, 64
+ou 128 mesures (PARTY : toutes les 64, et un nouveau morceau un drop sur deux).
 
 | Style | |
 | --- | --- |

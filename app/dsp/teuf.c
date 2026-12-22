@@ -115,6 +115,8 @@ BRK_COLD void tf_set_next(const tf_sound_t *s)
     n_on = 1u;
 }
 static float speed = 1.0f;
+static uint32_t rests;                  /* (KICK VAR: the bass's 16ths left to the kick) */
+void tf_rests(uint32_t steps) { rests = steps; }
 void tf_speed(float sp) { speed = sp > 0.05f && sp < 1.0f ? sp : sp >= 1.0f ? 1.0f : 0.05f; }
 
 BRK_COLD void tf_pattern(uint32_t v, const tf_pat_t *p)
@@ -178,6 +180,8 @@ static void voice_step(uint32_t v, uint32_t q, const tf_sound_t *s, float step_l
     if (v == TF_ACID && s->hold & TF_HOLD_SQUELCH && fl & TF_ON)
         fl |= TF_ACC;                    /* (SQUELCH: every note accented, its envelope opening the filter wide) */
     o->held = -1;                        /* (the sequencer's: a note held from MIDI let go) */
+    if (v == TF_BASS && rests >> (q & 15u) & 1u)
+        fl = o->slide = 0u;
     if (!(fl & TF_ON)) {
         if (o->gated && !o->slide)
             o->gate = 0.0f;              /* (a rest: what still sounds ends, unless it was slid into it) */
@@ -626,4 +630,36 @@ BRK_COLD void tf_mutate_drums(tf_drums_t *d, uint32_t *rnd, float amount)
         if (s % 4u && s % 4u != 2u)      /* (a closed hat in or out: never on the kick, never on the open hat) */
             d->hat[b] ^= (uint16_t)(1u << s);
     }
+}
+
+/* the four small ones (the gallop, the push, the hole, the double), the two of the 8th bars (3-3-2 rising, tribal), the
+ * two of the 16th (the roll tightening, the triplets) */
+#define K(s, l, p, d) {(uint8_t)((s) * TF_KSTEP), l, p, d}
+#define T(t, l, p, d) {t, l, p, d}       /* (off the 16ths: in thirds) */
+const tf_kvar_t TF_KVAR[TF_KVARS] = {
+    {6u, 0xC000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 10), K(14, 85, 0, 15), K(15, 95, 0, 30)}},
+    {5u, 0x4800u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 10), K(11, 95, 0, 20), K(14, 100, 0, 35)}},
+    {5u, 0xC000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 10), K(14, 95, 0, 30), K(15, 100, 0, 45)}},
+    {5u, 0x4000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 15), K(14, 100, 3, 35)}},
+    {6u, 0x4848u, {K(0, 100, 0, 0), K(3, 95, 0, 15), K(6, 95, 0, 25), K(8, 100, 0, 20), K(11, 100, 3, 40), K(14, 100, 5, 60)}},
+    {6u, 0x4448u, {K(0, 100, 0, 0), K(3, 95, 0, 15), K(6, 95, 3, 25), K(10, 100, 1, 35), K(12, 100, 0, 35), K(14, 100, 5, 55)}},
+    {9u, 0xFF40u, {K(0, 100, 0, 10), K(4, 100, 0, 15), K(6, 95, 0, 20), K(8, 100, 0, 25), K(10, 100, 1, 30),
+                   K(12, 100, 3, 40), K(13, 100, 3, 45), K(14, 100, 5, 55), K(15, 100, 7, 70)}},
+    {8u, 0xFF00u, {K(0, 100, 0, 10), K(4, 100, 0, 20), K(8, 100, 0, 25), T(28, 95, 0, 30), T(32, 95, 1, 35),
+                   K(12, 100, 3, 40), T(40, 100, 5, 50), T(44, 100, 7, 65)}},
+};
+#undef K
+#undef T
+
+const tf_kvar_t *tf_kick_var(uint32_t seed, uint32_t bar, uint32_t every)
+{
+    uint32_t b = bar & 15u, r = mix(seed, 0x4Bu + (bar >> 4)), h = brk_rand(&r) >> 8;
+    if (!every || (b + 1u) % every)
+        return 0;
+    return &TF_KVAR[b == 15u ? 6u + (h & 1u) : b == 7u ? 4u + (h >> 1 & 1u) : ((h >> 2) + b / 2u + b / 8u) & 3u];
+}
+const tf_kvar_t *tf_kick_held(uint32_t n)
+{
+    static const uint8_t ORD[4] = {4u, 6u, 5u, 7u};
+    return &TF_KVAR[ORD[n & 3u]];
 }

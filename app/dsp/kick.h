@@ -200,6 +200,16 @@ void kick_speed(const float *sp);
 /* LOAF BREAKER (crossbreed): the next render's hits' pitches, a factor each (pm[k] for at[k]; 0: as set). Set from the
  * render, before kick_render */
 void kick_pitches(const float *pm);
+/* TAWA (KICK VAR): the next render's hits' looks, one each (k[j] for at[j]; 0: none), the sampled kick's too. Set from the
+ * render, before kick_render */
+typedef struct {
+    float len;                           /* its length at most, samples (the next kick; 0: its own) */
+    uint8_t on;                          /* 0: the kick as set */
+    uint8_t lvl;                         /* its level, % */
+    int8_t semi;                         /* its pitch, semitones over its note */
+    uint8_t drv;                         /* a drive after all its own, 0..100 */
+} kick_look_t;
+void kick_looks(const kick_look_t *k);
 /* LOAF BREAKER: a hit of k in rekordbox's RGB (the screen's KICK menu, RGB view): n columns over ms, each its lows
  * (under ~200 Hz), mids and highs (over ~2.5 kHz) and its peak, 0..255 each (the CDJ view's bands and weights) */
 void kick_rgb(const kick_t *k, uint8_t (*col)[4], uint32_t n, uint32_t ms);

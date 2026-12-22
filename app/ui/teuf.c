@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* TEUF: the generator's glue (part of app.c's unity, after track.c): its settings (set2.tf), the patterns written from
  * the seed and handed to the engine (dsp/teuf.c), their variations on the loop's phrases, the autopilot's drops, the
- * one-button tweaks on the white keys, HOME's knobs (PERFORM: ENERGY, ACID; GENERATOR: MUTATION, BASS, KEY, AUTO). */
+ * one-button tweaks on the white keys, HOME's knobs (PERFORM: ENERGY, ACID; GENERATOR: MUTATION, BASS, KEY, KICK VAR). */
 
 #define TFS_TAG 0x7Eu
 #define TFF_ACID_OFF 1u                  /* set2.tf[TS_FLAGS]: the acid switched off, */
@@ -13,13 +13,14 @@
 #define TF_KITD 233u                    /* (TAWA: the drums as the PC keeps them, tf_kit_get) */
 static const uint8_t TF_AUTO_BARS[5] = {0u, 32u, 64u, 128u, 64u};
 static const char *const TF_AUTO_NAME[5] = {"OFF", "32 BARS", "64 BARS", "128 BARS", "PARTY"};
+static const char *const KVAR_NAME[4] = {"OFF", "8 BARS", "4 BARS", "2 BARS"};
 static const char *const TF_KEY_NAME[12] = {"A", "A#", "B", "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#"};
-/* the white keys, left to right: four new takes, four switches, three held, the fill held, the echo, LOCK, the
- * breakdown held, the drop (the key: GENERATOR's K3) */
+/* the white keys, left to right: four new takes, four switches, three held, the fill held, the kick's variations held,
+ * LOCK, the breakdown held, the drop (the key: GENERATOR's K3) */
 enum { TW_NEW, TW_NACID, TW_NBASS, TW_NDRUMS, TW_ACID, TW_BASS, TW_HATS, TW_CLAP, TW_OCT, TW_SQUELCH, TW_SLIDE,
-       TW_FILL, TW_ECHO, TW_LOCK, TW_BREAK, TW_DROP, TW_N };
+       TW_FILL, TW_KVAR, TW_LOCK, TW_BREAK, TW_DROP, TW_N };
 static const char *const TW_NAME[TW_N] = {"NEW TRACK", "NEW ACID", "NEW BASS", "NEW DRUMS", "ACID", "BASS", "HATS",
-                                          "CLAP", "ACID +12", "SQUELCH", "SLIDE", "FILL", "ECHO", "LOCK",
+                                          "CLAP", "ACID +12", "SQUELCH", "SLIDE", "FILL", "KICK VAR", "LOCK",
                                           "BREAKDOWN", "DROP"};
 
 static struct {
@@ -32,8 +33,7 @@ static struct {
     uint32_t dhash;                      /* the drums the generator last wrote (tf_dhash), and where (pattern + 1, 0
                                           * none): it changes only those, never drums you programmed */
     uint8_t dpat;
-    uint8_t kh_was, dub_was;             /* (BREAKDOWN, ECHO pressed: the kicks already quiet (KIL), the DUB already on:
-                                          * left so at their release) */
+    uint8_t kh_was;                      /* (BREAKDOWN pressed: the kicks already quiet (KIL): left so at its release) */
     uint8_t drop_seen, pat_seen, gen_due, drums_due, ok, autos;
     uint8_t late;                        /* (a drop: its pattern not in yet) */
     uint8_t edge;                        /* (the bar line at hand: 1 looked at, 2 the sound for it sent, tf_set_next) */
@@ -103,6 +103,7 @@ static void tf_defaults(void)
     t[TS_SEED0] = 0xEAu;                 /* (seed 2026: every new TEUF starts on the same track) */
     t[TS_SEED1] = 0x07u;
     t[TS_AUTO] = 0u;                     /* (no drop but the player's) */
+    set2.kvar = 0u;                      /* (the kick as written) */
     t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
     t[TS_KIND] = 0u;
     memset(set2.syn, 0, sizeof set2.syn);
@@ -725,6 +726,8 @@ static void tf_push(const brk_status_t *st, int line)   /* line: for the bar lin
                 kick_set_sample(0, 0u, 1.0f);
         }
     }
+    kvar_every = set2.tf[TS_FLAGS] & TFF_LOCK ? 0u : KVAR_BARS[set2.kvar & 3u];   /* (TAWA: KICK VAR; LOCK: none by itself) */
+    kvar_seed = (uint16_t)tf_seed();
     if (line)
         tf_set_next(&s);
     else
@@ -972,8 +975,8 @@ static void tf_key(uint32_t i, int down)
         return;
     }
     if (!down) {                         /* (the held ones let go) */
-        if (i == TW_ECHO && !tg.dub_was)
-            brk_pad(PAD_DUB, 0);
+        if (i == TW_KVAR)
+            kvar_hold = 0u;
         if (i == TW_FILL && tg.fill) {   /* (the snare and hats back as they were) */
             pat_t *p = &pats.p[(tg.fpat - 1u) % NPAT];
             uint32_t b;
@@ -1049,14 +1052,10 @@ static void tf_key(uint32_t i, int down)
         }
         app_say("FILL", "HOLD");
         break;
-    case TW_ECHO: {
-        brk_status_t st;
-        brk_status(&st);
-        tg.dub_was = (uint8_t)(st.pads >> PAD_DUB & 1u);
-        brk_pad(PAD_DUB, 1);
-        app_say("ECHO", "HOLD");
+    case TW_KVAR:                        /* held: the kick varies bar after bar (kvar_at), GENERATOR's K4 or not */
+        kvar_hold = 1u;
+        app_say("KICK VAR", "HOLD");
         break;
-    }
     case TW_BREAK:
         tg.kh_was = kick_hold;
         kick_hold = 1u;
@@ -1073,7 +1072,7 @@ static void tf_key(uint32_t i, int down)
         app_say(TW_NAME[i], "HOLD");
         break;
     }
-    if (i == TW_OCT || i == TW_SQUELCH || i == TW_SLIDE || i == TW_FILL || i == TW_ECHO || i == TW_BREAK)
+    if (i == TW_OCT || i == TW_SQUELCH || i == TW_SLIDE || i == TW_FILL || i == TW_KVAR || i == TW_BREAK)
         tg.held |= (uint16_t)(1u << i);
 }
 static void tf_keys_let_go(void)         /* (leaving the keys' pages with some held) */
@@ -1135,12 +1134,18 @@ static void tf_gen_turn(int k, int32_t d)    /* GENERATOR's K1-K4 */
         set2.tf[TS_ROOT] = (uint8_t)((set2.tf[TS_ROOT] % 12u + 12u + (uint32_t)(d > 0 ? 1 : 11)) % 12u);
         app_say("KEY", TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
     } else {
-        set2.tf[TS_AUTO] = (uint8_t)clamp((int32_t)(set2.tf[TS_AUTO] % 5u) + (d > 0 ? 1 : -1), 0, 4);
-        app_say("AUTO DROP", TF_AUTO_NAME[set2.tf[TS_AUTO] % 5u]);
+        set2.kvar = (uint8_t)clamp((int32_t)(set2.kvar & 3u) + (d > 0 ? 1 : -1), 0, 3);
+        app_say("KICK VAR", KVAR_NAME[set2.kvar & 3u]);
     }
     set_dirty = 1u;
     foot_dirty = 1u;
 }
+static void tf_auto_turn(int32_t d)      /* SONG › DROP's K3: AUTO DROP */
+{
+    set2.tf[TS_AUTO] = (uint8_t)clamp((int32_t)(set2.tf[TS_AUTO] % 5u) + (d > 0 ? 1 : -1), 0, 4);
+    set_dirty = 1u;
+}
+static const char *tf_auto_text(void) { return TF_AUTO_NAME[set2.tf[TS_AUTO] % 5u]; }
 static void tf_style_turn(int32_t d)     /* HOME's ALGORITHM: the bass's groove, AUTO (by the energy) or one of four */
 {
     set2.tf[TS_STYLE] = (uint8_t)((set2.tf[TS_STYLE] % TFB_N + TFB_N + (uint32_t)(d > 0 ? 1 : TFB_N - 1)) % TFB_N);
@@ -1155,7 +1160,7 @@ static void tf_value(int pg_gen, int i, char *t)   /* the knob's value as the fo
     if (pg_gen && i == 2)
         text_cat(t, TF_KEY_NAME[set2.tf[TS_ROOT] % 12u]);
     else if (pg_gen && i == 3)
-        text_cat(t, TF_AUTO_NAME[set2.tf[TS_AUTO] % 5u]);
+        text_cat(t, KVAR_NAME[set2.kvar & 3u]);
     else
         pct_text(tf_pct(pg_gen ? (i == 0 ? TS_MUT : TS_BASS) : (i == 0 ? TS_ENERGY : TS_ACID)), t);
 }

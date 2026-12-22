@@ -3138,6 +3138,87 @@ static void test_kick_sample(void)       /* TEUF: a sampled kick, EDIT's knobs a
     kick_set_synth(syn);
 }
 
+static void test_kick_var(void)          /* TAWA: KICK VAR: its bars, which one when, a hit's look on both kicks, the bass silent */
+{
+    static uint8_t pcm[8000];
+    uint32_t i, k, b, seen = 0u;
+    int32_t q;
+    for (i = 0; i < TF_KVARS; i++) {
+        const tf_kvar_t *v = &TF_KVAR[i];
+        CHECK(v->n >= 4u && v->n <= TF_KHITS && !v->h[0].at && v->h[0].lvl == 100u && !v->h[0].semi, "kick var %u: its first beat",
+              i);
+        for (k = 0; k < v->n; k++) {
+            uint32_t a = v->h[k].at, st = a / TF_KSTEP;
+            CHECK(a < 48u && (!k || a > v->h[k - 1u].at), "kick var %u: hit %u in the bar, in order", i, k);
+            CHECK(a % 12u == 0u || v->rest >> st & 1u, "kick var %u: the bass silent under hit %u", i, k);
+        }
+        CHECK(!(v->rest & 7u), "kick var %u: the bass there on its first beat", i);
+    }
+    for (k = 0; k < 500u; k++)
+        for (b = 0; b < 64u; b++) {
+            const tf_kvar_t *v = tf_kick_var(k * 131u, b, 4u);
+            CHECK(!tf_kick_var(k * 131u, b, 0u) && (v != 0) == ((b & 3u) == 3u), "kick var: seed %u, bar %u", k, b);
+            CHECK(v == tf_kick_var(k * 131u, b, 4u), "kick var: the same seed, the same bars");
+            if (v) {
+                i = (uint32_t)(v - TF_KVAR);
+                CHECK((b & 15u) == 15u ? i >= 6u : (b & 15u) == 7u ? i == 4u || i == 5u : i < 4u, "kick var: bar %u: %u", b, i);
+                seen |= 1u << i;
+            }
+        }
+    CHECK(seen == (1u << TF_KVARS) - 1u, "kick var: every one comes (%x)", seen);
+    for (i = 0; i < 8000u; i++)
+        pcm[i] = (uint8_t)(128.0f + 120.0f * sinf(6.2831853f * 60.0f * (float)i / 44100.0f) * (1.0f - (float)i / 8000.0f));
+    for (q = 0; q < 2; q++) {            /* (the synth's kick, a sampled one) */
+        static float plain[12000];
+        kick_look_t lk = {0.0f, 0u, 100u, 0, 0u};
+        kick_t kk;
+        float pk, end;
+        kick_preset(&kk, 0u);
+        kk.volume = 0.8f;
+        if (q)
+            kick_set_sample(pcm, 8000u, 1.0f);
+        kick_run(&kk, 12000u, 100u);     /* (what played before, over) */
+        kick_run(&kk, 12000u, 100u);
+        memcpy(plain, kick_buf, sizeof plain);
+        kick_looks(&lk);
+        kick_run(&kk, 12000u, 100u);
+        CHECK(!memcmp(plain, kick_buf, sizeof plain), "kick look %d: off, the kick as it was", (int)q);
+        lk = (kick_look_t){3000.0f, 1u, 50u, 0, 0u};
+        kick_run(&kk, 12000u, 100u);
+        for (i = 0, pk = 0.0f; i < 2000u; i++)
+            pk = fabsf(kick_buf[100u + i] - 0.5f * plain[100u + i]) > pk ? fabsf(kick_buf[100u + i] - 0.5f * plain[100u + i]) : pk;
+        CHECK(pk < 1e-3f, "kick look %d: half its level (off by %g)", (int)q, (double)pk);
+        end = span_peak(3110u, 12000u);
+        CHECK(end < 1e-6f && span_peak(2000u, 2900u) > 0.01f, "kick look %d: gone after 3000 samples (%g)", (int)q, (double)end);
+        lk = (kick_look_t){0.0f, 1u, 100u, 7, 100u};
+        pk = kick_run(&kk, 12000u, 100u);
+        CHECK(pk > 0.3f && pk <= 1.3f && rms(kick_buf, 6000u) > rms(plain, 6000u), "kick look %d: up a fifth, driven: %.3f", (int)q,
+              (double)pk);
+        kick_looks(0);
+        kick_run(&kk, 12000u, 100u);
+        CHECK(!memcmp(plain, kick_buf, sizeof plain), "kick look %d: the next kick as it was", (int)q);
+        kick_set_sample(0, 0u, 1.0f);
+    }
+    {                                    /* the bass alone, its steps 8-15 left to the kick */
+        tf_sound_t s;
+        tf_pat_t pb;
+        uint32_t step = 0u, sl = BRK_SR * 15u / 150u;
+        float next = 0.0f;
+        tf_init();
+        tf_sound_def(&s);
+        s.level[TF_ACID] = 0.0f;
+        tf_set(&s);
+        tf_gen_bass(&pb, 1u, 0.7f, TFB_ROLL);
+        tf_pattern(TF_BASS, &pb);
+        memset(buf, 0, 16u * sl * sizeof *buf);
+        tf_rests(0xFF00u);
+        tf_play(buf, 16u * sl, 150.0f, &step, &next, 1);
+        tf_rests(0u);
+        CHECK(rms(buf + 4u * sl, 4u * sl) > 0.03f && rms(buf + 10u * sl, 6u * sl) < 0.002f, "kick var: the bass %.4f, resting %.4f",
+              (double)rms(buf + 4u * sl, 4u * sl), (double)rms(buf + 10u * sl, 6u * sl));
+    }
+}
+
 static void test_teuf(void)
 {
     tf_sound_t s;
@@ -3468,6 +3549,7 @@ int main(int argc, char **argv)
     if (argc > 1)
         outdir = argv[1];
     test_kick_sample();
+    test_kick_var();
     test_teuf();
     test_straight();
     test_tempo_accuracy();

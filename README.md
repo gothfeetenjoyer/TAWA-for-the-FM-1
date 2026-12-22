@@ -40,7 +40,7 @@ Mode d'emploi en français : [MANUAL.md](MANUAL.md).
 | 10 | SQUELCH | held: every note accented, the acid's filter swept from low, screaming |
 | 11 | SLIDE | held: every acid note slides into the next, at full level |
 | 12 | FILL | held: a snare roll, the hats rolling; let go, the drums as they were |
-| 13 | ECHO | held: the dub echo (DUB's), over the bass, the acid, the hats and the clap, which step back, as loud as they are, under the kick; let go, it rings on for about 3 seconds |
+| 13 | KICK VAR | held: the kick varies at once, a strong variation a bar (3-3-2 rising, a roll, tribal, triplets); let go, four to the floor again |
 | 14 | LOCK | lit: the music held as it is (no variation) |
 | 15 | BREAKDOWN | held: the kick and the bass out, the acid and the hats on |
 | 16 | DROP | the build, then the drop |
@@ -83,15 +83,17 @@ all of it from the knob's middle up), P DROP (its pitch, an octave either way); 
 
 **GENERATOR's white keys: your tracks.** Keys 1-15: a click on an empty key keeps the track playing there, a click
 on a kept one plays it (from the next bar line), held 2 s puts the playing track there over the old one, a double
-click deletes it (the key goes dark); kept in the FM-1 at the next stop. Key 16: **BACK**, the track before (four of them). K4 **PARTY**: a drop every 64 bars, every
-other one a new track, a new track at every power on: press PLAY and let it run.
+click deletes it (the key goes dark); kept in the FM-1 at the next stop. Key 16: **BACK**, the track before (four of them). SONG › DROP's K3 **AUTO DROP** on
+**PARTY**: a drop every 64 bars, every other one a new track, a new track at every power on: press PLAY and let it run.
 
 **HOME again: GENERATOR.** K1 **MUTATION** (how much changes every 8 bars, and how far the acid's filter drifts), K2
-**BASS** (its filter and punch), K3 **KEY**, K4 **AUTO DROP** (off, every 32, 64 or 128 bars). **ALGORITHM** on HOME: the
-bass's groove (AUTO by the energy, ROLL, OFFBEAT, GALLOP, BOUNCE).
+**BASS** (its filter and punch), K3 **KEY**, K4 **KICK VAR** (off, or the kick varied every 8, 4 or 2
+bars: small turns, a 3-3-2 or a tribal bar on the 8th, a roll rising and hardening on the 16th; the bass silent under
+the added kicks; LOCK stops it, a kick written in SEQ is left alone). **ALGORITHM** on HOME: the bass's groove (AUTO by the energy, ROLL, OFFBEAT, GALLOP, BOUNCE).
 
-**The black keys** (LOAF BREAKER's live layout): R8 R16 R32 roll the kick, DUB, two ARP keys (sixteen effects over
-everything, the ARP page), TRI X4 X2 (the kick in triplets, on every 16th, doubled), FLT (a filter thrown on the bass
+**The black keys** (LOAF BREAKER's live layout): R8 R16 R32 roll the kick, DUB (the dub echo over the bass, the
+acid, the hats and the clap, under the kick; let go, it rings on for about 3 seconds), two ARP keys (sixteen effects
+over everything, the ARP page), TRI X4 X2 (the kick in triplets, on every 16th, doubled), FLT (a filter thrown on the bass
 and the acid), KIL (the kicks quiet while held).
 
 Everything else is LOAF BREAKER's and still there: the KICK menu (EDIT: twenty kicks, DISTO, TERROR, the KICK LAB),

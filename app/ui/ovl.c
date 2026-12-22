@@ -371,9 +371,6 @@ static void as_value(int i, char *t);   /* (0.9.85: ARP › ASSIGN, track.c) */
 static uint8_t as_rec;                   /* (0.9.93: REC ASN: track.c's ASSIGN page for REC + K1-K4) */
 static void as_turn(int i, int32_t d);
 static void draw_assign(void);
-static void hk_value(int i, char *t);   /* (0.9.86: ARP › HOME K4, track.c) */
-static void hk_turn(int i, int32_t d);
-static void draw_hk4(void);
 static void ms_value(int i, char *t);   /* (0.9.86: ARP › M SET, track.c) */
 static void ms_turn(int i, int32_t d);
 static void draw_mset(void);
@@ -386,10 +383,6 @@ static void ovl_value(int i, char *t)
     }
     if (ui.opage == 5u) {
         mo_value(i, t);
-        return;
-    }
-    if (ui.opage == 4u) {
-        hk_value(i, t);
         return;
     }
     if (ui.opage == 3u || ui.opage == 8u) {   /* (0.9.93: REC ASN, the same page for REC + K1-K4) */
@@ -428,10 +421,6 @@ static void ovl_turn(int i, int32_t d)
     }
     if (ui.opage == 5u) {
         mo_turn(i, d);
-        return;
-    }
-    if (ui.opage == 4u) {
-        hk_turn(i, d);
         return;
     }
     if (ui.opage == 3u || ui.opage == 8u) {
@@ -484,11 +473,6 @@ static void draw_ovl(void)
     }
     if (ui.opage == 5u) {                /* (0.9.85: MOTION) */
         draw_motion();
-        return;
-    }
-    if (ui.opage == 4u) {                /* (0.9.86: HOME K4) */
-        as_rec = 0u;
-        draw_hk4();
         return;
     }
     if (ui.opage == 3u || ui.opage == 8u) {   /* (0.9.85: ASSIGN; 0.9.93 REC ASN) */

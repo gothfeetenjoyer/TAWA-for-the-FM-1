@@ -35,15 +35,21 @@ below.
   knob's) go only into its own drums (`tf_drums_auto`: the pattern and the fingerprint `tf_dhash` of what it last
   wrote); drums edited in SEQ are the player's until NEW DRUMS or NEW TRACK (forced, `tf_gen(1)`).
 - **Controls**: HOME › PERFORM K1 ENERGY, K2 ACID, K3 FILTER (bass and acid), K4 DRUM FLT; HOME › GENERATOR K1
-  MUTATION, K2 BASS, K3 KEY, K4 AUTO DROP; ALGORITHM on HOME the bass's groove. The white keys on the play pages are
-  sixteen tweaks (`tf_key`, `TW_*`): NEW TRACK, NEW ACID, NEW BASS, NEW DRUMS, ACID, BASS, HATS, CLAP (switches),
-  ACID +12, SQUELCH, SLIDE (held), FILL (held: the snare and hats saved, put back), ECHO (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
+  MUTATION, K2 BASS, K3 KEY, K4 KICK VAR (AUTO DROP: SONG › DROP K3); ALGORITHM on HOME the bass's groove. The white
+  keys on the play pages are sixteen tweaks (`tf_key`, `TW_*`): NEW TRACK, NEW ACID, NEW BASS, NEW DRUMS, ACID, BASS, HATS, CLAP (switches),
+  ACID +12, SQUELCH, SLIDE (held), FILL (held: the snare and hats saved, put back), KICK VAR (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
-  DUB's key and ECHO are one echo (the delay after the chain, `brk_fx.c` `fx_samples`): the bass and the acid sent, the
+  DUB's key is the echo (the delay after the chain, `brk_fx.c` `fx_samples`): the bass and the acid sent, the
   snare, hats and clap through `echo` (app.c), never the kick; held, the bass and the acid step back; `DUB_RET` its
   loudness, its loop clean (`dl_c_t.dub`; the DELAY slot's `soft` kills a loud repeat at once), its echoes under the
   kick (`brk_fx_echo_duck`, DUCK's envelope: without it the limiter pushes the kick down 6 dB). Judge its loudness over
   300 Hz and A-weighted, not by the peak: a dark echo is not heard (test `tests/scenarios/teuf_dub.txt`).
+- **KICK VAR** (`tf_kick_var`, `TF_KVAR`: eight bars, their hits in thirds of a 16th with a level, a pitch and a drive;
+  the seed and the 16 bars pick them): `kvar_at` (app.c) says on each step whose kicks play: the pattern's, or a
+  variation's, by itself (`set2.kvar`, a machine setting, OFF by default; only where the pattern's kick is four to the
+  floor, never in a build nor under LOCK) or while its key is held (`tf_kick_held`). A hit's look (`kick_look_t`: length,
+  level, pitch, drive) goes with it to `kick_render`, the sampled kick's too, cut before the next hit; the bass rests
+  under the added kicks (`tf_rests`). OFF is bit for bit the kick as it was. Test `tests/scenarios/teuf_kvar.txt`.
 - **SYNTH** (HOME's third page, `PG_SYN`, ALGORITHM its tabs ACID, BASS, MOD): fine offsets over the macros
   (`tf_sound_t.syn[TFX_*]`) and an LFO on the clock (`lrate`, `ldepth`, `ldest`, `lshape`), in `set2.syn[SY_*]` (the
   rate stored as (idx+6)%10: 0 is 1 bar); NEW TRACK draws them (`tf_pick`), NEW ACID / NEW BASS keep them, saved
@@ -64,7 +70,8 @@ below.
   reads DRIVE (`intensity`), DISTO (`KICK_TERROR`), TAIL (the SUB's decay: its length) and P DROP (`KS_DROP`: its pitch);
   `kick_pre_go` sets them neutral when one is picked.
 - **Gone** (LOAF BREAKER's, the break's): HOME's SPLIT and CHAOS (SELECT: PERFORM, GENERATOR), HOME held's SLICES view
-  (the waveform always), SEL + EDIT's BREAK page (KICK, DRUMS), GLO SETTINGS' VIEW and BREAK TIME, the TUTORIAL and the
+  (the waveform always), SEL + EDIT's BREAK page (KICK, DRUMS), GLO SETTINGS' VIEW and BREAK TIME, SONG's breaks
+  (TRACKS' K4, DROP SYNTH), GROOVE's BREAK ROWS, ARP's HOME K4 tab, the TUTORIAL and the
   first question, the DEMO; their code too (SPLIT, CHAOS, the TUTORIAL: 4 Dec), the BREAK part's few branches left. The break's channel, which carries TEUF's synths, is named SYNTH.
 - **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909

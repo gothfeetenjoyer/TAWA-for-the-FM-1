@@ -34,7 +34,7 @@ turn K2 6 10
 wait 200
 expect bk_key 10
 expect bk_fn 10
-turn SELECT 6 10
+turn SELECT 5 10
 wait 300
 expect opage 0
 # CUSTOM is CHOPPAH's again: FREEZE on the fifth key, its LENGTH on K1; DUB on the last
@@ -71,7 +71,7 @@ wait 300
 shot a_flexor_arp.png
 key b6 up
 wait 300
-# (0.9.71: SEL WHITE and KITS gone: three tabs) (0.9.52, FLEXOR) SELECT on ARP goes both ways: left from ARP to SEL BLACK, right back to ARP (0.9.86: seven, ASSIGN, K4, MOTION, M SET last: left from ARP to M SET)
+# (0.9.71: SEL WHITE and KITS gone: three tabs) (0.9.52, FLEXOR) SELECT on ARP goes both ways: left from ARP to SEL BLACK, right back to ARP (0.9.86: ASSIGN, MOTION, M SET last: left from ARP to M SET; TAWA: no K4, six)
 tap ARP
 wait 300
 expect opage 0

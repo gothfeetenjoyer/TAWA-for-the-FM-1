@@ -855,6 +855,31 @@ void kick_set_sample(const uint8_t *pcm, uint32_t len, float rate)
 void kick_speed(const float *sp) { ks_sp = sp; }
 static const float *ks_pm;               /* (crossbreed) the next render's hits' pitches (kick_pitches), 0 none */
 void kick_pitches(const float *pm) { ks_pm = pm; }
+static const kick_look_t *ks_lk;         /* TAWA: the next render's hits' looks, 0 none; the one playing */
+static struct { float len, fade, t, lvl, g, gn, pm; uint8_t on; } lk;
+void kick_looks(const kick_look_t *k) { ks_lk = k; }
+static void look_hit(uint32_t j)         /* (hit j's) */
+{
+    lk.on = ks_lk && ks_lk[j].on;
+    lk.pm = 1.0f;
+    if (!lk.on)
+        return;
+    lk.len = ks_lk[j].len;
+    lk.fade = 8.0f / (lk.len + 1.0f);
+    lk.t = 0.0f;
+    lk.lvl = 0.01f * (float)ks_lk[j].lvl;
+    lk.pm = brk_exp2f((float)ks_lk[j].semi * (1.0f / 12.0f));
+    lk.g = 1.0f + 0.09f * (float)ks_lk[j].drv;
+    lk.gn = 1.0f / brk_soft(lk.g);
+}
+static inline float look_out(float y)    /* (a sample of it, at full volume: driven, at its level, faded out by its end) */
+{
+    float e = lk.len > 0.0f ? (lk.len - lk.t) * lk.fade : 1.0f;
+    lk.t += 1.0f;
+    if (lk.g > 1.0f)
+        y = brk_soft(lk.g * y) * lk.gn;
+    return y * lk.lvl * (e < 1.0f ? (e > 0.0f ? e : 0.0f) : 1.0f);
+}
 
 /* LOAF BREAKER LAB: STACK, the attack's voice over the kick's own until the hand-over, then the kick alone (SOLO:
  * either alone) */
@@ -871,6 +896,13 @@ static inline float kk_tick(const kc_t *c, const kc_t *c2)
     if (t == c->x1)                      /* (handed over: its voice left, nothing to fade in at the next hit) */
         kv2.last = kv2.declick = 0.0f;
     return (p_solo == 2u ? 0.0f : a * (1.0f - x)) + (p_solo == 1u ? 0.0f : b * x);
+}
+static inline float kl_tick(const kc_t *c, const kc_t *c2)   /* (TAWA: with its hit's look) */
+{
+    float y = kk_tick(c, c2);
+    if (lk.on && c->vol > 0.0f)
+        kv.last = y = look_out(y / c->vol) * c->vol;   /* (the next hit fades out what was heard) */
+    return y;
 }
 void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
 {
@@ -890,11 +922,13 @@ void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
         if (p_hits != hits_seen) {
             hits_seen = p_hits;
             sph = 0.0f;
+            lk.on = 0u;
         }
         for (i = 0; i < n; i++) {
             uint32_t q;
             while (j < nat && at[j] <= i) {
                 sph = 0.0f;
+                look_hit(j);
                 j++;
             }
             q = (uint32_t)sph;
@@ -906,8 +940,10 @@ void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
                     y = brk_clampf(ds * y, -1.0f, 1.0f);
                 if (q + fade > len)      /* (its end faded: TAIL's cut never clicks) */
                     y *= (float)(len - q) / (float)fade;
+                if (lk.on)
+                    y = look_out(y);
                 out[i] = vol * y;
-                sph += r;
+                sph += lk.on ? r * lk.pm : r;
             } else
                 out[i] = 0.0f;
         }
@@ -917,6 +953,7 @@ void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
     st_on = p_aon && lab.src;
     if (p_hits != hits_seen) {           /* a MIDI note: now */
         hits_seen = p_hits;
+        lk.on = 0u;
         kv_hit(&kv);
         kv.pm = kv.pm_t = 1.0f;
         if (st_on)
@@ -952,6 +989,8 @@ void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
     for (i = 0; i < n; i++) {
         while (j < nat && at[j] <= i) {  /* the steps' kicks, on their samples */
             float np = ks_pm ? ks_pm[j] : 1.0f;
+            look_hit(j);
+            np *= lk.pm;
             kv_hit(&kv);
             if (st_on)
                 kv_hit(&kv2);
@@ -963,14 +1002,14 @@ void kick_render(float *out, uint32_t n, const uint16_t *at, uint32_t nat)
         if (gk < 1.0f)
             kv.pm += (kv.pm_t - kv.pm) * gk;
         if (!ks_sp)
-            out[i] = kk_tick(&c, &c2);
+            out[i] = kl_tick(&c, &c2);
         else {                           /* the vinyl: the kick's own time runs at the speed, read between */
             float s = ks_sp[i];
             ks_ph += s;
             if (ks_ph >= 1.0f) {
                 ks_ph -= 1.0f;
                 ks_a = ks_b;
-                ks_b = kk_tick(&c, &c2);
+                ks_b = kl_tick(&c, &c2);
             }
             out[i] = (ks_a + (ks_b - ks_a) * ks_ph) * (s < 0.02f ? s * 50.0f : 1.0f);
         }

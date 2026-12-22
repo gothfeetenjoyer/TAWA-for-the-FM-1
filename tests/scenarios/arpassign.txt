@@ -46,6 +46,6 @@ expect selk1_fn 17
 turn PRESET 1 10
 wait 150
 expect selk1_fn 15
-turn SELECT 2 10
+turn SELECT 1 10
 wait 150
 expect opage 5

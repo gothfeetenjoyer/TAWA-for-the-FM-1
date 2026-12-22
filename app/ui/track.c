@@ -386,12 +386,6 @@ static int trk_is_pat(const track_t *t, uint32_t i)
     uint32_t v = t->it[i % TRK_ITEMS];
     return v != TI_END && v != TI_DROP && v != TI_GAP;
 }
-static void trk_brk_go(uint32_t i)       /* a pattern item coming: its own break, if it has one (at the bar's end) */
-{
-    uint32_t b = *trk_brk(i);
-    if (b && b <= n_breaks && b - 1u != set.brk)
-        break_ask(b - 1u);
-}
 static uint32_t trk_len(const track_t *t)   /* its items before the END */
 {
     uint32_t n = 0u;
@@ -453,6 +447,8 @@ static uint8_t drop_kick_want, drop_kick_back;   /* LOAF BREAKER: the build's ki
                                           * one to come back at the drop (+ 1) */
 static void drop_start_k(uint32_t to, int item, int hand);
 static void tf_build(void);              /* (teuf.c) */
+static void tf_auto_turn(int32_t d);
+static const char *tf_auto_text(void);
 static uint8_t b_stut;                   /* (0.9.26, FLEXOR: this build's STUTTER, a track's DROP item's K3: the break
                                           * rolled over the BUILD's style; kept in the item's break byte, a DROP's unused:
                                           * bit 0; bits 1-2 its K4, what the GAP keeps, b_gapm) */
@@ -536,7 +532,7 @@ static void drop_start_k(uint32_t to, int item, int hand)
         b_gap = DROP_GAP[set.drop_gap % 5u];
         tf_build();
         ui.build_said = plat_ms();
-        ui.drop_early = ui.drop_asked = 0u;
+        ui.drop_early = 0u;
         int_text((int32_t)ui.drop_pat + 1, t + 3);
         app_say(!build_bars ? "DROP AT BAR END" : hand ? "BUILD" : "BUILD NEXT BAR", t);
     } else if (build_p >= 0.0f) {
@@ -577,7 +573,6 @@ static void track_play(int home)
         return;
     pat_next = -1;
     pat_apply();
-    trk_brk_go((uint32_t)i);             /* (its break) */
     trk_kick_go((uint32_t)i, 1);         /* (LOAF BREAKER: its kick) */
     if (playing_now())
         transport(1, 1);                 /* (from bar 1) */
@@ -643,7 +638,6 @@ static void track_next(void)
     ui.trk_loops = 0u;
     if (t->it[i] - 1u != pat_cur() && !grp_blocked(t->it[i] - 1u))
         pat_next = (int8_t)(t->it[i] - 1u);
-    trk_brk_go(i);                       /* (its break, from the same bar: break_poll swaps at its last 16th) */
     trk_kick_go(i, 0);                   /* (LOAF BREAKER: its kick, as its pattern comes in) */
     ui.redraw |= RG_HEAD | RG_BLOCKS;
 }
@@ -685,16 +679,6 @@ static void track_poll(const brk_status_t *st)
             ui.redraw |= RG_HEAD | (ui.page == PG_TRACK ? RG_BLOCKS : 0);
         }
     }
-}
-/* the break a drop brings in, + 1 (0: none): a track's, the pattern dropped into's own; else DROP's DROP BREAK */
-static uint32_t trk_drop_brk(void)
-{
-    uint32_t b = ui.trk_on && ui.trk_drop != 0xFFu ? *trk_brk(ui.trk_drop) : 0u;
-    if (!b || b > n_breaks)
-        b = set.drop_brk == DBRK_NEXT && n_breaks ? (set.brk + 1u) % n_breaks + 1u   /* (0.9.71, FLEXOR: NEXT, the break
-                                          * after the one playing, round) */
-            : set.drop_brk <= n_breaks ? set.drop_brk : 0u;
-    return b;
 }
 /* the drop came (the main loop, drop_n): a track's on from the pattern it went to */
 static void track_dropped(void)
@@ -763,28 +747,7 @@ static const uint8_t SK_CODE[SK_CODES] = {31u, 1u, 32u, 3u, 4u, 6u, 7u, 8u, 5u, 
 static const uint8_t SK_OWN[4] = {5u, 1u, 7u, 3u};   /* K1 DRIVE, K2 TERROR 2, K3 T+ SCREECH, K4 TERROR (LOAF BREAKER:
                                           * DUCK and COMP no more: the MIXER's MASTER has them) */
 static const char *sk_short(uint32_t f) { return SK_SHORT[f % SK_N]; }
-/* (0.9.86, FLEXOR: "un onglet K4 dans arp pour assigner au K4 sur la page HOME un Knob assign en particulier"): HOME's
- * K4 turns a knob function, ARP › HOME K4 picks it; kx2.rsv[HK4_RSV]: HK4_TAG | 1 + SK_* (untagged, an older save: DECAY,
- * the SUB's, as HOME's K4 always was) */
 static int sk_live(uint32_t f);
-#define HK4_RSV 0u
-#define HK4_TAG 0xA0u
-static uint32_t home_k4(void)
-{
-    uint32_t v = kx2.rsv[HK4_RSV];
-    if (set2.hk4 && set2.hk4 <= SK_N && sk_live(set2.hk4 - 1u))   /* (0.9.95: set2's whole byte, any function) */
-        return set2.hk4 - 1u;
-    if ((v & 0xE0u) == 0xC0u && (v & 0x1Fu) < 3u)   /* (0.9.94: the PRE Qs, past the five bits: 0xC0 | Q's band) */
-        return SK_PREQ + (v & 0x1Fu);
-    return (v & 0xE0u) == HK4_TAG && (v & 0x1Fu) && (v & 0x1Fu) <= 31u && sk_live((v & 0x1Fu) - 1u) ? (v & 0x1Fu) - 1u : 10u;
-}
-static void home_k4_set(uint32_t f)
-{
-    kx2.rsv[HK4_RSV] = (uint8_t)(f >= SK_PREQ ? 0xC0u | (f - SK_PREQ) : HK4_TAG | ((f + 1u) & 0x1Fu));   /* (an older
-                                          * firmware's) */
-    set2.hk4 = (uint8_t)(f + 1u);
-    set_dirty = 1u;
-}   /* (EDIT KICK's KNOBS) */
 static const char *sk_kname(uint32_t f, int i) { return SK_KNOB[f % SK_N][i & 3]; }
 /* LOAF BREAKER: KNOBS' STYLE: the four functions a style gives SEL + K1..K4 (SK_* indexes) */
 #define KSTYLES 9u
@@ -1367,14 +1330,9 @@ static void track_value(int i, char *t)
                 t[0] = 'P';
                 int_text(set.drop_after, t + 1);
             }
-        } else if (i == 2) {
-            if (set.drop_brk == DBRK_NEXT)
-                text_cat(t, "NEXT");
-            else if (!set.drop_brk || set.drop_brk > n_breaks)
-                text_cat(t, "SAME");
-            else
-                text_cat(t, break_name(set.drop_brk - 1u));
-        } else if (set.drop_crash) {
+        } else if (i == 2)
+            text_cat(t, tf_auto_text());
+        else if (set.drop_crash) {
             int_text(set.drop_crash, t);
             text_cat(t, "%");
         } else
@@ -1414,17 +1372,11 @@ static void track_value(int i, char *t)
             text_cat(t, "-");
     } else if (tr->it[ui.trk_cur % TRK_ITEMS] == TI_DROP)
         text_cat(t, GAPM_NAME[*trk_brk(ui.trk_cur) >> 1 & 3u]);
-    else if (!trk_is_pat(tr, ui.trk_cur))
-        text_cat(t, "-");
-    else if (!*trk_brk(ui.trk_cur) || *trk_brk(ui.trk_cur) > n_breaks)
-        text_cat(t, "SAME");
-    else
-        text_cat(t, break_name(*trk_brk(ui.trk_cur) - 1u));
 }
 static void track_say(int i)             /* the knob turned, on the strip */
 {
-    static const char *const N[NTPART][4] = {{"KICK", "PUT", "LOOPS", "SYNTH"}, {"PLAY", "FROM ITEM", "AT THE END", ""},
-                                        {"BUILD", "AFTER DROP", "DROP SYNTH", "CRASH"}, {"", "", "", ""},
+    static const char *const N[NTPART][4] = {{"KICK", "PUT", "LOOPS", ""}, {"PLAY", "FROM ITEM", "AT THE END", ""},
+                                        {"BUILD", "AFTER DROP", "AUTO DROP", "CRASH"}, {"", "", "", ""},
                                         {"BUILD STYLE", "SWEEP", "RISER", "GAP"}, {"RESET", "RESET", "RESET", "RESET"},
                                         {"SYNTH", "ROLL FROM", "GAP KEEPS", ""}, {"DROP", "BUILD", "BUILD STYLE", "AFTER DROP"}};
     char t[20];
@@ -1515,11 +1467,8 @@ static void track_turn(int i, int32_t d)
             p = clamp(p + dir, -1, (int32_t)NPAT_ALL);
             set.drop_after = (uint8_t)(p < 0 ? (int32_t)DROP_SAME : p);
         }
-        else if (i == 2) {               /* (0.9.71, FLEXOR: SAME, NEXT, then each break, as AFTER DROP) */
-            int32_t p = set.drop_brk == DBRK_NEXT ? 1 : set.drop_brk && set.drop_brk <= n_breaks ? set.drop_brk + 1 : 0;
-            p = clamp(p + dir, 0, (int32_t)n_breaks + 1);
-            set.drop_brk = (uint8_t)(p == 1 ? (int32_t)DBRK_NEXT : p > 1 ? p - 1 : 0);
-        }
+        else if (i == 2)
+            tf_auto_turn(d);
         else
             set.drop_crash = (uint8_t)clamp((int32_t)set.drop_crash + d * 5, 0, 100);
         changed();
@@ -1608,11 +1557,8 @@ static void track_turn(int i, int32_t d)
             *trk_brk(c) = (uint8_t)((*trk_brk(c) & ~6u) |
                                     (uint32_t)clamp((int32_t)(*trk_brk(c) >> 1 & 3u) + dir, 0, 3) << 1);   /* (its drop kept) */
             set_dirty = 1u;
-        } else {                         /* (LOAF BREAKER: K4 the item's break; the END on PLAY's K3) */
-            if (!trk_is_pat(t, c))
-                return;
-            *trk_brk(c) = (uint8_t)clamp((int32_t)*trk_brk(c) + dir, 0, (int32_t)n_breaks);
-        }
+        } else
+            return;
         set_dirty = 1u;
     }
     track_say(i);
@@ -1918,7 +1864,7 @@ static void track_picture(int32_t top)
         return;
     }
     if (ui.tpage == 2u) {
-        static const char *const N[4] = {"AUTO'S BUILD", "AFTER DROP", "DROP SYNTH", "CRASH"};
+        static const char *const N[4] = {"AUTO'S BUILD", "AFTER DROP", "AUTO DROP", "CRASH"};
         for (i = 0; i < 4u; i++) {
             int32_t y = 6 + (int32_t)i * 34;
             cv_text(10, y, &FONT_XS, N[i], C_GRAY);
@@ -2597,34 +2543,9 @@ static void as_fam_turn(int32_t d)       /* ALGORITHM: the focused knob to the n
     int32_t c = as_cur(as_foc), g = (c < 0 ? -1 : (int32_t)as_fam((uint32_t)c)) + (d > 0 ? 1 : -1);
     as_set(as_foc, g < 0 && as_rec ? -1 : (int32_t)AS_FAM_AT[clamp(g, 0, (int32_t)AS_FAM - 1)]);
 }
-static void draw_list(int hk);
-static void draw_assign(void) { draw_list(0); }
-/* ---- ARP › HOME K4 (0.9.86, FLEXOR: "un onglet K4 dans arp pour assigner au K4 sur la page HOME un Knob assign en
- * particulier"): the same list, HOME's K4 its function (home_k4); K1-K4 a place on, ALGORITHM a family on ---- */
-static void hk_value(int i, char *t)
+static void draw_assign(void)
 {
-    t[0] = 0;
-    if (i == 0)
-        text_cat(t, home_k4() == 10u ? "SUB DECAY" : sk_short(home_k4()));
-}
-static void hk_turn(int i, int32_t d)
-{
-    (void)i;
-    home_k4_set(AS_ORD[clamp((int32_t)as_at(home_k4()) + (d > 0 ? 1 : -1), 0, (int32_t)AS_N - 1)]);
-    app_say("HOME K4", home_k4() == 10u ? "SUB DECAY" : SK_NAME[home_k4() % SK_N]);
-    ui.redraw |= RG_BLOCKS | RG_FOOT;
-}
-static void hk_fam_turn(int32_t d)
-{
-    int32_t g = (int32_t)as_fam(as_at(home_k4())) + (d > 0 ? 1 : -1);
-    home_k4_set(AS_ORD[AS_FAM_AT[clamp(g, 0, (int32_t)AS_FAM - 1)]]);
-    app_say("HOME K4", SK_NAME[home_k4() % SK_N]);
-    ui.redraw |= RG_BLOCKS | RG_FOOT;
-}
-static void draw_hk4(void) { draw_list(1); }
-static void draw_list(int hk)
-{
-    int32_t cur = hk ? (int32_t)as_at(home_k4()) : as_cur(as_foc);
+    int32_t cur = as_cur(as_foc);
     uint32_t band, k, r, top;
     char t[16];
     top = cur < 3 ? 0u : (uint32_t)cur - 3u;   /* (the list's eight rows, the knob's own the fourth when it can) */
@@ -2632,19 +2553,7 @@ static void draw_list(int hk)
         top = AS_N - 8u;
     for (band = 0; band < 2u; band++) {
         cv_begin(240, 52, C_BLACK);
-        if (hk) {                        /* (left: HOME's K4, one card the height of the list) */
-            uint32_t f = home_k4();
-            int32_t y = -(int32_t)band * 52;
-            cv_rect(0, y, 92, 103, C_BLOCK_HI);
-            cv_text(3, y + 3, &FONT_T, "HOME", C_BLACK);
-            cv_text(3, y + 14, &FONT_XS, "K4", C_BLACK);
-            cv_text(3, y + 40, &FONT_XS, f == 10u ? "SUB DECAY" : sk_short(f), C_BLACK);
-            selk_value(f, 0, t);
-            cv_text(3, y + 58, &FONT_XS, t, C_WHITE);
-            cv_rect(3, y + 92, 86, 4, C_BLACK);
-            cv_rect(3, y + 92, (int32_t)(sk_norm(f, 0) * 86.0f + 0.5f), 4, C_WHITE);
-        }
-        for (k = band * 2u; !hk && k < band * 2u + 2u; k++) {   /* (left: the four knobs) */
+        for (k = band * 2u; k < band * 2u + 2u; k++) {   /* (left: the four knobs) */
             int32_t y = (int32_t)(k % 2u) * 26;
             int on = k == as_foc;
             uint32_t f = as_kf(k);
@@ -2671,7 +2580,7 @@ static void draw_list(int hk)
                 cv_text(99, y + 1, &FONT_T, AS_FAM_NAME[g], on ? C_BLACK : fc);
             cv_text(134, y + 1, &FONT_XS, SK_NAME[f % SK_N], on ? C_BLACK : C_WHITE);
             for (j = 0; j < 4u; j++)     /* (the other knobs that have it) */
-                if ((hk || j != as_foc) && as_kf(j) == f) {
+                if (j != as_foc && as_kf(j) == f) {
                     t[0] = 'K';
                     t[1] = (char)('1' + j);
                     t[2] = 0;

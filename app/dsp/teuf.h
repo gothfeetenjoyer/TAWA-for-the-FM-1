@@ -54,6 +54,8 @@ void tf_set(const tf_sound_t *s);
 void tf_set_next(const tf_sound_t *s);  /* in at the next bar line, with the patterns waiting (tf_set before it: never) */
 /* the audio interrupt, before tf_render: the speed the voices play at (1; a VINYL BREAK slowing: less), their pitch */
 void tf_speed(float sp);
+/* the same, before tf_render: the bass silent on these 16ths of the bar (bit s: step s; KICK VAR's added kicks) */
+void tf_rests(uint32_t steps);
 /* main loop: voice v's pattern, in at the next bar line (at once while stopped) */
 void tf_pattern(uint32_t v, const tf_pat_t *p);
 /* main loop: voice v's pattern playing (to show it) */
@@ -86,3 +88,24 @@ typedef struct {
  * 4, 3 on 4); 0 as TEUF 0.1 */
 void tf_gen_drums(tf_drums_t *d, uint32_t seed, float energy, uint32_t kind);
 void tf_mutate_drums(tf_drums_t *d, uint32_t *rnd, float amount);
+
+/* KICK VAR: a bar's kicks in place of four to the floor (the rules of hardtek's turnarounds: the first beat always there,
+ * small ones on the 4th bars, a roll rising and hardening on the 16th) */
+typedef struct {
+    uint8_t at;                          /* where in the bar: thirds of a 16th, 0..47 (TF_KSTEP a 16th) */
+    uint8_t lvl;                         /* its level, % */
+    int8_t semi;                         /* its pitch, semitones over the kick's */
+    uint8_t drv;                         /* its drive, % */
+} tf_khit_t;
+#define TF_KSTEP 3u
+#define TF_KHITS 9u
+typedef struct {
+    uint8_t n;
+    uint16_t rest;                       /* the bass silent on these 16ths (tf_rests) */
+    tf_khit_t h[TF_KHITS];               /* rising */
+} tf_kvar_t;
+#define TF_KVARS 8u
+extern const tf_kvar_t TF_KVAR[TF_KVARS];
+/* bar (since the pattern began) of the track seed, varied every 8, 4 or 2 bars (0: never): its kicks, 0 as written */
+const tf_kvar_t *tf_kick_var(uint32_t seed, uint32_t bar, uint32_t every);
+const tf_kvar_t *tf_kick_held(uint32_t n);   /* the key held: its nth bar's, the four strong ones round */

@@ -7,7 +7,7 @@ wait 4200
 layout_0961   # (written as CUSTOM on the 0.9.61-0.9.77 layout)
 tap ARP
 wait 150
-turn SELECT 6 10
+turn SELECT 5 10
 wait 150
 expect opage 6
 turn K1 13 10   # (0.9.99: M1>M4 after M1-M8 and the four pairs)

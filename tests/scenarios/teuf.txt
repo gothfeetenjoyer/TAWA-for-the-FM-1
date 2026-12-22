@@ -88,8 +88,8 @@ turn K1 -30 10
 expect tf_mut 0
 turn K3 1 10
 expect tf_root 6
-turn K4 1 10
-expect tf_auto 1
+turn K4 2 10
+expect kvar 2
 turn ALGO 1 10
 expect tf_smp 16
 turn ALGO -1 10
@@ -122,7 +122,7 @@ reboot
 wait 4200
 expect tf_energy 80
 expect tf_root 6
-expect tf_auto 1
+expect kvar 2
 expect tf_style 0
 expect tf_mut 0
 expect kslot 1
