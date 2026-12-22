@@ -1,6 +1,6 @@
 # TAWA: DUB's key and ECHO (white key 13), the same echo: loud (it was 18 dB under the music, unheard), its tail over
 # what comes next. The kicks quiet (KIL), ECHO held a bar, then the acid, the bass, the hats and the clap switched off
-# and ECHO let go: the echoes alone still ring loud, and die away.
+# and ECHO let go: the echoes alone still ring loud, two seconds on too, and die away.
 #   app/build/host/tawa_host tests/scenarios/teuf_dub.txt app/build/scenarios
 wait 4200
 tap PLAY
@@ -21,7 +21,11 @@ wait 200
 peakreset
 wait 600
 expect peak_db_min -20
-wait 8000
+wait 600
+peakreset
+wait 600
+expect peak_db_min -22
+wait 6800
 peakreset
 wait 500
 expect peak_db_max -50

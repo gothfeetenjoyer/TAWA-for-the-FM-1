@@ -40,7 +40,7 @@ Mode d'emploi en français : [MANUAL.md](MANUAL.md).
 | 10 | SQUELCH | held: every note accented, the acid's filter swept from low, screaming |
 | 11 | SLIDE | held: every acid note slides into the next, at full level |
 | 12 | FILL | held: a snare roll, the hats rolling; let go, the drums as they were |
-| 13 | ECHO | held: the dub echo (DUB's), over the bass, the acid, the hats and the clap, which step back; let go, it rings on for 2 to 3 seconds |
+| 13 | ECHO | held: the dub echo (DUB's), over the bass, the acid, the hats and the clap, which step back, as loud as they are, under the kick; let go, it rings on for about 3 seconds |
 | 14 | LOCK | lit: the music held as it is (no variation) |
 | 15 | BREAKDOWN | held: the kick and the bass out, the acid and the hats on |
 | 16 | DROP | the build, then the drop |

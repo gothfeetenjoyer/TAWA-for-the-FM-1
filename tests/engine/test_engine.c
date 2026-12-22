@@ -677,6 +677,28 @@ static void test_dub(void)
             break;
     }
     CHECK(tail < 0.05f, "dub at its loudest: bounded, gone in a minute (peak %.3f at %u)", tail, (unsigned)i);
+    {                                        /* (its echoes step aside where the app says a kick is) */
+        static float kick[BLOCK];
+        float with = 0.0f, without = 0.0f;
+        for (i = 0; i < BLOCK; i++)
+            kick[i] = 1.0f;
+        for (i = 0; i < 44100u; i += BLOCK) {
+            uint32_t j;
+            for (j = 0; j < BLOCK; j++)
+                buf[j] = i < 22050u ? ((j & 63u) < 32u ? 0.8f : -0.8f) : 0.0f;
+            brk_fx_echo_duck(i / BLOCK & 1u ? kick : 0);
+            brk_fx_process(buf, 0, 0, 0, 0, bl, br, BLOCK, i < 22050u ? 1u << PAD_DUB : 0u);
+            for (j = 0; i > 30000u && j < BLOCK; j++) {
+                float a = fabsf(bl[j]) + fabsf(br[j]);
+                if (i / BLOCK & 1u)
+                    with = a > with ? a : with;
+                else
+                    without = a > without ? a : without;
+            }
+        }
+        brk_fx_echo_duck(0);
+        CHECK(with < 0.02f * without && without > 0.1f, "dub under the kick: quiet (%.3f), back after it (%.3f)", with, without);
+    }
     brk_fx_delay_buffer(0, 0u);
 }
 

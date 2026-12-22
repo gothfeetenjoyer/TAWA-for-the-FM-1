@@ -81,7 +81,7 @@ gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page 
 | 10 | SQUELCH | tenue : toutes les notes accentuées, le filtre balayé depuis le bas, ça couine |
 | 11 | SLIDE | tenue : chaque note glisse dans la suivante, sans perdre de niveau |
 | 12 | FILL | tenue : roulement de caisse claire et de charleys ; relâchée, la batterie revient comme avant |
-| 13 | ECHO | tenue : l'écho dub (le même que la touche noire DUB) ; relâchée, les répétitions s'éteignent en 2 à 3 secondes |
+| 13 | ECHO | tenue : l'écho dub (le même que la touche noire DUB) ; relâchée, les répétitions s'éteignent en 3 secondes environ |
 | 14 | LOCK | allumée : la musique figée (pas de variation) |
 | 15 | BREAKDOWN | tenue : kick et basse coupés, l'acid et les charleys restent |
 | 16 | DROP | la montée, puis le drop |
@@ -90,9 +90,10 @@ gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page 
 (le kick en triolets, à chaque double croche, doublé), FLT (un filtre jeté sur la basse et l'acid), KIL (les kicks
 coupés tant que tenue).
 
-**L'écho (DUB ou ECHO)** prend la basse, l'acid, les charleys et le clap, jamais le kick. Tant que tu tiens, la basse et
-l'acid reculent et leurs répétitions passent devant. **DUB tenue** : K1 TIME, K2 FEEDBACK (combien ça dure), K3 TONE,
-K4 MIX (la force de l'écho). Pour une transition : tiens-la, fais arriver le son suivant, relâche quand il est là.
+**L'écho (DUB ou ECHO)** prend la basse, l'acid, les charleys et le clap, jamais le kick. Il est aussi fort que la
+musique et s'efface sous chaque kick. Tant que tu tiens, la basse et l'acid reculent et leurs répétitions passent devant.
+**DUB tenue** : K1 TIME, K2 FEEDBACK (combien ça dure), K3 TONE, K4 MIX (la force de l'écho). Pour une transition :
+tiens-la, fais arriver le son suivant, relâche quand il est là.
 
 ## Les drops
 

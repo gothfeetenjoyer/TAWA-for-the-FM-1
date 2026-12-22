@@ -41,7 +41,9 @@ below.
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
   DUB's key and ECHO are one echo (the delay after the chain, `brk_fx.c` `fx_samples`): the bass and the acid sent, the
   snare, hats and clap through `echo` (app.c), never the kick; held, the bass and the acid step back; `DUB_RET` its
-  loudness (test `tests/scenarios/teuf_dub.txt`).
+  loudness, its loop clean (`dl_c_t.dub`; the DELAY slot's `soft` kills a loud repeat at once), its echoes under the
+  kick (`brk_fx_echo_duck`, DUCK's envelope: without it the limiter pushes the kick down 6 dB). Judge its loudness over
+  300 Hz and A-weighted, not by the peak: a dark echo is not heard (test `tests/scenarios/teuf_dub.txt`).
 - **SYNTH** (HOME's third page, `PG_SYN`, ALGORITHM its tabs ACID, BASS, MOD): fine offsets over the macros
   (`tf_sound_t.syn[TFX_*]`) and an LFO on the clock (`lrate`, `ldepth`, `ldest`, `lshape`), in `set2.syn[SY_*]` (the
   rate stored as (idx+6)%10: 0 is 1 bar); NEW TRACK draws them (`tf_pick`), NEW ACID / NEW BASS keep them, saved

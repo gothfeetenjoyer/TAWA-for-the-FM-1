@@ -2796,7 +2796,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     /* (LOAF BREAKER: the block's buffers in the pool, 10 KB of RAM freed: the pool is RAM as fast) */
     static float mono[APP_BLOCK] PLAT_POOL, l[APP_BLOCK] PLAT_POOL, r[APP_BLOCK] PLAT_POOL, echo[APP_BLOCK] PLAT_POOL,
                  verb[APP_BLOCK] PLAT_POOL;
-    static float kick[APP_BLOCK] PLAT_POOL, perc[APP_BLOCK] PLAT_POOL;
+    static float kick[APP_BLOCK] PLAT_POOL, perc[APP_BLOCK] PLAT_POOL, env[APP_BLOCK] PLAT_POOL;
     static float kl[APP_BLOCK] PLAT_POOL, kr[APP_BLOCK] PLAT_POOL;   /* LOAF BREAKER: the kick through the overlays
                                           * alone (THRU KICK) */
     static float spd[APP_BLOCK] PLAT_POOL, tape0 = 1.0f;   /* LOAF BREAKER: the VINYL BREAK's speed on the drums */
@@ -3243,9 +3243,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             }
             perc_hit_n += np;
             perc_render(perc, m, pa, who, np);
-            if (set.duck) {              /* LOAF BREAKER (crossbreed): DUCK: the break (and its throws; DRUMS: the
+            {                            /* LOAF BREAKER (crossbreed): DUCK: the break (and its throws; DRUMS: the
                                           * other drums too) pushed down at each kick, in its attack, back up over its
-                                          * release (KNOB) */
+                                          * release (KNOB); TAWA: DUB's echoes too, DUCK off or not */
                 static float dt, de;
                 float depth = (float)(set.duck > 100u ? 100u : set.duck) * 0.01f;
                 float da = 1.0f / (1.0f + att_ms(set.duck_att) * 44.1f), dr = 1.0f - 1.0f / (rel_ms(set.duck_rel) * 44.1f);
@@ -3268,7 +3268,9 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     }
                     if (dp)
                         perc[i] *= g;
+                    env[i] = de;
                 }
+                brk_fx_echo_duck(env);
             }
             brk_fx_drum_type(dft_kind());   /* (0.9.67: its kind) */
             brk_fx_brk_type(set2.bft < BRK_DFTS ? set2.bft : BRK_DFT_CLASSIC);   /* (0.9.97: MIX › FILTERS) */
