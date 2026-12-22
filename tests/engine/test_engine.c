@@ -3325,6 +3325,27 @@ static void test_teuf(void)
     CHECK(rms(buf, (uint32_t)(15.9f * sl)) < 1e-4f, "teuf: the new pattern before the bar line (%g)",
           (double)rms(buf, (uint32_t)(15.9f * sl)));
     CHECK(rms(buf + (uint32_t)(16.0f * sl), (uint32_t)(3.0f * sl)) > 0.03f, "teuf: the new pattern after it");
+    /* its sound too (tf_set_next): muted till the bar line, heard from it; a tf_set after it: that one, the other gone */
+    for (k = 0; k < 2u; k++) {
+        tf_init();
+        s.mute = 1u << TF_ACID;
+        tf_set(&s);
+        tf_pattern(TF_ACID, &pq);
+        memset(buf, 0, BRK_SR * 4u * sizeof *buf);
+        step = 0u;
+        next = 0.0f;
+        tf_play(buf, (uint32_t)(5.5f * sl), 175.0f, &step, &next, 1);
+        s.mute = 0u;
+        tf_set_next(&s);
+        s.mute = 1u << TF_ACID;
+        if (k)
+            tf_set(&s);
+        tf_play(buf + (uint32_t)(5.5f * sl), (uint32_t)(14.0f * sl), 175.0f, &step, &next, 1);
+        s.mute = 0u;
+        CHECK(rms(buf + (uint32_t)sl, (uint32_t)(14.9f * sl)) < 2e-3f, "teuf: the next sound before its bar line (%g)",
+              (double)rms(buf + (uint32_t)sl, (uint32_t)(14.9f * sl)));
+        CHECK((rms(buf + (uint32_t)(16.0f * sl), (uint32_t)(3.0f * sl)) > 0.03f) == !k, "teuf: the next sound after it (%u)", k);
+    }
     /* across the bar: a 12-step acid with its first step alone plays on steps 12 and 24, not 16 */
     tf_init();
     tf_set(&s);

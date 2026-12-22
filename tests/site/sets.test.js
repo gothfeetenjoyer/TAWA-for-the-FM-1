@@ -5,14 +5,14 @@ const port = process.argv[2] || '8766', shots = process.argv[3] || '', url = `ht
 let fails = 0;
 const ok = (c, what) => { console.log((c ? 'ok   ' : 'FAIL ') + what); if (!c) fails++; };
 
-/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), SCENE and the glide (level 3), KIT and HOLD (level 4: fm.kd, fm.kk, fm.mine), SCREEN (level 5), what it plays in `fm.b`; its bar clock moved
+/* the FM-1: INFO, NOW, PLAY, KEY, KEEP, FREE, QUEUE (level 2: fm.level), SCENE and the glide (level 3), KIT and HOLD (level 4: fm.kd, fm.kk, fm.mine), SCREEN (level 5), the switches kept (level 7: fm.own), what it plays in `fm.b`; its bar clock moved
    by the test (fm.bars(n)); fm.real: a drop waits for its build (else a sound sent is in at once, as the older checks
    expect); every frame the page sent in fm.raw (replayed in the simulator by run.sh) */
 function fake() {
   const pack7 = (b) => { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...g.map((x) => x & 127)); } return o; };
   const unpack7 = (s) => { const o = []; for (let i = 0; i < s.length; i += 8) for (let j = 1; j < 8 && i + j < s.length; j++) o.push(s[i + j] | (s[i] >> (j - 1) & 1) << 7); return o; };
   const DB = [0, 1, 2, 4, 8];
-  const fm = window.fm = { level: 5, gl: 0, mine: 0, kd: Array(233).fill(0), kk: Array(144).fill(0), arm: null, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
+  const fm = window.fm = { level: 7, gl: 0, mine: 0, kd: Array(233).fill(0), kk: Array(144).fill(0), arm: null, real: 0, barn: 0, step: 0, pc: 0, pend: null, raw: [], b: Array.from({ length: 28 }, (_, i) => [0x54, 60, 50, 50, 20, 5, 1, 0, 0x34, 0x12, 4, 0, 0, 0, 5, 0x41][i] || 0), tempo: 1750, keys: Array(15).fill(null), sent: [] };
   const inp = { name: 'TAWA FM-1', onmidimessage: null };
   const answer = (cmd, code, data) => setTimeout(() => inp.onmidimessage && inp.onmidimessage({ data: Uint8Array.from([0xf0, 0x7d, 0x43, 0x48, 0x70 | cmd, code, ...pack7(data), 0xf7]) }), 3);
   const left = () => (fm.pend ? fm.pend.at - fm.barn : 0);
@@ -34,7 +34,7 @@ function fake() {
     else if (cmd === 2) answer(2, 0, [...fm.b, fm.tempo & 255, fm.tempo >> 8, ...(fm.level >= 2 ? [fm.barn & 255, fm.barn >> 8, fm.step, fm.pc === 1 ? 2 : 0, fm.pc, Math.max(0, left()), ...(fm.level >= 3 ? [fm.gl] : [])] : [])]);
     else if (cmd === 7 && fm.level >= 2) {
       const p = { b: u.slice(6, 34), bpm: u[1] | u[2] << 8, bb: DB[u[5] ? u[5] - 1 : 3] }, n = u[3];
-      fm.pend = p; fm.sentQ = u; p.kit = fm.arm; fm.arm = null;
+      fm.pend = p; fm.sentQ = u; fm.own = u[0] >> 4 & 1; u[0] &= 15; p.kit = fm.arm; fm.arm = null;
       if (u[0] !== 1 && n <= 1) land();
       else if (u[0] !== 1) { p.at = fm.barn + n; fm.pc = 2; fm.gl = u[0] === 2 ? 1 : 0; }
       else if (!fm.real) land();
@@ -286,16 +286,18 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await s4.locator('tbody tr').nth(1).locator('button[title^="Réglages"]').click();
   await s4.selectOption('#i-how', 'drop'); await s4.selectOption('#i-ds', '10'); await s4.selectOption('#i-db', '3'); await s4.selectOption('#i-bars', '4');
   await s4.click('#idlg button[value="ok"]'); await s4.waitForTimeout(100);
-  ok(await s4.locator('tbody tr').nth(1).locator('.iopt').textContent() === '4 mes. · ⚡ TAPE STOP 2 m', 'a sound\'s settings in the set: ' + await s4.locator('tbody tr').nth(1).locator('.iopt').textContent());
+  ok(await s4.locator('tbody tr').nth(1).locator('.iopt').textContent() === '4 mes. · ⚡ TAPE 2 m', 'a sound\'s settings in the set: ' + await s4.locator('tbody tr').nth(1).locator('.iopt').textContent());
   ok((await s4.textContent('.curve small')).includes('durée du set'), 'the set\'s length: ' + await s4.textContent('.curve small'));
   await s4.click('.lhead button:text("Enchaînement auto")');
   ok((await s4.textContent('#msg')).includes('envoie un son'), 'auto with nothing of the set playing: it waits for one');
   await s4.locator('tbody tr').nth(0).locator('td.nm').click();
   await s4.keyboard.press('Enter'); await s4.waitForTimeout(300);
   ok(await s4.evaluate(() => fm.sentQ[0] === 0 && fm.sentQ[3] === 0 && fm.pc === 0), 'A sent with QUEUE, at the next bar line');
+  ok(await s4.evaluate(() => [1, 3, 8, 11, 13].map((ds) => cleanOpt({ ds }).ds).join()) === '2,2,7,2,5', 'the old drop styles of a set: the nearest');
   await s4.evaluate(() => fm.bars(1)); await s4.waitForTimeout(1000);
   const qq = await s4.evaluate(() => fm.sentQ.slice(0, 6));
-  ok(qq[0] === 1 && qq[3] === 8 && qq[4] === 10 && qq[5] === 3, 'A in: B queued on a drop 8 bars on, TAPE STOP, a 2-bar build: ' + qq);
+  ok(await s4.evaluate(() => fm.own) === 0, 'the switches kept: as they are on the FM-1');
+  ok(qq[0] === 1 && qq[3] === 8 && qq[4] === 10 && qq[5] === 3, 'A in: B queued on a drop 8 bars on, TAPE, a 2-bar build: ' + qq);
   ok(await s4.textContent('#count') === 'B : drop dans 8 mesures', 'the countdown: ' + await s4.textContent('#count'));
   await s4.evaluate(() => fm.bars(5)); await s4.waitForTimeout(900);
   ok(await s4.evaluate(() => fm.pc) === 1 && await s4.textContent('#count') === 'B : drop dans 3 mesures', 'the build started in time: ' + await s4.textContent('#count'));
@@ -321,6 +323,10 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await s4.waitForTimeout(400); await s4.evaluate(() => (fm.step = 0xff)); await s4.waitForTimeout(1000);
   ok((await s4.textContent('#msg')).includes('arrêté'), 'the FM-1 stopped: the chain paused: ' + await s4.textContent('#msg'));
   const frames = await s4.evaluate(() => fm.raw);
+  /* the player's switches: unticked, the sound's own ones, remembered */
+  await s4.uncheck('#keepoff'); await s4.evaluate(() => play(db.tracks[0], false)); await s4.waitForTimeout(200);
+  ok(await s4.evaluate(() => fm.own) === 1, 'unticked: the sound comes with its own switches');
+  await s4.reload(); await s4.waitForTimeout(200); ok(!await s4.isChecked('#keepoff'), 'remembered');
   await c4.close();
 
   /* session 5: a sound's states (SCENE), a glide into the next */

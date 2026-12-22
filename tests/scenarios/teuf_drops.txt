@@ -1,7 +1,9 @@
-# TAWA: the drop bank's seven new builds (SONG › BUILD K1): ACID RISE, PITCH UP, BLACKOUT, TAPE STOP, HALF TIME,
-# TRIBE, NOISE, each built from HOME's DROP key (white key 16), its 4 bars to the drop: sound, no crash, the drop lands.
+# TAWA: the drop bank's styles (SONG › BUILD K1): AUTO, ROLL, ACID, STUTTER, FILTER, SILENCE, TAPE, each built from
+# HOME's DROP key (white key 16): from the next beat, on a line of two bars, a bar at least: at 175 BPM the drop 1.4 to
+# 4.1 s later; AUTO the acid's (it plays), the kick's own roll or the filter without it; the sound the same after it.
 #   app/build/host/tawa_host tests/scenarios/teuf_drops.txt app/build/scenarios
 wait 4200
+expect tf_auto 0
 wav teuf_drops.wav
 tap PLAY
 wait 500
@@ -11,18 +13,18 @@ wait 300
 turn SELECT 3 10
 wait 300
 expect tpage 4
-turn K1 5 10
 wait 200
-expect drop_style 6
+expect drop_style 0
 tap HOME
 wait 200
 peakreset
 key w15 down
 key w15 up
-wait 2500
+wait 1000
 expect building 1
-shot drop_acidrise.png
-wait 6000
+expect b_style 6
+shot drop_auto.png
+wait 3200
 expect building 0
 expect peak_db_min -40
 tap ENV
@@ -32,16 +34,77 @@ wait 300
 expect tpage 4
 turn K1 1 10
 wait 200
-expect drop_style 7
+expect drop_style 1
 tap HOME
 wait 200
 peakreset
 key w15 down
 key w15 up
-wait 2500
+wait 1000
 expect building 1
-shot drop_pitchup.png
-wait 6000
+expect b_style 1
+shot drop_roll.png
+wait 3200
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 6
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 1000
+expect building 1
+expect b_style 6
+shot drop_acid.png
+wait 3200
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 3
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 1000
+expect building 1
+expect b_style 3
+shot drop_stutter.png
+wait 3200
+expect building 0
+expect peak_db_min -40
+tap ENV
+wait 300
+turn SELECT 3 10
+wait 300
+expect tpage 4
+turn K1 1 10
+wait 200
+expect drop_style 4
+tap HOME
+wait 200
+peakreset
+key w15 down
+key w15 up
+wait 1000
+expect building 1
+expect b_style 4
+shot drop_filter.png
+wait 3200
 expect building 0
 expect peak_db_min -40
 tap ENV
@@ -57,10 +120,11 @@ wait 200
 peakreset
 key w15 down
 key w15 up
-wait 2500
+wait 1000
 expect building 1
-shot drop_blackout.png
-wait 6000
+expect b_style 8
+shot drop_silence.png
+wait 3200
 expect building 0
 expect peak_db_min -40
 tap ENV
@@ -76,76 +140,48 @@ wait 200
 peakreset
 key w15 down
 key w15 up
-wait 2500
+wait 1000
 expect building 1
+expect b_style 9
 shot drop_tape.png
-wait 6000
+wait 3200
 expect building 0
 expect peak_db_min -40
+turn K1 20 10
+expect tf_ta 0
+# (ACID off, ACID asked for: it stays off, a roll)
 tap ENV
 wait 300
 turn SELECT 3 10
-wait 300
-expect tpage 4
-turn K1 1 10
+turn K1 -4 10
 wait 200
-expect drop_style 10
+expect drop_style 6
+turn K1 -2 10
+expect drop_style 0
 tap HOME
-wait 200
-peakreset
+key w4 down
+key w4 up
+expect tf_flags 1
 key w15 down
 key w15 up
-wait 2500
-expect building 1
-shot drop_half.png
-wait 6000
-expect building 0
-expect peak_db_min -40
-tap ENV
-wait 300
-turn SELECT 3 10
-wait 300
-expect tpage 4
-turn K1 1 10
-wait 200
-expect drop_style 11
-tap HOME
-wait 200
-peakreset
+wait 1000
+expect b_style 1
+# (pressed again: the next bar line)
 key w15 down
 key w15 up
-wait 2500
-expect building 1
-shot drop_tribe.png
-wait 6000
+wait 1450
 expect building 0
-expect peak_db_min -40
-tap ENV
-wait 300
-turn SELECT 3 10
-wait 300
-expect tpage 4
-turn K1 1 10
-wait 200
-expect drop_style 12
-tap HOME
-wait 200
-peakreset
+expect tf_flags 1
+# (held: it goes on till it is let go, then the next bar line)
 key w15 down
-key w15 up
-wait 2500
+wait 9000
 expect building 1
-shot drop_noise.png
-wait 6000
+key w15 up
+wait 1450
 expect building 0
-expect peak_db_min -40
-tap ENV
-wait 300
-turn SELECT 3 10
-wait 300
-turn K1 1 10
+wait 3000
+expect building 0
+expect tf_ta 0
+wavstop
+tap PLAY
 wait 200
-expect drop_style 5
-turn K1 3 10
-wait 200
-expect drop_style 5

@@ -205,6 +205,7 @@ svg.pk rect{fill:var(--flesh)}
   <h1>TAWA sets</h1>
   <span class="sp"></span>
   <label class="chk" title="Le FM-1 prend le BPM enregistré avec le son"><input type="checkbox" id="usebpm" checked> BPM du son</label>
+  <label class="chk" title="Ce que tu as coupé sur le FM-1 (ACID, BASS, HATS, CLAP) reste coupé quand un son arrive. Décoché : ACID et BASS reviennent comme le son a été gardé."><input type="checkbox" id="keepoff" checked> Garder mes sons coupés</label>
   <span class="seg" role="group" aria-label="Quand le son arrive">
     <button id="m-bar" aria-pressed="true" title="Le son arrive à la prochaine barre de mesure">Barre suivante</button>
     <button id="m-drop" aria-pressed="false" title="Une montée, et le son arrive sur le drop">Au drop</button>
@@ -342,8 +343,9 @@ const COL = [null, "#cec658", "#e2ba6e", "#be6a58", "#8e3a24", "#924c68", "#562c
 const $ = (id) => document.getElementById(id);
 let db = load(), view = "all", selId = null, sortBy = null, mode = "bar", played = new Set(JSON.parse(sessionStorage.getItem("tawa-played") || "[]"));
 let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false, compatF = false, nowSig = "", trial = null, bankFor = null, proto = 1, auto = null, chain = null;
-/* the FM-1's drop styles (DS_*, by their number) */
-const DSN = ["SNARE", "KICK", "BOTH", "STUTTER", "SWEEP", "RANDOM", "ACID RISE", "PITCH UP", "BLACKOUT", "TAPE STOP", "HALF TIME", "TRIBE", "NOISE"];
+/* the FM-1's drop styles (DS_* + 1), in its order */
+const DSN = { 6: "AUTO", 2: "ROLL", 7: "ACID", 4: "STUTTER", 5: "FILTRE", 9: "SILENCE", 10: "TAPE" }, DSO = [6, 2, 7, 4, 5, 9, 10];
+const DSM = [0, 2, 2, 2, 4, 5, 6, 7, 7, 9, 10, 2, 2, 5];   /* (an older set's thirteen: the nearest) */
 
 function load() {
   try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.tracks)) { d.history = d.history || []; return d; } } catch (e) { /* a broken store: start again */ }
@@ -508,7 +510,7 @@ async function play(t, drop, x = {}) {
   try {
     const bpm = bpmOf(t);
     if (proto >= 4 && t.kit) await must(10, [(t.kit.d ? 1 : 0) | 2, ...(t.kit.d ? unhex(t.kit.d) : Array(KD).fill(0)), ...unhex(t.kit.k)]);   /* (held: in with it) */
-    if (proto >= 2) await must(7, [glide ? 2 : drop ? 1 : 0, bpm & 255, bpm >> 8, Math.min(255, n), glide ? o.gl || 4 : drop ? o.ds || 0 : 0, drop ? o.db || 0 : 0, ...unhex(t.t), ...nameBytes(t.name)]);
+    if (proto >= 2) await must(7, [(glide ? 2 : drop ? 1 : 0) | (proto >= 7 && !$("keepoff").checked ? 16 : 0), bpm & 255, bpm >> 8, Math.min(255, n), glide ? o.gl || 4 : drop ? DSM[o.ds || 0] : 0, drop ? o.db || 0 : 0, ...unhex(t.t), ...nameBytes(t.name)]);
     else await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
     if (proto >= 2) {                  /* its bar line, as the FM-1 counts it */
       setNow(await must(2));
@@ -635,8 +637,8 @@ async function scene(x) {
 async function editOpts(pl, t) {
   const d = $("idlg"), o = optOf(pl, t.id);
   $("i-h").textContent = t.name + " dans ce set";
-  $("i-ds").innerHTML = '<option value="0">Celui du FM-1</option>' + DSN.map((n, i) => `<option value="${i + 1}">${n}</option>`).join("");
-  $("i-how").value = o.how || ""; $("i-ds").value = o.ds || 0; $("i-db").value = o.db || 0; $("i-bars").value = o.bars || 0; $("i-gl").value = o.gl || 4;
+  $("i-ds").innerHTML = '<option value="0">Celui du FM-1</option>' + DSO.map((i) => `<option value="${i}">${DSN[i]}</option>`).join("");
+  $("i-how").value = o.how || ""; $("i-ds").value = DSM[o.ds || 0]; $("i-db").value = o.db || 0; $("i-bars").value = o.bars || 0; $("i-gl").value = o.gl || 4;
   d.returnValue = ""; d.showModal();
   await new Promise((ok) => (d.onclose = ok));
   if (d.returnValue !== "ok") return;
@@ -644,8 +646,8 @@ async function editOpts(pl, t) {
   pl.opts[t.id] = cleanOpt({ how: $("i-how").value, ds: $("i-ds").value, db: $("i-db").value, bars: $("i-bars").value, gl: $("i-gl").value });
   save(); draw();
 }
-const cleanOpt = (o) => ({ how: ["bar", "drop", "glide"].includes(o.how) ? o.how : "", ds: int(o.ds, 0, DSN.length, 0), db: int(o.db, 0, 5, 0), bars: int(o.bars, 0, 255, 0), gl: int(o.gl, 2, 16, 4) });
-const optText = (o) => [o.bars ? o.bars + " mes." : "", o.how === "glide" ? `≈ fondu ${o.gl || 4} m` : o.how === "drop" || o.ds || o.db ? "⚡ " + (o.ds ? DSN[o.ds - 1] : "drop") + (o.db ? " " + ["", "0", "1", "2", "4", "8"][o.db] + " m" : "") : o.how === "bar" ? "▶ barre" : ""].filter(Boolean).join(" · ");
+const cleanOpt = (o) => ({ how: ["bar", "drop", "glide"].includes(o.how) ? o.how : "", ds: DSM[int(o.ds, 0, 13, 0)], db: int(o.db, 0, 5, 0), bars: int(o.bars, 0, 255, 0), gl: int(o.gl, 2, 16, 4) });
+const optText = (o) => [o.bars ? o.bars + " mes." : "", o.how === "glide" ? `≈ fondu ${o.gl || 4} m` : o.how === "drop" || o.ds || o.db ? "⚡ " + (o.ds ? DSN[DSM[o.ds]] : "drop") + (o.db ? " " + ["", "0", "1", "2", "4", "8"][o.db] + " m" : "") : o.how === "bar" ? "▶ barre" : ""].filter(Boolean).join(" · ");
 $("f-prevl").hidden = true;   /* (the preview's box: only when a sound is captured) */
 $("f-kitl").hidden = true;
 function ask(title, v) {
@@ -1211,6 +1213,8 @@ $("newsmart").onclick = newSmart;
 document.querySelectorAll("#vars button[data-v]").forEach((x) => (x.onclick = () => vary(+x.dataset.v)));
 $("vkeep").onclick = keepTrial;
 $("usebpm").onchange = () => markLive();
+$("keepoff").checked = localStorage.getItem("tawa-keepoff") !== "0";
+$("keepoff").onchange = (e) => localStorage.setItem("tawa-keepoff", e.target.checked ? "1" : "0");
 COL.forEach((c, i) => { const l = document.createElement("label"); l.innerHTML = `<input type="radio" name="col" value="${i}"><span></span>`; l.title = i ? "Couleur " + i : "Sans couleur"; l.querySelector("span").style.background = c || "var(--b2)"; l.querySelector("input").setAttribute("aria-label", l.title); $("f-col").append(l); });
 /* the stage: on a phone beside the FM-1, the screen kept on */
 async function keepAwake() { try { if (navigator.wakeLock && !$("stage").hidden) wake = await navigator.wakeLock.request("screen"); } catch (e) { /* refused: the screen may sleep */ } }

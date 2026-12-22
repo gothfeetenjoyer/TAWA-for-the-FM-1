@@ -59,7 +59,7 @@ wait 600
 expect page 0
 key w0 down
 key w0 up
-wait 300
+wait 1500
 expect tf_nh 1
 # the saved track again: its SYNTH back
 tap HOME
@@ -67,7 +67,7 @@ wait 600
 expect page 1
 key w0 down
 key w0 up
-wait 800
+wait 1800
 expect syn_acut 12
 expect syn_bdrv -50
 expect syn_ldepth 40

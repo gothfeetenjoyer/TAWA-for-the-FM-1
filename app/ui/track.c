@@ -128,12 +128,12 @@ static void reset_do(uint32_t w)
 {
     if (w == RST_DROP) {
         set.drop_bars = 3u;
-        set.drop_after = 0u;
+        set.drop_after = DROP_SAME;
         set.drop_brk = 0u;
         set.drop_crash = 100u;
         set.drop_kick = 0u;
     } else if (w == RST_BUILD) {
-        set.drop_style = DS_SNARE;
+        set.drop_style = DS_AUTO;
         set.drop_sweep = 0u;
         set.drop_riser = 50u;
         set.drop_gap = 0u;
@@ -317,18 +317,22 @@ static void reset_do(uint32_t w)
     }
     changed();
 }
-static const char *const DS_NAME[DS_N] = {"SNARE ROLL", "KICK ROLL", "KICK+SNARE", "STUTTER", "SWEEP ONLY", "RANDOM",
-                                          "ACID RISE", "PITCH UP", "BLACKOUT", "TAPE STOP", "HALF TIME", "TRIBE",
-                                          "NOISE"};
-/* the order K1 turns them in: RANDOM last */
-static const uint8_t DS_ORD[DS_N] = {DS_SNARE, DS_KICK, DS_BOTH, DS_STUTTER, DS_SWEEP, DS_ACIDRISE, DS_PITCHUP,
-                                     DS_BLACKOUT, DS_TAPE, DS_HALF, DS_TRIBE, DS_NOISE, DS_RANDOM};
+/* the styles, in the order K1 turns them; the thirteen of before (an older save's, a PC's set's) go to the nearest */
+#define DS_LIST 7u
+static const uint8_t DS_ORD[DS_LIST] = {DS_AUTO, DS_ROLL, DS_ACID, DS_STUTTER, DS_FILTER, DS_SILENCE, DS_TAPE};
+static const char *const DS_NAME[DS_LIST] = {"AUTO", "ROLL", "ACID", "STUTTER", "FILTER", "SILENCE", "TAPE"};
+static uint32_t ds_of(uint32_t v)
+{
+    static const uint8_t M[DS_N] = {DS_AUTO, DS_ROLL, DS_ROLL, DS_STUTTER, DS_FILTER, DS_AUTO, DS_ACID, DS_ACID,
+                                    DS_SILENCE, DS_TAPE, DS_ROLL, DS_ROLL, DS_FILTER};
+    return M[v % DS_N];
+}
 static uint32_t ds_pos(uint32_t v)
 {
     uint32_t i;
-    for (i = 0; i < DS_N && DS_ORD[i] != v; i++)
+    for (i = 0; DS_ORD[i] != ds_of(v); i++)
         ;
-    return i < DS_N ? i : 0u;
+    return i;
 }
 static const char *const SWEEP_NAME[4] = {"HIGH-PASS", "LOW-PASS", "NONE", "RANDOM"};
 static uint32_t drop_rng = 0x2545F491u;
@@ -447,7 +451,8 @@ static int trk_pat_from(const track_t *t, uint32_t i, int wrap)   /* the first p
  * next bar */
 static uint8_t drop_kick_want, drop_kick_back;   /* LOAF BREAKER: the build's kick (+ 1, 0: the one playing), and the
                                           * one to come back at the drop (+ 1) */
-static void drop_start_k(uint32_t to, int item);
+static void drop_start_k(uint32_t to, int item, int hand);
+static void tf_build(void);              /* (teuf.c) */
 static uint8_t b_stut;                   /* (0.9.26, FLEXOR: this build's STUTTER, a track's DROP item's K3: the break
                                           * rolled over the BUILD's style; kept in the item's break byte, a DROP's unused:
                                           * bit 0; bits 1-2 its K4, what the GAP keeps, b_gapm) */
@@ -461,8 +466,23 @@ static void drop_kick_text(char *t)      /* (DROP's PRESETS: SAME, KICK n) */
         int_text((int32_t)set.drop_kick, t + 5);
     }
 }
-static void drop_start(uint32_t to) { drop_start_k(to, -1); }
-static void drop_start_k(uint32_t to, int item)   /* item: a track's DROP item (its kick), -1 none (DROP's PRESETS) */
+/* the drums of the pattern dropped into, for the render (the drop's first step) */
+static void drums_next_put(const pat_t *p)
+{
+    uint32_t d, b;
+    for (d = 0; d < NDRUMS; d++)
+        for (b = 0; b < 4u; b++)
+            drum_next[d][b] = (uint16_t)drum_bar(p, d, b % drum_bars(p, d));
+    drum_next_ok = 1u;
+}
+static void drums_next_out(void)         /* (as they are now: changed since the build began) */
+{
+    if (drop_to < NPAT)
+        drums_next_put(&pats.p[drop_to]);
+}
+/* item: a track's DROP item (its kick), -1 none (DROP's PRESETS); hand: a drop by hand, from the next beat to the next
+ * line of 2 bars (1; BUILD's bars when fewer) or of BUILD's bars (2); 0: from the next bar line, BUILD's bars whole */
+static void drop_start_k(uint32_t to, int item, int hand)
 {
     if (!playing_now()) {
         app_say("DROP", "PLAY FIRST");
@@ -470,7 +490,6 @@ static void drop_start_k(uint32_t to, int item)   /* item: a track's DROP item (
     }
     if (build_p < 0.0f && !build_wait) {
         const pat_t *p;
-        uint32_t d, b;
         char t[8] = "> P";
         if (item >= 0 && trk_dropn_of(set.trk, (uint32_t)item))   /* (0.9.58: a DROP item's own drop, selected as it
                                           * builds, as an item's kick) */
@@ -503,28 +522,23 @@ static void drop_start_k(uint32_t to, int item)   /* item: a track's DROP item (
             dx_tg = (uint8_t)(ui.drop_pat / NPAT);
             dx_ts = (uint8_t)sl;
         }
-        for (d = 0; d < NDRUMS; d++)
-            for (b = 0; b < 4u; b++)
-                drum_next[d][b] = (uint16_t)drum_bar(p, d, b % drum_bars(p, d));
+        drums_next_put(p);
         dx_tp = 0;
-        drum_next_ok = 1u;
         build_bars = DROP_BARS[set.drop_bars % 5u];
+        if (hand == 1 && build_bars > 2u)
+            build_bars = 2u;
+        build_grid = hand ? build_bars : 0u;
+        build_hold = 0u;
         drop_gain = (float)set.drop_crash * 0.01f;
-        b_style = (uint8_t)(set.drop_style < DS_N && set.drop_style != DS_RANDOM ? set.drop_style
-                            : DS_ORD[drop_rand(DS_N - 1u)]);   /* (BUILD; RANDOM: any but itself) */
+        b_style = (uint8_t)(b_stut ? DS_STUTTER : ds_of(set.drop_style));
         b_sweep = (uint8_t)(set.drop_sweep < 3u ? set.drop_sweep : drop_rand(3u));
         b_riser = (float)(set.drop_riser > 100u ? 100u : set.drop_riser) * 0.02f;
         b_gap = DROP_GAP[set.drop_gap % 5u];
-        if (b_style == DS_BLACKOUT)      /* (TAWA: BLACKOUT, its last bar silent) */
-            b_gap = 16u;
-        else if (b_style == DS_NOISE) {  /* (NOISE: the riser loud, the mix high-passed under it) */
-            b_riser = b_riser > 1.0f ? 2.5f * b_riser : 2.5f;
-            b_sweep = 0u;
-        }
+        tf_build();
         ui.build_said = plat_ms();
         ui.drop_early = ui.drop_asked = 0u;
         int_text((int32_t)ui.drop_pat + 1, t + 3);
-        app_say(build_bars ? "BUILD NEXT BAR" : "DROP AT BAR END", t);
+        app_say(!build_bars ? "DROP AT BAR END" : hand ? "BUILD" : "BUILD NEXT BAR", t);
     } else if (build_p >= 0.0f) {
         app_say("DROP", "NEXT BAR");
         ui.drop_early = 1u;
@@ -533,19 +547,19 @@ static void drop_start_k(uint32_t to, int item)   /* item: a track's DROP item (
     build_n++;
 }
 /* SEL clicked three times: the drop, into DROP's AFTER (a track playing: its next pattern, the track on from it) */
-static void build_click(void)
+static void build_click(int hand)       /* (hand: drop_start_k's) */
 {
     if (ui.trk_on && build_p < 0.0f && !build_wait) {
         const track_t *t = trk_now();
         int i = trk_pat_from(t, ui.trk_pos + 1u, t->end == 0u);
         if (i >= 0) {
             ui.trk_drop = (uint8_t)i;
-            drop_start((uint32_t)t->it[i] - 1u);
+            drop_start_k((uint32_t)t->it[i] - 1u, -1, hand);
             return;
         }
     }
-    drop_start(set.drop_after == DROP_SAME ? pat_cur() : set.drop_after ? (set.drop_after - 1u) % NPAT_ALL
-               : (pat_cur() + 1u) % NPAT_ALL);   /* (0.9.55, FLEXOR: SAME, the pattern playing again) */
+    drop_start_k(set.drop_after == DROP_SAME ? pat_cur() : set.drop_after ? (set.drop_after - 1u) % NPAT_ALL
+               : (pat_cur() + 1u) % NPAT_ALL, -1, hand);   /* (0.9.55, FLEXOR: SAME, the pattern playing again) */
 }
 
 /* PLAY: the track from its first item (TRK_FROM; a DROP there: the pattern after it), from bar 1; HOME (home: 0, from
@@ -622,7 +636,7 @@ static void track_next(void)
         }
         ui.trk_drop = (uint8_t)j;
         ui.trk_pos = (uint8_t)i;
-        drop_start_k((uint32_t)t->it[j] - 1u, (int)i);
+        drop_start_k((uint32_t)t->it[j] - 1u, (int)i, 0);
         return;
     }
     ui.trk_pos = (uint8_t)i;
@@ -1319,7 +1333,7 @@ static void track_value(int i, char *t)
     }
     if (ui.tpage == 4u) {                /* BUILD: its style, its filter, its noise, the gap before the drop */
         if (i == 0)
-            text_cat(t, DS_NAME[set.drop_style % DS_N]);
+            text_cat(t, DS_NAME[ds_pos(set.drop_style)]);
         else if (i == 1)
             text_cat(t, SWEEP_NAME[set.drop_sweep & 3u]);
         else if (i == 2) {
@@ -1330,7 +1344,7 @@ static void track_value(int i, char *t)
                 text_cat(t, "%");
             }
         } else {
-            static const char *const G[5] = {"NONE", "1/16", "1/8", "1 BEAT", "1/2 BAR"};
+            static const char *const G[5] = {"AUTO", "1/16", "1/8", "1 BEAT", "1/2 BAR"};
             text_cat(t, G[set.drop_gap % 5u]);
         }
         return;
@@ -1481,7 +1495,7 @@ static void track_turn(int i, int32_t d)
     }
     if (ui.tpage == 4u) {                /* BUILD */
         if (i == 0)
-            set.drop_style = DS_ORD[clamp((int32_t)ds_pos(set.drop_style) + dir, 0, DS_N - 1)];
+            set.drop_style = DS_ORD[clamp((int32_t)ds_pos(set.drop_style) + dir, 0, DS_LIST - 1)];
         else if (i == 1)
             set.drop_sweep = (uint8_t)clamp((int32_t)set.drop_sweep + dir, 0, 3);
         else if (i == 2)
@@ -1594,11 +1608,6 @@ static void track_turn(int i, int32_t d)
             *trk_brk(c) = (uint8_t)((*trk_brk(c) & ~6u) |
                                     (uint32_t)clamp((int32_t)(*trk_brk(c) >> 1 & 3u) + dir, 0, 3) << 1);   /* (its drop kept) */
             set_dirty = 1u;
-            if (!set.drop_gap) {
-                app_say("NO GAP YET", "SONG > BUILD: K4 GAP");
-                ui.redraw |= RG_BLOCKS | RG_FOOT;
-                return;
-            }
         } else {                         /* (LOAF BREAKER: K4 the item's break; the END on PLAY's K3) */
             if (!trk_is_pat(t, c))
                 return;
@@ -1838,8 +1847,6 @@ static void track_picture(int32_t top)
                                           * its style, what comes after) */
         for (i = 0; i < NDROPS; i++) {
             uint8_t m[DM_N];
-            static const char *const DS_SHORT[DS_N] = {"SNARE", "KICK", "KICK+SN", "STUTTER", "SWEEP", "RANDOM", "ACID UP",
-                                                       "PITCH UP", "BLACKOUT", "TAPE", "HALF", "TRIBE", "NOISE"};
             int32_t x = 4 + (int32_t)(i % 4u) * 58, y = 2 + (int32_t)(i / 4u) * 56;
             int on = i == drop_sel();
             uint32_t bars;
@@ -1859,7 +1866,7 @@ static void track_picture(int32_t top)
             } else
                 text_cat(s, "NO BUILD");
             cv_text(x + 3, y + 15, &FONT_XS, s, on ? C_BLACK : C_GRAY);
-            cv_text(x + 3, y + 26, &FONT_XS, DS_SHORT[m[5] % DS_N], on ? C_BLACK : C_GRAY);
+            cv_text(x + 3, y + 26, &FONT_XS, DS_NAME[ds_pos(m[5])], on ? C_BLACK : C_GRAY);
             s[0] = 0;
             text_cat(s, "> ");
             if (m[1] == DROP_SAME)
@@ -1891,12 +1898,12 @@ static void track_picture(int32_t top)
             track_value((int)i, s);
             cv_text(10, y + 11, &FONT_B, s, C_WHITE);
         }
-        cv_text(134, 12, &FONT_XS, "RANDOM: EACH", C_HI);
-        cv_text(134, 24, &FONT_XS, "BUILD PICKS ITS", C_HI);
-        cv_text(134, 36, &FONT_XS, "OWN STYLE, SWEEP", C_HI);
-        cv_text(134, 60, &FONT_XS, "STUTTER: THE", C_GRAY);
-        cv_text(134, 72, &FONT_XS, "BREAK ROLLS INTO", C_GRAY);
-        cv_text(134, 84, &FONT_XS, "THE DROP", C_GRAY);
+        cv_text(134, 12, &FONT_XS, "AUTO: THE STYLE", C_HI);
+        cv_text(134, 24, &FONT_XS, "THAT FITS WHAT", C_HI);
+        cv_text(134, 36, &FONT_XS, "PLAYS", C_HI);
+        cv_text(134, 60, &FONT_XS, "GAP ON AUTO:", C_GRAY);
+        cv_text(134, 72, &FONT_XS, "LONGER WHEN THE", C_GRAY);
+        cv_text(134, 84, &FONT_XS, "ENERGY IS LOW", C_GRAY);
         cv_text(134, 104, &FONT_XS, "PRESETS: TEMPO RISE", C_GRAY);   /* (TEST) */
         s[0] = 0;
         if (!set.drop_accel)
@@ -1911,7 +1918,7 @@ static void track_picture(int32_t top)
         return;
     }
     if (ui.tpage == 2u) {
-        static const char *const N[4] = {"BUILD", "AFTER DROP", "DROP SYNTH", "CRASH"};
+        static const char *const N[4] = {"AUTO'S BUILD", "AFTER DROP", "DROP SYNTH", "CRASH"};
         for (i = 0; i < 4u; i++) {
             int32_t y = 6 + (int32_t)i * 34;
             cv_text(10, y, &FONT_XS, N[i], C_GRAY);
@@ -1919,11 +1926,11 @@ static void track_picture(int32_t top)
             cv_text(10, y + 11, &FONT_B, s, C_WHITE);
             cv_rect(120, y + 6, 1, 20, C_LINE);
         }
-        cv_text(132, 12, &FONT_XS, "SEL + ENV: THE DROP", C_HI);
-        cv_text(132, 26, &FONT_XS, "FROM THE NEXT BAR", C_GRAY);
-        cv_text(132, 46, &FONT_XS, "NONE: THE BAR", C_GRAY);
-        cv_text(132, 58, &FONT_XS, "PLAYING ENDS IN IT", C_GRAY);
-        cv_text(132, 78, &FONT_XS, "SEL + ENV BUILDING:", C_GRAY);
+        cv_text(132, 12, &FONT_XS, "DROP KEY: AT ONCE,", C_HI);
+        cv_text(132, 26, &FONT_XS, "1 TO 3 BARS", C_GRAY);
+        cv_text(132, 46, &FONT_XS, "HELD: IT BUILDS", C_GRAY);
+        cv_text(132, 58, &FONT_XS, "TILL YOU LET GO", C_GRAY);
+        cv_text(132, 78, &FONT_XS, "AGAIN, BUILDING:", C_GRAY);
         cv_text(132, 90, &FONT_XS, "THE DROP NEXT BAR", C_GRAY);
         cv_text(132, 110, &FONT_XS, "PRESETS: BUILD KICK", C_GRAY);   /* (LOAF BREAKER) */
         s[0] = 0;

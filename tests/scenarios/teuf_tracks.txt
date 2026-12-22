@@ -59,7 +59,7 @@ key w3 down
 key w3 up
 wait 500
 expect tf_favs 24585
-turn K4 2 10
+turn K4 4 10
 expect tf_auto 4
 peakreset
 tap PLAY

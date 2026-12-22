@@ -14,7 +14,7 @@ automatique fait monter et tomber des drops. Toi, tu tournes quatre potards et t
 3. **K1 ENERGY** : de maigre à plein (la basse passe d'offbeat à gallop à des doubles croches qui roulent, les
    charleys et les claps suivent).
 4. **K2 ACID** : la 303 d'étouffée à hurlante.
-5. **Touche blanche 16, DROP** : une montée dès la mesure suivante, puis le drop.
+5. **Touche blanche 16, DROP** : une montée dès le temps suivant, puis le drop.
 6. **Touche blanche 1, NEW TRACK** : un nouveau morceau à la prochaine barre de mesure.
 
 ## HOME : trois pages
@@ -82,7 +82,7 @@ gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page 
 | 11 | SLIDE | tenue : chaque note glisse dans la suivante, sans perdre de niveau |
 | 12 | FILL | tenue : roulement de caisse claire et de charleys ; relâchée, la batterie revient comme avant |
 | 13 | ECHO | tenue : l'écho dub |
-| 14 | LOCK | allumée : la musique figée (pas de variation, pas de nouvelle section au drop) |
+| 14 | LOCK | allumée : la musique figée (pas de variation) |
 | 15 | BREAKDOWN | tenue : kick et basse coupés, l'acid et les charleys restent |
 | 16 | DROP | la montée, puis le drop |
 
@@ -92,22 +92,36 @@ coupés tant que tenue).
 
 ## Les drops
 
-Dans **SONG** (la page des morceaux) : onglet **BUILD**, K1 choisit le style de la montée ; **DROP BANK** garde
-seize drops tout prêts. Les styles :
+La touche **DROP** (touche blanche 16, ou SEL + ENV) :
+
+| Geste | |
+| --- | --- |
+| un appui | la montée part au temps suivant, le drop tombe sur un groupe de 2 mesures (1,4 à 4,1 s à 175 BPM) |
+| touche tenue | la montée continue tant que tu tiens, le drop tombe à la mesure d'après |
+| un deuxième appui pendant la montée | le drop tombe à la mesure suivante |
+
+Après le drop, c'est le même son qui revient : l'acid, la basse et la batterie ne changent que si tu le demandes (une
+touche NEW, un autre son). Aucun drop ne part tout seul tant qu'AUTO DROP est sur OFF, son réglage de départ.
+
+La montée se fait avec ce qui joue : le roulement part du rythme de ton kick, l'acid s'ouvre sur son propre riff (coupé,
+il reste coupé), le souffle qui monte finit sur la tonalité du son, et l'énergie règle la densité du roulement et la
+longueur du silence avant le drop.
+
+Dans **SONG** : onglet **BUILD**, K1 choisit le style de la montée ; **DROP BANK** garde huit drops ; **DROP** K1 la
+longueur des montées d'AUTO DROP et des sets (2, 4 ou 8 mesures...).
 
 | Style | |
 | --- | --- |
-| SNARE ROLL, KICK ROLL, KICK+SNARE | le roulement classique, de caisse claire, de kick, ou les deux |
-| STUTTER | la batterie qui bégaie |
-| SWEEP ONLY | juste le filtre qui monte, la batterie continue |
-| ACID RISE | l'acid qui s'ouvre jusqu'au bout, SQUELCH sur la fin |
-| PITCH UP | la basse et l'acid montent d'une octave en accélérant |
-| BLACKOUT | tout coupé avant le drop, un silence d'une mesure |
-| TAPE STOP | la bande qui ralentit et s'arrête sur la dernière mesure |
-| HALF TIME | la batterie à mi-vitesse |
-| TRIBE | un roulement tribal 3-3-2, puis doubles, puis triples croches |
-| NOISE | un mur de bruit qui monte, l'acid coupée |
-| RANDOM | un style au hasard à chaque drop |
+| AUTO | celui qui va avec le son : ACID si l'acid joue, ROLL si l'énergie est haute, FILTER sinon |
+| ROLL | la caisse claire roule et se resserre ; si CLAP est coupée, c'est le kick qui roule |
+| ACID | l'acid s'ouvre puis monte d'une octave |
+| STUTTER | tout bégaie, de plus en plus court |
+| FILTER | tout joue, le filtre et le souffle montent |
+| SILENCE | une coupure nette avant le drop |
+| TAPE | la bande ralentit et s'arrête |
+
+La page SONG commence vide. PLAY sur cette page joue ton morceau si tu en as écrit un ; si la musique joue déjà, PLAY
+l'arrête, comme partout.
 
 ## La batterie et SEQ
 
@@ -134,6 +148,9 @@ veux.
    de mesure, **Au drop** (`D`) lance une montée et le fait arriver sur le drop. Le son suivant de la playlist est
    prêt tout seul ; ceux déjà joués sont cochés. Le nom du son s'affiche en haut de HOME sur le FM-1.
 5. **BPM du son** : coché, le FM-1 prend le BPM enregistré avec le son ; décoché, il garde le sien.
+   **Garder mes sons coupés** (coché au départ) : ce que tu as coupé avec ACID, BASS, HATS ou CLAP reste coupé quand un
+   son arrive, et ce qui joue continue de jouer. Tu rallumes toi-même. Décoché, ACID et BASS reviennent comme le son a
+   été gardé.
 6. **Touches du FM-1** : les 15 touches de GENERATOR. Mets-y un son, ou garde ceux qui n'ont pas de nom. La page dit
    quelle banque de playlist y est (voir 15).
 7. Tout est gardé dans le navigateur : **Exporter** de temps en temps (un fichier), **Importer** pour le remettre ou
@@ -165,7 +182,7 @@ veux.
     et tirent une autre prise, envoyée à la barre suivante pour l'écouter (comme NEW ACID, NEW BASS et NEW DRUMS sur
     le FM-1). **Garder la variante** l'ajoute comme un nouveau son, juste après l'original.
 17. **Réglages d'un son dans un set** (⚙ sur une ligne de playlist) : comment il arrive (à la barre suivante ou au
-    drop), le style de son drop (TAPE STOP, ACID RISE…) et la longueur de sa montée, et sa **durée** en mesures. Le drop
+    drop), le style de son drop (TAPE, ACID…) et la longueur de sa montée, et sa **durée** en mesures. Le drop
     et la montée ne servent qu'à ce son : les réglages de DROP sur le FM-1 ne changent pas.
 18. **Enchaînement auto** (en haut d'une playlist) : chaque son part tout seul quand le précédent a fait sa durée.
     C'est le FM-1 qui compte les mesures, donc rien ne se décale même si le téléphone se met en veille. La page affiche

@@ -4,6 +4,24 @@
 wait 250
 shot x_glitch.png
 wait 4000
+# (its track written first: P1 x4, P2 x4, a DROP, P3 x7: every track starts empty)
+tap ENV
+wait 300
+turn K2 1 10
+turn K3 3 10
+turn ALGO 1 10
+turn K2 2 10
+turn K3 3 10
+turn ALGO 1 10
+turn K2 1 10
+turn K2 -1 10
+turn ALGO 1 10
+turn K2 3 10
+turn K3 6 10
+turn ALGO -9 10
+wait 800
+tap HOME
+wait 300
 tap PLAY
 wait 400
 tap ARP

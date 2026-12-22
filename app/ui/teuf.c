@@ -6,7 +6,7 @@
 #define TFS_TAG 0x7Eu
 #define TFF_ACID_OFF 1u                  /* set2.tf[TS_FLAGS]: the acid switched off, */
 #define TFF_BASS_OFF 2u                  /* the bass, */
-#define TFF_LOCK 4u                      /* the music held as it is: no variation, no new section at a drop */
+#define TFF_LOCK 4u                      /* the music held as it is: no variation, no new track at PARTY's drops */
 /* AUTO DROP: off, every 32, 64, 128 bars; PARTY: every 64, every other drop a new track, a new track at power on */
 #define TF_PARTY 4u
 #define TF_FAV 0xA5u
@@ -34,12 +34,15 @@ static struct {
     uint8_t dpat;
     uint8_t kh_was, dub_was;             /* (BREAKDOWN, ECHO pressed: the kicks already quiet (KIL), the DUB already on:
                                           * left so at their release) */
-    uint8_t drop_seen, pat_seen, gen_due, drums_due, sect_sent, ok, autos;
+    uint8_t drop_seen, pat_seen, gen_due, drums_due, ok, autos;
+    uint8_t late;                        /* (a drop: its pattern not in yet) */
+    uint8_t edge;                        /* (the bar line at hand: 1 looked at, 2 the sound for it sent, tf_set_next) */
     uint8_t nh, fav_k, fav_dirty;        /* (the tracks before, hist[0] the last; GENERATOR's key down + 1; a track
                                           * saved, to the store once stopped) */
     uint8_t fav_done, fav_skip, tap_k;   /* (its 2 s hold done; a double click's second release to pass; a click
                                           * waiting to be no double click, key + 1) */
     uint32_t fav_t, tap_t;
+    uint32_t drop_t;                     /* DROP's key pressed: when */
     uint8_t hist[4][16];
     int8_t shist[4][SY_N];               /* (their SYNTH pages) */
     uint32_t ks_seen;                    /* (the sampled kick sent: its number, the key) */
@@ -50,9 +53,14 @@ static struct {
     struct {                             /* the next track (tf_pick): 0 none, 1 drawn, 2 its patterns sent (tf_take), in
                                           * on the drop (tf_land) */
         uint8_t on, e, a, b, m, groove, root, acid_off, kind;
+        uint8_t bar;                     /* (NEW TRACK: in on the next bar line, no drop to wait for) */
         uint16_t seed;
         int8_t syn[SY_N];                /* (TAWA: its SYNTH page, drawn too) */
     } nx;
+    struct {                             /* (a saved track, BACK's, for the next bar line: tf_recall) */
+        uint8_t on, keep, k[16];
+        int8_t ks[SY_N];
+    } sv;
     struct {                             /* (TAWA: a track from the PC's set page, main.c set_sysex: 1 waiting for the
                                           * DROP it asked for, 2 for its bar line (at), 3 for the bar its build starts in so
                                           * that the drop lands on at; its tempo (0: kept); its name, shown while its seed
@@ -61,6 +69,7 @@ static struct {
         int8_t ks[SY_N];
         uint16_t bpm, seed, at;
         uint8_t ds, db;
+        uint8_t own;                     /* (its own ACID and BASS switches; 0: the player's stay as they are) */
         char name[17];
     } pc;
     uint16_t barn;                       /* (TAWA: the bar lines crossed since PLAY: the PC's clock) */
@@ -93,7 +102,7 @@ static void tf_defaults(void)
     t[TS_FLAGS] = 0u;
     t[TS_SEED0] = 0xEAu;                 /* (seed 2026: every new TEUF starts on the same track) */
     t[TS_SEED1] = 0x07u;
-    t[TS_AUTO] = 2u;                     /* (64 BARS; PARTY: K4 once, SAVE) */
+    t[TS_AUTO] = 0u;                     /* (no drop but the player's) */
     t[TS_TA] = t[TS_TB] = t[TS_TD] = 0u;
     t[TS_KIND] = 0u;
     memset(set2.syn, 0, sizeof set2.syn);
@@ -368,6 +377,8 @@ static void tf_pick(void)
         tg.nx.syn[SY_LSHAPE] = (int8_t)tf_in(0u, TFL_N - 1u);
     }
     tg.nx.on = 1u;
+    tg.nx.bar = 0u;
+    tg.sv.on = 0u;
     tg.pc.on = 0u;                       /* (TAWA: NEW TRACK instead of the PC's waiting) */
 }
 static void tf_hist_push(void)          /* (the track playing, kept for BACK) */
@@ -428,6 +439,19 @@ static void tf_put(const uint8_t *k, const int8_t *ks, int keep)   /* a track ba
     tg.nx.on = 2u;                       /* (its key on the bar line, or at once stopped: tf_poll) */
     set_dirty = 1u;
 }
+static void tf_recall(const uint8_t *k, const int8_t *ks, int keep)   /* (a saved track, BACK: in on the next bar line,
+                                          * all of it together; stopped, at once) */
+{
+    if (!playing_now()) {
+        tf_put(k, ks, keep);
+        return;
+    }
+    memcpy(tg.sv.k, k, sizeof tg.sv.k);
+    memcpy(tg.sv.ks, ks, sizeof tg.sv.ks);
+    tg.sv.keep = (uint8_t)keep;
+    tg.sv.on = 1u;
+    tg.nx.on = 0u;
+}
 /* TAWA: a track from the PC (main.c set_sysex), made safe whatever the file it came from held */
 static void tf_sane(uint8_t *k, int8_t *ks)
 {
@@ -445,12 +469,17 @@ static void tf_sane(uint8_t *k, int8_t *ks)
     ks[SY_LDEST] = (int8_t)((uint8_t)ks[SY_LDEST] % TFD_N);
     ks[SY_LSHAPE] = (int8_t)((uint8_t)ks[SY_LSHAPE] % TFL_N);
 }
-static void tf_pc_go(void)               /* (the PC's track in: as a saved one, with its tempo) */
+static void tf_pc_go(void)               /* (the PC's track in: as a saved one, with its tempo; what the player switched
+                                          * off, ACID or BASS, stays off, what plays stays on; HATS and CLAP are no
+                                          * track's: they stay by themselves) */
 {
+    uint8_t mine = set2.tf[TS_FLAGS] & (TFF_ACID_OFF | TFF_BASS_OFF);
     tg.pc.on = 0u;
     tg.kit.due = tg.kit.pc;              /* (its drums and kick: in with its drums, tf_drums_due) */
     tg.kit.pc = 0u;
     tf_put(tg.pc.k, tg.pc.ks, 1);
+    if (!tg.pc.own)
+        set2.tf[TS_FLAGS] = (uint8_t)((set2.tf[TS_FLAGS] & ~(TFF_ACID_OFF | TFF_BASS_OFF)) | mine);
     if (tg.pc.bpm && !ext_active()) {
         set.tempo_x10 = tg.pc.bpm;
         changed();
@@ -460,14 +489,15 @@ static uint32_t tf_pc_bb(void)          /* (the PC's track's build, bars) */
 {
     return DROP_BARS[(tg.pc.db ? tg.pc.db - 1u : set.drop_bars) % 5u];
 }
-static void tf_pc_build(void)            /* (its build, in its own style and length: DROP's own kept) */
+static void tf_pc_build(int exact)       /* (its build, in its own style and length: DROP's own kept; exact: from the next
+                                          * bar line, its bars whole; else as a drop by hand) */
 {
     uint8_t s = set.drop_style, b = set.drop_bars;
     if (tg.pc.ds)
         set.drop_style = (uint8_t)(tg.pc.ds - 1u);
     if (tg.pc.db)
         set.drop_bars = (uint8_t)(tg.pc.db - 1u);
-    build_click();
+    build_click(exact ? 0 : tg.pc.db ? 2 : 1);
     set.drop_style = s;
     set.drop_bars = b;
 }
@@ -475,18 +505,16 @@ static int32_t tf_pc_left(void)          /* (the bar lines before it's in: its o
 {
     if (tg.pc.on == 1u)
         return build_p >= 0.0f ? (int32_t)((1.0f - build_p) * (float)build_len / 16.0f + 0.999f)
-               : build_wait ? (int32_t)build_bars + 1 : 0;
+               : build_wait ? (build_grid ? build_left() : (int32_t)build_bars + 1) : 0;
     return tg.pc.on ? (int16_t)(uint16_t)(tg.pc.at - tg.barn) : 0;
 }
-static void tf_pc_due(void)              /* (the bar line before its own: in; or the bar its build must start in) */
+static void tf_pc_due(void)              /* (a bar line: the bar its build must start in?) */
 {
     int32_t l = tf_pc_left();
-    if (tg.pc.on == 2u && l <= 1)
-        tf_pc_go();
-    else if (tg.pc.on == 3u && l <= (int32_t)tf_pc_bb() + 1) {
+    if (tg.pc.on == 3u && l <= (int32_t)tf_pc_bb() + 1) {
         tg.pc.on = 1u;                   /* (a build already on: the PC's on its drop) */
         if (build_p < 0.0f && !build_wait)
-            tf_pc_build();
+            tf_pc_build(1);
     }
 }
 static void tf_glide(const brk_status_t *st, int bar)   /* (every pass while one is armed; bar: a bar line crossed) */
@@ -538,7 +566,7 @@ static void tf_fav_click(uint32_t i)      /* (a click, no double: a kept track p
 {
     uint8_t *f = set2.fav[i % 15u];
     if (f[TS_TAG] == TF_FAV) {
-        tf_put(f, set2.sfav[i % 15u], 1);
+        tf_recall(f, set2.sfav[i % 15u], 1);
         app_say("SAVED TRACK", tf_comp_of(f) ? tf_comp_of(f)->name : TF_KEY_NAME[f[TS_ROOT] % 12u]);
         return;
     }
@@ -566,7 +594,7 @@ static void tf_fav_key(uint32_t i, int down)   /* GENERATOR: white keys 1-15 the
                 memcpy(tg.shist[h], tg.shist[h + 1u], sizeof tg.shist[0]);
             }
             tg.nh--;
-            tf_put(k, ks, 0);
+            tf_recall(k, ks, 0);
             app_say("BACK", "THE TRACK BEFORE");
         } else if (down)
             app_say("BACK", "NOTHING BEFORE");
@@ -623,10 +651,26 @@ static void tf_fav_poll(uint32_t now)    /* (the 2 s hold, the click let wait) *
     }
 }
 
+/* a build begins (drop_start_k): AUTO's style from what plays, the roll's density and the silence before the drop from
+ * its energy, the riser's note its key (the next track's, when it waits for this drop) */
+static void tf_build(void)
+{
+    uint32_t e = set2.tf[TS_ENERGY], root = (tg.pc.on == 1u || tg.pc.on == 3u ? tg.pc.k[TS_ROOT] : set2.tf[TS_ROOT]) % 12u;
+    int acid = !(set2.tf[TS_FLAGS] & TFF_ACID_OFF);
+    b_dens = e < 40u ? 0u : e < 70u ? 1u : 2u;
+    if (b_style == DS_AUTO)
+        b_style = acid ? DS_ACID : b_dens == 2u ? DS_ROLL : DS_FILTER;
+    else if (b_style == DS_ACID && !acid)   /* (switched off: it stays off) */
+        b_style = DS_ROLL;
+    if (!b_gap)                          /* (GAP on AUTO) */
+        b_gap = b_style == DS_SILENCE ? (uint8_t)(12u - 4u * b_dens) : b_style == DS_TAPE ? 0u : (uint8_t)(4u >> b_dens);
+    b_tone = 1760.0f * brk_exp2f((float)root * (1.0f / 12.0f)) / (float)BRK_SR;
+}
 /* the sound to the engine, every pass: the knobs, the switches, the tweaks held; the acid's filter drifting slowly
  * over 32 bars by the mutation (the small things that move), the bass out while a build rises */
-static void tf_push(const brk_status_t *st)
+static void tf_push(const brk_status_t *st, int line)   /* line: for the bar line at hand, past the build */
 {
+    int bu = build_p >= 0.0f && !(line && drop_soon);
     tf_sound_t s = {0};
     uint32_t f = set2.tf[TS_FLAGS];
     float ph = st->playing && st->pat_pos != 0xFFFFu ? (float)(st->pat_pos % 512u) * (1.0f / 512.0f) : 0.0f;
@@ -637,7 +681,7 @@ static void tf_push(const brk_status_t *st)
     s.level[TF_ACID] = 1.0f;
     s.root = (int8_t)(set2.tf[TS_ROOT] % 12u);
     s.mute = (uint8_t)((f & TFF_ACID_OFF ? 1u << TF_ACID : 0u) |
-                       (f & TFF_BASS_OFF || tg.held >> TW_BREAK & 1u || build_p >= 0.0f ? 1u << TF_BASS : 0u));
+                       (f & TFF_BASS_OFF || tg.held >> TW_BREAK & 1u || (bu && (b_style == DS_ROLL || b_style == DS_ACID)) ? 1u << TF_BASS : 0u));
     s.hold = (uint8_t)((tg.held >> TW_OCT & 1u ? TF_HOLD_OCT : 0u) | (tg.held >> TW_SQUELCH & 1u ? TF_HOLD_SQUELCH : 0u) |
                        (tg.held >> TW_SLIDE & 1u ? TF_HOLD_SLIDE : 0u));
     s.rsv = 0u;
@@ -651,15 +695,12 @@ static void tf_push(const brk_status_t *st)
         s.lshape = (uint8_t)((uint8_t)set2.syn[SY_LSHAPE] % TFL_N);
     }
     s.bend = 0.0f;
-    if (build_p >= 0.0f && build_len) {  /* (TAWA's builds: the acid opening, bent up, or out) */
-        if (b_style == DS_ACIDRISE) {
-            s.acid += (1.0f - s.acid) * build_p;
-            if (build_p > 0.75f)
-                s.hold |= TF_HOLD_SQUELCH;
-        } else if (b_style == DS_PITCHUP)
-            s.bend = 12.0f * build_p * build_p;
-        else if (b_style == DS_BLACKOUT || b_style == DS_NOISE)
-            s.mute |= 1u << TF_ACID;
+    if (bu && build_len && b_style != DS_SILENCE && b_style != DS_TAPE) {   /* (a build: the acid playing opens on its
+                                          * own riff; ACID: wide, then bent up, an octave at the drop) */
+        float p = build_p;
+        s.acid += (1.0f - s.acid) * p * (b_style == DS_ACID ? 1.0f : 0.5f);
+        if (b_style == DS_ACID && p > 0.5f)
+            s.bend = 48.0f * (p - 0.5f) * (p - 0.5f);
     }
     {
         const tf_comp_t *c = tf_comp_of(set2.tf);
@@ -684,7 +725,10 @@ static void tf_push(const brk_status_t *st)
                 kick_set_sample(0, 0u, 1.0f);
         }
     }
-    tf_set(&s);
+    if (line)
+        tf_set_next(&s);
+    else
+        tf_set(&s);
 }
 
 /* the kicks (SEL + PRESETS, SEQ's K2 on the kick lane): OUT's PRESET round (ui/kick.c: the four sampled ones, 909,
@@ -757,20 +801,54 @@ static void tf_boot(void)
             tg.dhash = tf_dhash();
         }
     }
+    if (!(set2.gift & 0x80u)) {          /* (once: AUTO DROP on 64 BARS, the old start's: off) */
+        if (set2.tf[TS_AUTO] == 2u)
+            set2.tf[TS_AUTO] = 0u;
+        set2.gift |= 0x80u;
+        tg.fav_dirty = 1u;
+    }
     tg.ok = 1u;
 }
 
+/* the bar line (or, drop, the drop) is a 16th away: what waits for it, whole, the engine turning the sound and the
+ * patterns on the line itself (tf_set_next); 1: something came in */
+static int tf_line(int drop)
+{
+    int in = 0;
+    if (tg.pc.on && (tg.pc.on == 1u ? drop : tg.pc.on == 2u && tf_pc_left() <= 1)) {
+        tf_pc_go();
+        in = 1;
+    } else if (tg.sv.on) {
+        tg.sv.on = 0u;
+        tf_put(tg.sv.k, tg.sv.ks, tg.sv.keep);
+        in = 1;
+    } else if (tg.nx.on == 1u && (drop || tg.nx.bar)) {
+        tf_take();
+        in = 1;
+    }
+    if (tg.nx.on == 2u)
+        tf_land();
+    if (tg.drums_due && !tg.fill && !(drop && drop_to != set.pattern % NPAT))
+        tf_drums_due();
+    return in;
+}
 /* the main loop's pass (app_frame): the music's life on the bars: a variation every 8 bars, prepared in the 8th so the
- * engine takes it on the bar line; a new section in the build's last bar (in at the drop); the autopilot's drop every
- * AUTO bars */
+ * engine takes it on the bar line; what waits for a bar line or the drop, in with it; the autopilot's drop every AUTO
+ * bars. The drop itself changes nothing: the same music comes back */
 static void tf_poll(void)
 {
     brk_status_t st;
     uint32_t now = plat_ms(), bar;
+    uint8_t dn = drop_n, soon = drop_soon;   /* (before the clock: a drop seen is in it) */
     if (!tg.ok)
         return;
     brk_status(&st);
-    tf_push(&st);
+    if (tg.held >> TW_DROP & 1u && now - tg.drop_t > 350u && (build_wait || build_p >= 0.0f))
+        build_hold = 1u;                 /* (DROP's key held, no tap: no drop till it is let go) */
+    if (!st.playing || dn != tg.drop_seen || (!soon && st.pat_pos / 16u != tg.bar))
+        tg.edge = 0u;                    /* (the line crossed) */
+    if (tg.edge != 2u)
+        tf_push(&st, 0);
     tf_fav_poll(now);
     if (tg.gen_due && now - tg.gen_t > 350u) {   /* (a knob turned: the music again once it rests) */
         tg.gen_due = 0u;
@@ -791,9 +869,14 @@ static void tf_poll(void)
             tf_pc_go();
         tg.barn = 0u;
         tg.gl.on = 0u;
+        build_hold = 0u;
         if (tg.fav_dirty) {              /* (a saved track to the store: stopped, no audio to stall) */
             tg.fav_dirty = 0u;
             klab_save();
+        }
+        if (tg.sv.on) {
+            tg.sv.on = 0u;
+            tf_put(tg.sv.k, tg.sv.ks, tg.sv.keep);
         }
         if (tg.nx.on) {                  /* (stopped: the next track at once) */
             if (tg.nx.on == 1u)
@@ -803,42 +886,28 @@ static void tf_poll(void)
         if (tg.drums_due && !tg.fill)
             tf_drums_due();
         tg.bar = ~0u;
-        tg.sect_sent = 0u;
-        tg.drop_seen = drop_n;
+        tg.drop_seen = dn;
         return;
     }
-    if (drop_n != tg.drop_seen) {        /* the drop: the new section's drums in */
-        tg.drop_seen = drop_n;
-        if (tg.pc.on == 1u)              /* (TAWA: the PC's, its build's last bar unseen: from the next bar line) */
-            tf_pc_go();
-        if (tg.nx.on == 1u)              /* (a drop with no build's last bar seen: from the next bar line) */
-            tf_take();
-        if (tg.nx.on)
-            tf_land();
-        else if (tg.sect_sent)
-            tf_drums_auto(&tg.dbase);
-        tg.sect_sent = 0u;
-    }
-    if (build_p >= 0.0f && !tg.sect_sent && tg.pc.on == 1u &&
-        build_p * (float)build_len + 16.5f >= (float)build_len) {   /* (TAWA: the PC's track, in on the drop's bar line) */
-        tg.sect_sent = 1u;
-        tf_pc_go();
-    }
-    if (build_p >= 0.0f && !tg.sect_sent && tg.nx.on == 1u &&
-        build_p * (float)build_len + 16.5f >= (float)build_len) {   /* the build's last bar: the next track's patterns,
-                                          * in on the drop's bar line */
-        tg.sect_sent = 1u;
-        tf_take();
-    }
-    if (build_p >= 0.0f && !tg.sect_sent && !(set2.tf[TS_FLAGS] & TFF_LOCK) &&
-        build_p * (float)build_len + 16.5f >= (float)build_len) {   /* the build's last bar: a new acid (and bass every
-                                          * other time), in on the drop's bar line */
-        tg.sect_sent = 1u;
-        set2.tf[TS_TA]++;
-        if (set2.tf[TS_TA] & 1u)
-            set2.tf[TS_TB]++;
-        tf_gen(0);
-        tg.drums_due = 0u;
+    if (dn != tg.drop_seen) {            /* the drop: the pattern from its first step, a bar line even from its first bar */
+        tg.drop_seen = dn;
+        if (tg.edge != 2u)               /* (not in with it, the main loop late: from the next bar line) */
+            tf_line(1);
+        tg.late = 1u;
+        if (tg.bar == st.pat_pos / 16u)
+            tg.bar = ~1u;
+    } else if (!tg.edge && (soon || (st.pat_pos % 16u == 15u && st.phase >= 0.25f && st.pat_pos != 0xFFFFu))) {
+        tg.edge = tf_line(soon) || soon ? 2u : 1u;
+        if (tg.edge == 2u)
+            tf_push(&st, 1);
+        if (soon)                        /* (its drums from the drop's first step) */
+            drums_next_out();
+    } else if (tg.edge == 2u)            /* (a tweak held or let go meanwhile) */
+        tf_push(&st, 1);
+    if (tg.late && ui.drop_seen == drop_n) {   /* (dropped into another pattern: the drums into that one) */
+        tg.late = 0u;
+        if (tg.drums_due && !tg.fill)
+            tf_drums_due();
     }
     if (st.pat_pos == 0xFFFFu)
         return;
@@ -852,12 +921,10 @@ static void tf_poll(void)
     tg.bar = bar;
     if (tg.gl.on)
         tf_glide(&st, 1);
-    if (tg.drums_due && !tg.fill)        /* (just past a bar line) */
+    if (tg.drums_due && !tg.fill && ui.drop_seen == drop_n)   /* (not in with the line, the main loop late) */
         tf_drums_due();
-    if (tg.pc.on >= 2u)                  /* (after: the PC's track's drums on its own bar line, with its patterns) */
+    if (tg.pc.on == 3u)
         tf_pc_due();
-    if (tg.nx.on == 2u && build_p < 0.0f && !build_wait)   /* (NEW TRACK: its key with its patterns, on the bar line) */
-        tf_land();
     if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && set2.tf[TS_MUT] && build_p < 0.0f) {
         float m = tf_pct(TS_MUT);
         if ((bar & 7u) == 7u) {          /* the variations, in at the next bar line: the seed's patterns, a few steps
@@ -881,9 +948,9 @@ static void tf_poll(void)
         uint32_t n = TF_AUTO_BARS[set2.tf[TS_AUTO] % 5u], bb = DROP_BARS[set.drop_bars % 5u];
         if (n && bb < n && bar % n == n - bb - 1u && build_p < 0.0f && !build_wait && !tg.pc.on) {   /* (TAWA: the PC's
                                           * set leads) */
-            if (!(set2.tf[TS_FLAGS] & TFF_LOCK) && !tg.nx.on && !(++tg.autos & (set2.tf[TS_AUTO] % 5u == TF_PARTY ? 1u : 3u)))
-                tf_pick();               /* (every fourth drop a new track) */
-            build_click();
+            if (set2.tf[TS_AUTO] % 5u == TF_PARTY && !(set2.tf[TS_FLAGS] & TFF_LOCK) && !tg.nx.on && !(++tg.autos & 1u))
+                tf_pick();               /* (PARTY: every other drop a new track) */
+            build_click(0);
         }
     }
 }
@@ -898,6 +965,7 @@ static void tf_regen(const char *what, int force)   /* a new take: in from the n
 static void tf_key(uint32_t i, int down)
 {
     uint8_t *f = &set2.tf[TS_FLAGS];
+    uint32_t now = plat_ms();
     i %= TW_N;
     if (ui.page == PG_GEN && (down || !(tg.held >> i & 1u))) {   /* (a tweak held from PERFORM: let go as one) */
         tf_fav_key(i, down);
@@ -921,6 +989,11 @@ static void tf_key(uint32_t i, int down)
             kick_hold = 0u;
             kil_back_flt();              /* (the kicks back, as KIL's: KICK SWITCH's filter) */
         }
+        if (i == TW_DROP && build_hold) {   /* (held on: the drop at the next bar line) */
+            build_hold = 0u;
+            if (build_p >= 0.0f)
+                build_click(1);
+        }
         tg.held &= (uint16_t)~(1u << i);
         return;
     }
@@ -928,10 +1001,8 @@ static void tf_key(uint32_t i, int down)
     case TW_NEW:                         /* a new track: in from the next bar line (no drop: DROP is yours); stopped, at
                                           * once */
         tf_pick();
-        tf_take();
-        if (!playing_now())
-            tf_land();
-        app_say("NEW TRACK", set2.tf[TS_FLAGS] & TFF_ACID_OFF ? "NO ACID" : "ACID");
+        tg.nx.bar = build_p < 0.0f && !build_wait;   /* (a build on: on its drop) */
+        app_say("NEW TRACK", tg.nx.acid_off ? "NO ACID" : "ACID");
         break;
     case TW_NACID:
         set2.tf[TS_TA]++;
@@ -992,7 +1063,11 @@ static void tf_key(uint32_t i, int down)
         app_say("BREAKDOWN", "HOLD: THE KICK AND BASS OUT");
         break;
     case TW_DROP:
-        build_click();
+        if (build_p < 0.0f && !build_wait) {   /* (held: the build goes on, tf_poll) */
+            tg.drop_t = now | 1u;
+            tg.held |= 1u << TW_DROP;
+        }
+        build_click(1);
         break;
     default:
         app_say(TW_NAME[i], "HOLD");

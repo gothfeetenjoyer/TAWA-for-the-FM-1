@@ -99,7 +99,21 @@ BRK_COLD void tf_init(void)
     lfo.rnd = 0x1234567u;
 }
 
-BRK_COLD void tf_set(const tf_sound_t *s) { *(tf_sound_t *)&p_s = *s; }
+static tf_sound_t n_s;                   /* (tf_set_next's, for the next bar line) */
+static volatile uint8_t n_on;
+BRK_COLD void tf_set(const tf_sound_t *s)
+{
+    n_on = 0u;
+    *(tf_sound_t *)&p_s = *s;
+}
+BRK_COLD void tf_set_next(const tf_sound_t *s)
+{
+    n_on = 0u;                           /* (the render, an interrupt, won't take it half written) */
+    __asm__ volatile("" ::: "memory");
+    n_s = *s;
+    __asm__ volatile("" ::: "memory");
+    n_on = 1u;
+}
 static float speed = 1.0f;
 void tf_speed(float sp) { speed = sp > 0.05f && sp < 1.0f ? sp : sp >= 1.0f ? 1.0f : 0.05f; }
 
@@ -121,6 +135,10 @@ static void swap_due(void)               /* (the render: the patterns waiting co
             front[v] ^= 1u;
             pend[v] = 0u;
         }
+    if (n_on) {                          /* (and their sound) */
+        n_on = 0u;
+        *(tf_sound_t *)&p_s = n_s;
+    }
 }
 
 static inline float mtof(float m) { return 440.0f * brk_exp2f((m - 69.0f) * (1.0f / 12.0f)); }
@@ -407,7 +425,13 @@ void tf_render(float *out, uint32_t n, const uint16_t *off, const uint8_t *idx, 
         while (j < ne && off[j] <= i) {
             uint32_t q = idx[j] & 63u;
             if (!(q & 15u))              /* a bar line: the patterns waiting come in */
+            {
                 swap_due();
+                s = *(const tf_sound_t *)&p_s;   /* (its notes on their own key at once; the drive, the decays, from the
+                                          * next block) */
+                for (v = 0; v < TF_VOICES; v++)
+                    want[v] = s.mute >> v & 1u ? 0.0f : brk_clampf(s.level[v], 0.0f, 1.0f);
+            }
             lfo.cnt++;                   /* (the LFO on the clock: where the steps say it is in four bars) */
             if ((lfo.cnt & 63u) != q)
                 lfo.cnt = (lfo.cnt & ~63u) | q;

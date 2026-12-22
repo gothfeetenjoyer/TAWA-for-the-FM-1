@@ -21,7 +21,7 @@ expect pc_on 2
 expect pc_left 2
 wait 1600
 expect barn 2
-expect tf_seed 3003
+expect tf_seed 2026
 expect tf_hat0 65525
 expect kbar1 4369
 expect terror 15
@@ -40,7 +40,7 @@ expect barn 11
 expect tf_hat0 21845
 sysex F07D4348370000000002000054003C323214050100013C0B00000000050041000000000000000000000000004E004F4B4954F7
 wait 1500
-expect tf_seed 3004
+expect tf_seed 3003
 expect terror 100
 expect ktune 5
 expect kbar1 4097

@@ -18,6 +18,9 @@ expect pc_on 2
 expect pc_left 2
 shot pcqueue_next.png
 wait 1371
+expect pc_left 1
+expect tf_seed 2026
+wait 1371
 expect pc_on 0
 expect tf_seed 4369
 sysex F07D43483700016C06060A0354003C32321407010000222200000000050041000000000000000000000000005400415045F7
@@ -58,7 +61,7 @@ wait 50
 expect pc_on 1
 wait 1500
 expect building 1
-expect b_style 0
+expect b_style 6
 sysex_out
 sysex F07D4348370000000004000054003C3232140501000055550000000005004100000000F7
 wait 50

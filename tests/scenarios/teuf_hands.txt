@@ -1,0 +1,102 @@
+# TAWA: nothing changes or drops by itself. A track from the PC's set page keeps the player's switches: ACID and BASS
+# off, HATS too, they stay off at the bar line and on a drop, what is on stays on; (PLAY's when + 16) its own ones. The
+# tempo, the settings and the seed all come in with the bar line, or the drop. AUTO DROP off: SONG's PLAY, no track
+# written, plays as anywhere and stops what plays: no drop, no other pattern. A save from before starts without the
+# demo's track. 1371 ms a bar at 175 BPM. Frames: main.c set_sysex, as teuf_pcset's.
+#   app/build/host/tawa_host tests/scenarios/teuf_hands.txt app/build/scenarios
+wait 4200
+expect tf_auto 0
+tap PLAY
+wait 1700
+key w4 down
+key w4 up
+key w5 down
+key w5 up
+key w6 down
+key w6 up
+expect tf_flags 3
+expect dmute 2
+sysex F07D43483300004006543C32320014050100111104000000000541000000000000000000000000000041F7
+wait 100
+expect pc_on 2
+expect pc_left 1
+expect tempo10 1750
+expect tf_seed 2026
+wait 1300
+expect pc_on 0
+expect tempo10 1600
+expect tf_seed 4369
+expect tf_flags 3
+expect dmute 2
+key w4 down
+key w4 up
+key w6 down
+key w6 up
+expect tf_flags 2
+sysex F07D43483302015606543C32320014050101222204000000000541000000000000000000000000000041F7
+wait 700
+expect building 1
+expect tempo10 1600
+expect tf_seed 4369
+wait 4200
+expect building 0
+expect tempo10 1750
+expect tf_seed 8738
+expect tf_flags 2
+expect dmute 0
+sysex F07D43483300100000543C32320014050101333304000000000541000000000000000000000000000041F7
+wait 1500
+expect tf_seed 13107
+expect tf_flags 1
+tap ENV
+wait 300
+expect tpage 0
+tap PLAY
+wait 300
+expect playing 0
+expect trk_on 0
+tap PLAY
+wait 300
+expect playing 1
+expect trk_on 0
+wait 30000
+expect trk_on 0
+expect building 0
+expect pattern 0
+expect tf_ta 0
+tap PLAY
+wait 300
+# (the demo's track of before, written and saved: gone at the next start; another one stays)
+expect page 8
+expect tpage 0
+turn K2 1 10
+turn K3 3 10
+turn ALGO 1 10
+turn K2 2 10
+turn K3 3 10
+turn ALGO 1 10
+turn K2 1 10
+turn K2 -1 10
+turn ALGO 1 10
+turn K2 3 10
+turn K3 7 10
+turn ALGO -9 10
+expect trk_it 1
+tap HOME
+wait 200
+tap SAVE
+wait 600
+reboot
+wait 4200
+tap ENV
+wait 300
+expect trk_it 0
+turn K2 1 10
+expect trk_it 1
+tap SAVE
+wait 600
+reboot
+wait 4200
+tap ENV
+wait 300
+expect trk_it 1

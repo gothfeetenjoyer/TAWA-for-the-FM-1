@@ -3,7 +3,7 @@
 
 Press PLAY and it plays: a hard kick four to the floor, a **rolling bass** written against it, a **303 acid line**,
 hats and claps, all of it from a seed, and all of it moving on its own: every 8 bars a few notes change, the acid's
-filter drifts over 32 bars, and every 64 bars the **autopilot** builds and drops into a new section. You steer with
+filter drifts over 32 bars, and the **autopilot**, when you turn it on, builds and drops every 32, 64 or 128 bars. You steer with
 four knobs and sixteen one-button tweaks; your friends can pick it up in a minute.
 
 Mode d'emploi en français : [MANUAL.md](MANUAL.md).
@@ -21,7 +21,7 @@ Mode d'emploi en français : [MANUAL.md](MANUAL.md).
 | **K3 FILTER** | A DJ filter on the bass and the acid (left low-pass, right high-pass) |
 | **K4 DRUM FLT** | The same on the drums |
 | **HOME** | PERFORM, GENERATOR, then **SYNTH**: the acid and the bass sculpted, and an LFO on the clock |
-| **White key 16** | **DROP**: a build from the next bar (snare roll, the filter rising), then the drop |
+| **White key 16** | **DROP**: a build from the next beat, made of what plays, then the drop, 1.4 to 4.1 s later at 175 BPM; held: it builds till you let go |
 | **White key 1** | **NEW TRACK**: a new teuf track from the next bar line (no drop: that's DROP's) |
 
 ## The sixteen white keys (on HOME)
@@ -41,14 +41,14 @@ Mode d'emploi en français : [MANUAL.md](MANUAL.md).
 | 11 | SLIDE | held: every acid note slides into the next, at full level |
 | 12 | FILL | held: a snare roll, the hats rolling; let go, the drums as they were |
 | 13 | ECHO | held: the dub echo |
-| 14 | LOCK | lit: the music held as it is (no variation, no new section at a drop) |
+| 14 | LOCK | lit: the music held as it is (no variation) |
 | 15 | BREAKDOWN | held: the kick and the bass out, the acid and the hats on |
 | 16 | DROP | the build, then the drop |
 
 **NEW TRACK** draws a whole new teuf track around a new seed: the acid in or out, the bass's groove (rolling,
 offbeat, gallop, bounce), the hats (by the energy, the open one alone, tss-ts, rolling), the snare (fills, tribal 3-3-2,
 the pickups), the clap (none, on 2 and 4, on 4), ENERGY, ACID, BASS, MUTATION and the key. Playing, it comes in on the next bar
-line, with no drop of its own (in a build: on its drop). The autopilot makes every fourth drop a new track (LOCK: never).
+line, with no drop of its own (in a build: on its drop). A drop brings the same sound back; only PARTY makes every other drop a new track (LOCK: never).
 
 **The look: "La chair qui danse".** Dried blood bordeaux, rotten wood, red bark, a relic behind each page (the lips,
 the Buddha, the hands, the OM, the starburst, the rose, the waves), the words painted and dripping. Nothing moves
@@ -65,10 +65,10 @@ the FM-1 on USB) keeps the sounds you capture, named, with their BPM, in playlis
 next bar line or on a DROP (its name shown on HOME), or onto GENERATOR's keys. A sound is 28 bytes: the same seed
 plays the same music.
 
-**The drops.** SONG › BUILD, K1: SNARE ROLL, KICK ROLL, KICK+SNARE, STUTTER, SWEEP ONLY, **ACID RISE** (the acid opens,
-SQUELCH at the end), **PITCH UP** (the bass and acid rise an octave), **BLACKOUT** (a bar of silence), **TAPE STOP**,
-**HALF TIME**, **TRIBE** (3-3-2, then 16ths, then 32nds), **NOISE** (a wall of noise), RANDOM (any of them). The DROP
-BANK keeps sixteen drops ready.
+**The drops.** SONG › BUILD, K1: AUTO (the one that fits what plays), **ROLL** (from the kick's own rhythm, tighter and
+tighter; CLAP off: the kick rolls), **ACID** (its riff opens, then rises an octave), **STUTTER**, **FILTER**,
+**SILENCE**, **TAPE**. The energy sets the roll's density and the gap, the riser ends on the key. SONG › DROP BANK keeps
+eight drops.
 
 **Compositions.** AKUSTISCHE INTOXIKATION (Massette pointerolle, CC BY-NC 4.0, 155 BPM, the BOUNCE F# kick) and
 Candy from the lost and found (Massette pointerolle, CC BY-NC 4.0 a strudel.cc track, 150 BPM) come on GENERATOR's last free keys (15, 14) at the first power on. 

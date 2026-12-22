@@ -1369,9 +1369,9 @@ static void input(void)
         } else if (ui.page == PG_TRACK && ui.tpage == 0u && btn & 1u << B_SEL) {
             track_from_here();           /* LOAF BREAKER: TRACKS, SEL + PLAY: PLAY starts the track there */
             ui.tap_combo = 1u;           /* (no SEL click) */
-        } else if (ui.page == PG_TRACK && ui.tpage <= 1u && !(st.playing && ui.trk_on))
-            track_play(ui.tpage == 1u);  /* LOAF BREAKER: ENV's TRACKS or PLAY: the track from its first item (PLAY:
-                                          * then HOME; TRACKS: it stays) */
+        } else if (ui.page == PG_TRACK && ui.tpage <= 1u && !st.playing && trk_pat_from(trk_now(), 0u, 0) >= 0)
+            track_play(ui.tpage == 1u);  /* LOAF BREAKER: ENV's TRACKS or PLAY, stopped: the track from its first item
+                                          * (PLAY: then HOME; TRACKS: it stays); none written, or playing: PLAY as anywhere */
         else
             transport(!st.playing, 0);
         muted = 0u;
@@ -1496,8 +1496,8 @@ static void input(void)
         ui.lfo_hold = 0u;
     }
     if (bdn & 1u << B_ENV && btn & 1u << B_SEL) {   /* LOAF BREAKER: SEL + ENV: the drop (its build from the next
-                                          * bar; was SEL x3); the page stays */
-        build_click();
+                                          * beat; was SEL x3); the page stays */
+        build_click(1);
         ui.tap_combo = 1u;               /* (no SEL click) */
     } else if (bdn & 1u << B_ENV) {      /* LOAF BREAKER: ENV: TRACKS; again, PLAY, DROP (TAP TEMPO gone). On TRACKS:
                                           * at its release; held 0.45 s, a gap after the item edited */
@@ -2710,11 +2710,12 @@ void app_frame(void)
     track_poll(&st);                     /* LOAF BREAKER: a track playing: its next item */
     {                                    /* LOAF BREAKER: a STUTTER build: the break rolled, 8ths, 16ths, then 32nds,
                                           * let go at the drop */
-        static uint8_t tape;             /* (TAWA: a TAPE STOP build: the VINYL BREAK held over its last bar) */
+        static uint8_t tape;             /* (TAWA: a TAPE STOP build: the VINYL BREAK held over its last half bar) */
         float q = build_p;
-        int want = build_p >= 0.0f && build_len && (b_style == DS_STUTTER || b_stut)
+        int want = build_p >= 0.0f && build_len && b_stut
                    ? (q < 0.5f ? PAD_ROLL8 : q < 0.8f ? PAD_ROLL16 : PAD_ROLL32) : -1;
-        int tw = build_p >= 0.0f && build_len && b_style == DS_TAPE && build_p * (float)build_len >= (float)build_len - 16.0f;
+        int tw = build_p >= 0.0f && build_len && b_style == DS_TAPE && !build_hold && !drop_soon &&
+                 (ui.drop_early || build_p * (float)build_len >= (float)build_len - 8.0f);
         if (want != build_stut) {
             if (build_stut >= 0)
                 brk_pad(build_stut, 0);
@@ -3835,9 +3836,9 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
 }
 /* TAWA: the PC's set page (app/site/sets.html): zone 3, the tracks as GENERATOR's keys keep them (a track: set2.tf's 16
  * bytes, then set2.syn's SY_N). 1 INFO -> {1 (this protocol), TF_GEN_VER, TS_N, SY_N, playing, tempo_x10 u16, the keys
- * kept u16 (bit n: key n + 1), its level (2)}; 2 NOW -> {the track playing, tempo_x10 u16, (2:) the bar lines since PLAY u16, the
+ * kept u16 (bit n: key n + 1), its level (7)}; 2 NOW -> {the track playing, tempo_x10 u16, (2:) the bar lines since PLAY u16, the
  * step (0xFF stopped), the build (0 none, 1 asked, 2 on), the PC's track waiting (0 none, 1 the drop, 2 its bar line,
- * 3 its build), its bar lines to come}; 3 PLAY {when (0 the next bar line, 1 a DROP, in on it), tempo_x10 u16 (0:
+ * 3 its build), its bar lines to come}; 3 PLAY {when (0 the next bar line, 1 a DROP, in on it; (7:) + 16: its own ACID and BASS switches, else the player's stay), tempo_x10 u16 (0:
  * kept), the track, its name (16 at most)}; 4 KEY {n} -> {n, kept, the track}; 5 KEEP {n, the track} (to the store at
  * the next stop, as a key's); 6 FREE {n}; (2:) 7 QUEUE {when, tempo_x10 u16, in (bar lines, 0 or 1 the next; on a
  * DROP: the drop on the nth, its build started to land there), its drop's style (DS_* + 1, 0 DROP's), its build
@@ -3982,8 +3983,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[6] = (uint8_t)(set.tempo_x10 >> 8);
         r[7] = (uint8_t)m;
         r[8] = (uint8_t)(m >> 8);
-        r[9] = 5u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
-                                          * and HOLD; 5, SCREEN; r[0]
+        r[9] = 7u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
+                                          * and HOLD; 5, SCREEN; 7, the switches kept, `own`; r[0]
                                           * stays 1 for the pages that check it) */
         cu_reply(0x31u, 0u, r, 10u);
         return 1;
@@ -4011,13 +4012,13 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         /* PLAY {when (0 the bar line, 1 the drop), bpm (0 kept), the track, its name}; QUEUE (protocol 2) {when, bpm,
          * in (its bar line: 0 or 1 the next, n the nth; on the drop: the drop on it), its drop's style (DS_* + 1) and
          * build (DROP_BARS's index + 1; 0: DROP's own), the track, its name} */
-        uint32_t o = cmd == 7u ? 6u : 3u, bpm = u[1] | (uint32_t)u[2] << 8, n = cmd == 7u ? u[3] : 0u, k;
+        uint32_t when = u[0], w = when & 15u, o = cmd == 7u ? 6u : 3u, bpm = u[1] | (uint32_t)u[2] << 8, n = cmd == 7u ? u[3] : 0u, k;
         memcpy(tg.pc.k, u + o, 16u);
         memcpy(tg.pc.ks, u + o + 16, SY_N);
         tf_sane(tg.pc.k, tg.pc.ks);
         tg.pc.bpm = (uint16_t)(bpm ? clamp((int32_t)bpm, 400, 3000) : 0);
         tg.pc.seed = (uint16_t)(tg.pc.k[TS_SEED0] | tg.pc.k[TS_SEED1] << 8);
-        tg.pc.ds = (uint8_t)(cmd == 7u && u[4] && u[4] <= DS_N ? u[4] : 0u);
+        tg.pc.ds = (uint8_t)(cmd == 7u && u[4] && u[4] <= DS_N ? (u[4] == 1u ? DS_ROLL + 1u : u[4]) : 0u);   /* (1: SNARE ROLL) */
         tg.pc.db = (uint8_t)(cmd == 7u && u[5] && u[5] <= 5u ? u[5] : 0u);
         for (k = 0; k < 16u && o + TL + k < len; k++) {
             uint8_t c = u[o + TL + k];
@@ -4026,24 +4027,26 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         tg.pc.name[k] = 0;
         if (tg.nx.on == 1u)              /* (a NEW TRACK waiting: the PC's instead) */
             tg.nx.on = 0u;
+        tg.sv.on = 0u;
+        tg.pc.own = when >> 4 & 1u;
         tg.pc.on = 0u;
         tg.gl.on = 0u;
         tg.kit.pc = tg.kit.arm;          /* (4: the drums and kick HOLD sent before it, if any) */
         tg.kit.arm = 0u;
-        if (u[0] == 2u && playing_now() && n >= 2u) {   /* (3: a glide, its last u[4] bars (0: all of them)) */
+        if (w == 2u && playing_now() && n >= 2u) {   /* (3: a glide, its last u[4] bars (0: all of them)) */
             tg.pc.at = (uint16_t)(tg.barn + n);
             tg.pc.on = 2u;
             tg.pc.ds = 0u;
             tg.gl.bars = (uint8_t)(u[4] && u[4] <= n ? u[4] : n);
             tg.gl.on = 1u;
             app_say("GLIDE", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
-        } else if (!playing_now() || (u[0] != 1u && n <= 1u)) {
+        } else if (!playing_now()) {
             tf_pc_go();
-            app_say(playing_now() ? "NEXT BAR" : "READY", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
-        } else if (u[0] != 1u) {
-            tg.pc.at = (uint16_t)(tg.barn + n);
+            app_say("READY", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
+        } else if (w != 1u) {
+            tg.pc.at = (uint16_t)(tg.barn + (n > 1u ? n : 1u));
             tg.pc.on = 2u;
-            app_say("IN BARS", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
+            app_say(n > 1u ? "IN BARS" : "NEXT BAR", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
         } else if (n) {
             tg.pc.at = (uint16_t)(tg.barn + n);
             tg.pc.on = 3u;
@@ -4052,7 +4055,7 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         } else {
             tg.pc.on = 1u;
             if (build_p < 0.0f && !build_wait)
-                tf_pc_build();
+                tf_pc_build(0);
             app_say("ON THE DROP", tg.pc.name[0] ? tg.pc.name : "FROM THE PC");
         }
         cu_reply(0x30u | cmd, 0u, 0, 0u);

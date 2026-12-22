@@ -19,7 +19,7 @@ expect playing 1
 key w0 down
 key w0 up
 wait 100
-expect tf_next 2
+expect tf_next 1
 expect building 0
 wait 1600
 expect tf_next 0

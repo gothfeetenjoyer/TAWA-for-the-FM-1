@@ -51,6 +51,7 @@ extern const float tf_ulaw[256];         /* a mu-law byte as -1..1 (the sampled 
 
 void tf_init(void);
 void tf_set(const tf_sound_t *s);
+void tf_set_next(const tf_sound_t *s);  /* in at the next bar line, with the patterns waiting (tf_set before it: never) */
 /* the audio interrupt, before tf_render: the speed the voices play at (1; a VINYL BREAK slowing: less), their pitch */
 void tf_speed(float sp);
 /* main loop: voice v's pattern, in at the next bar line (at once while stopped) */

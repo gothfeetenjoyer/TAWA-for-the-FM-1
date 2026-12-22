@@ -88,7 +88,7 @@ turn K1 -30 10
 expect tf_mut 0
 turn K3 1 10
 expect tf_root 6
-turn K4 -1 10
+turn K4 1 10
 expect tf_auto 1
 turn ALGO 1 10
 expect tf_smp 16

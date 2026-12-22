@@ -46,6 +46,11 @@ expect syn_acut 40
 expect syn_ldepth 90
 expect tf_seed 4369
 wait 1371
+expect gl_on 2
+expect pc_left 1
+expect tf_acid 100
+expect tf_seed 4369
+wait 1371
 expect gl_on 0
 expect pc_on 0
 expect tf_seed 4660
