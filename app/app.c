@@ -3309,6 +3309,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         /* the break through the DJ filter, the drums joining it into the chain (or around it) */
         {
             const float *drums = kick_dry ? perc : kick;   /* (the kick apart: the snare and the hat alone here) */
+            static float dsend;          /* (TAWA: the hats, the clap and the snare into DUB's echo too, never the kick) */
+            float dwant = st.pads >> PAD_DUB & 1u ? 1.0f : 0.0f;
+            if (dwant > 0.0f || dsend > 1e-4f)
+                for (i = 0; i < m; i++) {
+                    dsend += (dwant - dsend) * 0.002f;
+                    echo[i] += perc[i] * dsend;
+                }
             brk_fx_late_limit((uint32_t)kick_dry);   /* (0.9.31: then the limiter after the kick joins, brk_fx_add_dry) */
             brk_fx_process(mono, set.drums_chain ? drums : 0, echo, verb, set.drums_chain ? 0 : drums, l, r, m,
                            st.pads);

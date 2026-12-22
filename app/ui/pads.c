@@ -655,7 +655,6 @@ lat:                                     /* (0.9.26: K4 LATCH, right on (held no
 
 /* ---------------------------------------------------------- pad animations --- */
 #define C_ICE RGB(150, 220, 255)
-#define C_DUB RGB(120, 230, 160)
 #define FX_Y 90                          /* the animation's strip: 240 x 96 where the slice blocks are */
 #define FX_MID 58                        /* its waveform's centre line, in the strip */
 #define FX_BAND 48                       /* drawn in two bands of 48 rows (the canvas holds 60) */
@@ -698,14 +697,14 @@ static void fx_line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
         cv_rect(x0 + (x1 - x0) * i / (n ? n : 1), y0 + (y1 - y0) * i / (n ? n : 1), 2, 2, c);
 }
 
-/* a slice's shape (blk_px) stretched over w columns from x, h times as tall, in colour c */
-static void fx_slice(int32_t s, int32_t x, int32_t w, float h, uint16_t c)
+/* a hit's shape over w columns from x, h times as tall, in colour c (TAWA: a stab dying away: the break's slices are
+ * silent, nothing to draw) */
+static void fx_slice(int32_t x, int32_t w, float h, uint16_t c)
 {
     int32_t i;
-    if (s < 0 || s >= (int32_t)blk_n)
-        return;
     for (i = 0; i < w; i++) {
-        int32_t v = (int32_t)((float)blk_px[s][(uint32_t)i * BLK_W / (uint32_t)w] * 1.7f * h);
+        float d = 1.0f - (float)i / (float)w;
+        int32_t v = (int32_t)((i & 1 ? 20.0f : 32.0f) * d * d * h);
         cv_rect(x + i, FX_MID - v, 1, 2 * v + 1, c);
     }
 }
@@ -732,10 +731,10 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     switch (pad <= PAD_ROLL32 ? 0 : pad) {
     case 0: {                            /* ROLL: the caught slice again and again at its level, fading or
                                           * swelling, the hit lit */
-        int32_t rs = st->roll_slice >= 0 ? st->roll_slice : s, cur = (int32_t)(st->roll_n % 8u);
+        int32_t cur = (int32_t)(st->roll_n % 8u);
         float g = (float)(p->roll_level ? p->roll_level : 100u) * 0.01f;
         for (i = 0; i < 8; i++) {
-            fx_slice(rs, 4 + i * 29, 27, g, i == cur ? C_HI : C_DIM);
+            fx_slice(4 + i * 29, 27, g, i == cur ? C_HI : C_DIM);
             g = p->roll_decay >= 0.0f ? g * (1.0f - p->roll_decay) : g + (1.0f - g) * -p->roll_decay;
             if (g < 0.02f)
                 g = 0.02f;
@@ -832,8 +831,8 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
     }
     case PAD_FREEZE: {                   /* FREEZE: the slice iced over, its loop bracketed, a cursor going round */
         int32_t loop = 240 >> (p->frz_len & 3u), cx;
-        fx_slice(s, 0, 240, 1.0f, C_LINE);
-        fx_slice(s, 0, 240, 1.0f, C_ICE);
+        fx_slice(0, 240, 1.0f, C_LINE);
+        fx_slice(0, 240, 1.0f, C_ICE);
         cv_rect(0, 22, loop, 2, C_WHITE);
         cv_rect(0, 92, loop, 2, C_WHITE);
         cv_rect(loop - 2, 22, 2, 72, C_WHITE);
@@ -855,7 +854,7 @@ static void draw_fx_band(int pad, const brk_status_t *st, uint32_t now, int32_t 
             int32_t x = 6 + i * sp + (int32_t)(ph * (float)sp);
             if (x > 236)
                 break;
-            fx_slice(s, x, 18, g, g > 0.6f ? C_DUB : g > 0.3f ? C_GRAY : C_LINE);
+            fx_slice(x, 18, g, g > 0.6f ? C_HI : g > 0.3f ? C_AMB : C_DIM);
             g *= f->dub_fb;
         }
         break;

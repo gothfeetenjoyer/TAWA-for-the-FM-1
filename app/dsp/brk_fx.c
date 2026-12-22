@@ -316,6 +316,7 @@ static const uint8_t DUB_DIV_DLY[BRK_DUB_DIVS] = {1u, 2u, 3u, 4u};   /* the DUB 
 static int16_t *dub_buf;
 static uint32_t dub_n, dub_w;            /* (dub_n: frames of two) */
 static uint32_t dub_idle;                /* (LOAF BREAKER: samples with nothing in or out of it) */
+#define DUB_RET 6.0f                    /* (TAWA) the DUB pad's MIX at 100 % */
 static float dub_send;                   /* the DUB pad's throw, eased */
 static struct {
     float lp_l, lp_r, y_l, y_r, yo_l, yo_r, in_prev, time_s, lcz, duck;
@@ -1261,10 +1262,15 @@ BRK_RAM static void fx_samples(const fx_q_t *q, const float *in, const float *th
         xl = xr = x;
         mono = 1u;
         if (!q->kick) {
-            dub_send += ((q->dub_on ? 1.0f : 0.0f) - dub_send) * 0.002f;
-            if (!q->dub_on && dub_send < 1e-4f)
-                dub_send = 0.0f;         /* (LOAF BREAKER: let go: nothing sent, the delay may rest) */
-            cur_throw = x * dub_send + ec;
+            cur_throw = ec;
+            if (q->dub_on || dub_send != 0.0f) {
+                dub_send += ((q->dub_on ? 1.0f : 0.0f) - dub_send) * 0.002f;
+                if (!q->dub_on && dub_send < 1e-4f)
+                    dub_send = 0.0f;     /* (LOAF BREAKER: let go: nothing sent, the delay may rest) */
+                cur_throw += 2.2f * x * dub_send;   /* (TAWA: the bass and the acid sit low in the mix) */
+                if (!thru)               /* (held: they step back, their echoes in front; the kick goes on) */
+                    xl = xr = x *= 1.0f - 0.6f * dub_send;
+            }
             cur_verb = vb;
         }
         for (k = q->k0; k < q->k1; k++)  /* the chain, slot by slot (LOAF BREAKER: or the kick's) */
@@ -1358,9 +1364,12 @@ void brk_fx_process(const float *in, const float *thru, const float *echo, const
         dj_b1 = dj_e1 = dj_v1 = dj_d1 = 0.0f;
     if (dub_n && p_kecho && !dub_on)     /* (0.9.60: KILL BREAK's echo: its time, a fading repeat, at a good level) */
         dl_settings(&dub_c, DUB_DIV_DLY[(p_kecho - 1u) % BRK_DUB_DIVS], 0.55f, 0.45f, 0.8f);
-    else if (dub_n)                      /* the delay after the chain (no DELAY slot): the DUB pad's settings */
-        dl_settings(&dub_c, DUB_DIV_DLY[fx.dub_div % BRK_DUB_DIVS], fx.dub_fb, fx.dub_tone,
-                    brk_clampf(fx.dub_mix, 0.0f, 1.0f));
+    else if (dub_n) {                    /* the delay after the chain (no DELAY slot): the DUB pad's settings (TAWA:
+                                          * the echoes as loud as the music at MIX 60 %, longer, the lows cut a repeat) */
+        dl_settings(&dub_c, DUB_DIV_DLY[fx.dub_div % BRK_DUB_DIVS], fx.dub_fb * (2.05f - 1.05f * fx.dub_fb), fx.dub_tone,
+                    DUB_RET * brk_clampf(fx.dub_mix, 0.0f, 1.0f));
+        dub_c.lc = 0.025f;
+    }
     rv_taken = dl_taken = 0;
     for (k = 0; k < BRK_FX_SLOTS; k++) { /* the chain's settings, once a block (each modulated first) */
         brk_fxx_t xx;

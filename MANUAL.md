@@ -81,7 +81,7 @@ gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page 
 | 10 | SQUELCH | tenue : toutes les notes accentuées, le filtre balayé depuis le bas, ça couine |
 | 11 | SLIDE | tenue : chaque note glisse dans la suivante, sans perdre de niveau |
 | 12 | FILL | tenue : roulement de caisse claire et de charleys ; relâchée, la batterie revient comme avant |
-| 13 | ECHO | tenue : l'écho dub |
+| 13 | ECHO | tenue : l'écho dub (le même que la touche noire DUB) ; relâchée, les répétitions s'éteignent en 2 à 3 secondes |
 | 14 | LOCK | allumée : la musique figée (pas de variation) |
 | 15 | BREAKDOWN | tenue : kick et basse coupés, l'acid et les charleys restent |
 | 16 | DROP | la montée, puis le drop |
@@ -89,6 +89,10 @@ gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page 
 **Les touches noires** : R8 R16 R32 font rouler le kick, DUB, deux touches ARP (seize effets sur tout), TRI X4 X2
 (le kick en triolets, à chaque double croche, doublé), FLT (un filtre jeté sur la basse et l'acid), KIL (les kicks
 coupés tant que tenue).
+
+**L'écho (DUB ou ECHO)** prend la basse, l'acid, les charleys et le clap, jamais le kick. Tant que tu tiens, la basse et
+l'acid reculent et leurs répétitions passent devant. **DUB tenue** : K1 TIME, K2 FEEDBACK (combien ça dure), K3 TONE,
+K4 MIX (la force de l'écho). Pour une transition : tiens-la, fais arriver le son suivant, relâche quand il est là.
 
 ## Les drops
 
@@ -147,10 +151,11 @@ veux.
 4. Pendant le set : choisis un son (`↑` `↓`), **Envoyer** (`Entrée` ou `Espace`) le fait arriver à la prochaine barre
    de mesure, **Au drop** (`D`) lance une montée et le fait arriver sur le drop. Le son suivant de la playlist est
    prêt tout seul ; ceux déjà joués sont cochés. Le nom du son s'affiche en haut de HOME sur le FM-1.
-5. **BPM du son** : coché, le FM-1 prend le BPM enregistré avec le son ; décoché, il garde le sien.
-   **Garder mes sons coupés** (coché au départ) : ce que tu as coupé avec ACID, BASS, HATS ou CLAP reste coupé quand un
-   son arrive, et ce qui joue continue de jouer. Tu rallumes toi-même. Décoché, ACID et BASS reviennent comme le son a
-   été gardé.
+5. **Paramètres** (à gauche, ⚙) : tous les réglages de la page, gardés dans le navigateur.
+   **Prendre le BPM du son** (allumé au départ) : le FM-1 prend le BPM enregistré avec le son ; éteint, il garde le sien.
+   **Garder mes sons coupés** (allumé au départ) : ce que tu as coupé avec ACID, BASS, HATS ou CLAP reste coupé quand un
+   son arrive, et ce qui joue continue de jouer. Tu rallumes toi-même. Éteint, ACID et BASS reviennent comme le son a
+   été gardé. Les autres réglages sont expliqués à leur place plus bas (12, 19, 20, 24).
 6. **Touches du FM-1** : les 15 touches de GENERATOR. Mets-y un son, ou garde ceux qui n'ont pas de nom. La page dit
    quelle banque de playlist y est (voir 15).
 7. Tout est gardé dans le navigateur : **Exporter** de temps en temps (un fichier), **Importer** pour le remettre ou
@@ -166,10 +171,15 @@ veux.
 11. **Sans réseau** : dans Chrome, menu ⋮, « Installer la page » (ou « Ajouter à l'écran d'accueil » sur Android).
     Ouverte une fois avec du réseau, la page marche ensuite sans, en free party. Elle se met à jour toute seule la
     fois d'après quand il y a du réseau.
-12. **Tonalités compatibles** : à côté de la tonalité, un rond plein veut dire « même tonalité que ce qui joue »
-    (parfait), un rond vide « une quinte d'écart » (ça passe bien). Tous les sons de TAWA sont en phrygien, donc seule
-    la note compte. Si **BPM du son** est coché, un écart de plus de 5 % de tempo fait perdre un cran. Le bouton
-    **Compatibles** ne garde que ces sons.
+12. **La note sur 100** dit si un son suit bien celui qui joue sur le FM-1. Elle compte le kick, la tonalité, le tempo
+    (si le FM-1 prend celui du son), puis l'énergie, l'acid et le groove. Sous « À suivre », la page dit pourquoi :
+    « même kick · une quinte d'écart · plus d'énergie ». Le bouton **Compatibles** ne garde que les sons notés 75 et
+    plus, les meilleurs en haut. Dans **Paramètres**, chaque critère peut être ignoré ou compter beaucoup : règle-les à
+    ton oreille. À côté de la tonalité, un rond plein veut dire « la même que ce qui joue », un rond vide « une quinte
+    d'écart ».
+    **⇄ Adapter** (`A`) envoie le son avec la tonalité, le kick et le tempo de ce qui joue. Ses motifs, sa basse, son acid
+    et son énergie restent les siens, et le son gardé n'est pas modifié. Dans **Paramètres** : ce qui est adapté, et
+    **Toujours adapter** pour le faire à chaque envoi (tout le set reste alors dans la même tonalité).
 13. **Courbe du set** : dans une playlist, les barres montrent l'énergie de chaque son et la ligne le BPM, dans
     l'ordre. Un clic sur une barre choisit le son.
 14. **Playlist intelligente** (**+ Playlist intelligente**) : elle se remplit seule selon tes règles (BPM, énergie,
@@ -194,12 +204,12 @@ veux.
 19. **Enregistrer tes répétitions** (**● REC** en haut) : la page enregistre ce qui sort du FM-1 (son entrée audio
     USB), avec un repère à chaque son envoyé. La première fois, Chrome demande l'accès au micro : c'est le FM-1.
     **Enregistrements** (à gauche) : écouter, télécharger, et **Repères (Audacity)** donne un fichier de repères
-    (dans Audacity : Fichier › Importer › Étiquettes). Format au choix : WAV (qualité CD, environ 635 Mo par heure)
-    ou Opus (environ 60 Mo par heure). Les fichiers restent dans le navigateur : télécharge ceux que tu veux garder.
+    (dans Audacity : Fichier › Importer › Étiquettes). Format au choix dans **Paramètres** : WAV (qualité CD, environ
+    635 Mo par heure) ou Opus (environ 60 Mo par heure). Les fichiers restent dans le navigateur : télécharge ceux que tu veux garder.
     Sur Android, Chrome peut prendre le micro du téléphone au lieu du FM-1 : écoute le début avant de compter dessus.
-20. **Aperçu sonore** : à la capture, coche « Garder un aperçu sonore », ou **◉ Aperçu 8 s** pour un son déjà gardé
-    qui joue. La page garde 8 secondes du son et sa forme d'onde, à côté du nom : un clic la joue, sans le FM-1.
-    **Exporter** avec « avec les aperçus » cochée les met dans le fichier.
+20. **Aperçu sonore** : **◉ Aperçu 8 s** pour un son gardé qui joue, ou à chaque capture si tu l'allumes dans
+    **Paramètres**. La page garde 8 secondes du son et sa forme d'onde, à côté du nom : un clic la joue, sans le FM-1.
+    **Paramètres** › « Mettre les aperçus dans l'export » les ajoute au fichier d'**Exporter**.
 21. **Partager** une playlist : un lien et un QR code qui contiennent toute la playlist. Qui l'ouvre peut l'importer
     ; ses propres sons ne sont pas touchés, et un son qu'il a déjà n'est pas doublé.
 22. **États d'un son** (sous « Sur le FM-1 ») : des pastilles pour changer le son qui joue sans changer sa graine.
@@ -211,14 +221,14 @@ veux.
     l'acid, la basse, la mutation et la page SYNTH vers le son suivant pendant ces mesures, l'énergie monte ou descend à
     chaque barre, et le son suivant (sa graine, ses motifs) arrive sur la dernière. L'écran affiche GLIDE et les mesures
     qui restent. Une touche NEW TRACK l'annule.
-24. **Ta batterie et ton kick avec le son** : à la capture, coche « Garder ta batterie SEQ et ton kick avec ce son »
-    (la page se souvient de ton choix). La batterie n'est gardée que si tu l'as faite ou changée dans SEQ ; celle du
+24. **Ta batterie et ton kick avec le son** : gardés à chaque capture, sauf si tu l'éteins dans **Paramètres** (la
+    fenêtre de capture dit ce qui part avec le son). La batterie n'est gardée que si tu l'as faite ou changée dans SEQ ; celle du
     générateur se refait toute seule. Le kick garde ses réglages EDIT (les couches, DRIVE, DISTO, TAIL, P DROP, TUNE…),
     pas ceux du KICK LAB, et ton volume de kick ne bouge pas. À l'envoi, la batterie et le kick arrivent à la même barre
     que le son, et les variations du générateur n'y touchent pas. Un son gardé sans eux joue la batterie du générateur
     et laisse le kick comme il est. Les liens de partage ne les emportent pas ; l'export, si.
-25. **🎯 Entraînement** (en haut) : le FM-1 doit jouer. La page te propose au hasard un son compatible avec ce qui
-    joue et pas encore joué, et compte les mesures jusqu'à la prochaine phrase (toutes les 8 mesures depuis PLAY). Tu
+25. **🎯 Entraînement** (en haut) : le FM-1 doit jouer. La page te propose au hasard un son compatible (noté 75 et
+    plus) avec ce qui joue et pas encore joué, et compte les mesures jusqu'à la prochaine phrase (toutes les 8 mesures depuis PLAY). Tu
     l'envoies quand tu veux ; la page dit s'il est tombé sur la phrase et tient le score (sons passés, sur la phrase,
     même tonalité), puis en propose un autre. L'enregistrement (● REC) se lance avec, pour réécouter tes enchaînements.
 26. **📺 Écran** (en haut) : l'écran du FM-1 en direct, en grand, avec à côté le son en cours (ses états), le

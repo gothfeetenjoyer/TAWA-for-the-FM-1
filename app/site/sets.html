@@ -46,8 +46,25 @@ button:disabled{opacity:.4;cursor:default}
 .seg button::before{background:var(--b2);box-shadow:inset 0 0 0 2px var(--bord2)}
 .seg button[aria-pressed=true]{color:var(--b1)}
 .seg button[aria-pressed=true]::before{background:var(--bile);box-shadow:none}
-label.chk{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:44px;padding:0 6px}
-label.chk input{width:20px;height:20px;accent-color:var(--bile)}
+.params{display:flex;flex-direction:column;gap:16px}
+.params .t{padding:14px 16px}
+.params h3{font:400 22px "Rubik Wet Paint",Impact,sans-serif;color:var(--pus);margin:0 0 4px}
+.params p{margin:0;font-size:13px;color:var(--flesh)}
+.params .p{display:flex;align-items:center;gap:16px;padding:10px 0;border-top:1px solid var(--bord)}
+.params h3+.p,.params h3+p+.p{margin-top:10px}
+.params .p>div{flex:1;min-width:0}
+.params .seg{flex-wrap:wrap}
+/* the switch: a slab of meat, dried when off, bile when on */
+.sw2{width:64px;min-width:64px;height:32px;min-height:32px;padding:0}
+.sw2::before,button.sw2::before{background:var(--b0);box-shadow:inset 0 0 0 2px var(--bord2)}
+.sw2::after{content:"";position:absolute;left:5px;top:5px;width:22px;height:22px;background:var(--rust);filter:url(#tw-rough);transition:left .12s}
+.sw2[aria-checked=true]::before{background:var(--bile);box-shadow:none}
+.sw2[aria-checked=true]::after{left:37px;background:var(--b1)}
+.why{color:var(--flesh);font-size:14px;min-height:20px}
+.why b{color:var(--flesh);font-size:17px}
+.why b.hi,.why i{color:var(--bile);font-style:normal}
+td.sc{color:var(--flesh);font-weight:700;white-space:nowrap}
+td.sc.hi{color:var(--bile)}
 #deck{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px 16px}
 .slot{padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
 .slot small{color:var(--flesh);text-transform:uppercase;letter-spacing:2px;font-weight:700;font-size:12px}
@@ -73,6 +90,7 @@ section#list{padding:12px;min-width:0;display:flex;flex-direction:column;gap:10p
 .lhead h2{color:var(--bile);font-size:26px;flex:1;min-width:150px}
 input[type=search],input[type=text],input[type=number],textarea,select{font:inherit;color:var(--bone);background:var(--b0);border:2px solid var(--bord2);padding:9px 10px;min-height:44px}
 input[type=search]{min-width:200px}
+select{appearance:none;padding-right:34px;background-image:linear-gradient(45deg,transparent 50%,var(--bile) 50%),linear-gradient(-45deg,transparent 50%,var(--bile) 50%);background-size:7px 7px;background-position:calc(100% - 18px) 55%,calc(100% - 11px) 55%;background-repeat:no-repeat}
 table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--flesh);padding:6px 8px;border-bottom:2px solid var(--bord2);cursor:pointer;user-select:none;white-space:nowrap}
 td{padding:6px 8px;border-bottom:1px solid var(--bord);vertical-align:middle}
@@ -105,6 +123,8 @@ dialog::backdrop{background:rgba(18,6,6,.7)}
 dialog h2{color:var(--bile);font-size:24px;margin-bottom:12px}
 dialog label,dialog .fl{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-size:13px;color:var(--flesh);text-transform:uppercase;letter-spacing:1px}
 dialog input,dialog textarea{width:100%}
+#f-with{text-transform:none;letter-spacing:0;font-size:13px;color:var(--flesh)}
+#f-with:empty{display:none}
 dialog .row{display:flex;flex-direction:row-reverse;gap:10px;justify-content:flex-start}
 .pop{position:absolute;z-index:8;padding:8px;display:flex;flex-direction:column;gap:2px;min-width:200px}
 .pop::before{background:var(--b2);box-shadow:inset 0 0 0 2px var(--bile)}
@@ -118,8 +138,8 @@ kbd{font:700 12px ui-monospace,monospace;background:var(--b2);border:1px solid v
 .tags{display:flex;gap:6px;flex-wrap:wrap}
 .tags button{min-height:36px;padding:6px 10px;color:var(--bone)}
 .tags button::before{background:var(--bruise)}
-.tags button[aria-pressed=true]{color:var(--b1)}
-.tags button[aria-pressed=true]::before{background:var(--bile)}
+.tags button[aria-pressed=true],.lhead button[aria-pressed=true]{color:var(--b1)}
+.tags button[aria-pressed=true]::before,.lhead button[aria-pressed=true]::before{background:var(--bile);box-shadow:none}
 .sw{display:flex;gap:6px;flex-wrap:wrap}
 .sw label{flex-direction:row;margin:0;cursor:pointer;position:relative}
 .sw input{position:absolute;opacity:0}
@@ -189,12 +209,13 @@ svg.pk rect{fill:var(--flesh)}
   nav .tools{flex-direction:row;flex-wrap:wrap;margin:0}
   th.opt,td.opt{display:none}
   thead{display:none}
-  tbody tr{display:grid;grid-template-columns:2.6em 1fr auto auto;align-items:center}
+  tbody tr{display:grid;grid-template-columns:2.6em 1fr auto auto auto;align-items:center}
   td{border:0}
   tbody tr{border-bottom:1px solid var(--bord)}
   td.nm{max-width:none}
   td.acts{grid-column:1/-1;text-align:left;padding-top:0}
   td.acts button{margin:0 6px 0 0}
+  .params .p:has(.seg){flex-direction:column;align-items:flex-start;gap:8px}
 }
 </style>
 </head>
@@ -204,8 +225,6 @@ svg.pk rect{fill:var(--flesh)}
   <img src="tawa_splash.png" alt="">
   <h1>TAWA sets</h1>
   <span class="sp"></span>
-  <label class="chk" title="Le FM-1 prend le BPM enregistré avec le son"><input type="checkbox" id="usebpm" checked> BPM du son</label>
-  <label class="chk" title="Ce que tu as coupé sur le FM-1 (ACID, BASS, HATS, CLAP) reste coupé quand un son arrive. Décoché : ACID et BASS reviennent comme le son a été gardé."><input type="checkbox" id="keepoff" checked> Garder mes sons coupés</label>
   <span class="seg" role="group" aria-label="Quand le son arrive">
     <button id="m-bar" aria-pressed="true" title="Le son arrive à la prochaine barre de mesure">Barre suivante</button>
     <button id="m-drop" aria-pressed="false" title="Une montée, et le son arrive sur le drop">Au drop</button>
@@ -230,11 +249,13 @@ svg.pk rect{fill:var(--flesh)}
     <small>À suivre</small>
     <div class="name" id="nextname">Rien de choisi</div>
     <div class="meta" id="nextmeta">Choisis un son dans la liste.</div>
+    <div class="why" id="why" hidden></div>
     <div class="count" id="count" aria-live="polite"></div>
     <div class="meta" id="train" hidden></div>
     <div class="row">
       <button id="send" class="big" disabled>▶ Envoyer <kbd>Entrée</kbd></button>
       <button id="senddrop" class="big ghost" disabled>⚡ Au drop <kbd>D</kbd></button>
+      <button id="sendadapt" class="big ghost" disabled title="Envoyer ce son avec la tonalité, le kick et le tempo de ce qui joue : ses motifs restent, l'original n'est pas modifié">⇄ Adapter <kbd>A</kbd></button>
     </div>
     <div class="row" id="vars">
       <button class="ghost" data-v="11" title="La même graine, un autre acid : essayé à la barre suivante">Autre acid</button>
@@ -251,6 +272,7 @@ svg.pk rect{fill:var(--flesh)}
     <a data-view="keys">Touches du FM-1 <span>15</span></a>
     <a data-view="hist">Historique <span id="cnt-hist">0</span></a>
     <a data-view="recs">Enregistrements <span id="cnt-recs"></span></a>
+    <a data-view="params">Paramètres <span>⚙</span></a>
     <h2>Playlists</h2>
     <div id="pls"></div>
     <div class="tools">
@@ -258,13 +280,12 @@ svg.pk rect{fill:var(--flesh)}
       <button class="ghost" id="newsmart" title="Une playlist qui se remplit seule, selon des règles">+ Playlist intelligente</button>
       <button class="ghost" id="export">Exporter</button>
       <label class="btn ghost"><input type="file" id="import" accept=".json,application/json" hidden>Importer</label>
-      <label class="chk"><input type="checkbox" id="exprev"> avec les aperçus</label>
       <span id="expnote"></span>
     </div>
   </nav>
   <section id="list" class="t" aria-live="polite"></section>
 </div>
-<p class="hint">Clavier : <kbd>↑</kbd> <kbd>↓</kbd> choisir · <kbd>Entrée</kbd> ou <kbd>Espace</kbd> envoyer · <kbd>D</kbd> au drop · <kbd>C</kbd> capturer · <kbd>/</kbd> chercher. Glisse un son sur une playlist pour l'y ajouter, ou dans la playlist pour changer l'ordre. Tout est gardé dans ce navigateur : exporte de temps en temps. Installe la page (menu de Chrome, « Installer ») : elle marche ensuite sans réseau.<br>
+<p class="hint">Clavier : <kbd>↑</kbd> <kbd>↓</kbd> choisir · <kbd>Entrée</kbd> ou <kbd>Espace</kbd> envoyer · <kbd>D</kbd> au drop · <kbd>A</kbd> adapté à ce qui joue · <kbd>C</kbd> capturer · <kbd>/</kbd> chercher. Glisse un son sur une playlist pour l'y ajouter, ou dans la playlist pour changer l'ordre. Tout est gardé dans ce navigateur : exporte de temps en temps. Installe la page (menu de Chrome, « Installer ») : elle marche ensuite sans réseau.<br>
 Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 en MIDI : dans FL Studio, désactive le port MIDI du FM-1 (le son USB, lui, marche toujours).</p>
 <dialog id="rdlg"><form method="dialog">
   <h2>Playlist intelligente</h2>
@@ -325,8 +346,7 @@ Chrome ou Edge. Sous Windows, un seul programme à la fois peut parler au FM-1 e
   <label>Tags<input type="text" id="f-tags" maxlength="120" placeholder="warm-up, peak, tribe…"></label>
   <div class="fl" role="radiogroup" aria-label="Couleur">Couleur<span class="sw" id="f-col"></span></div>
   <label>Note<textarea id="f-note" rows="2" maxlength="300"></textarea></label>
-  <label class="chk" id="f-prevl"><input type="checkbox" id="f-prev"> Garder un aperçu sonore (8 s)</label>
-  <label class="chk" id="f-kitl" hidden><input type="checkbox" id="f-kit"> Garder ta batterie SEQ et ton kick avec ce son</label>
+  <p id="f-with"></p>
   <div class="row"><button value="ok" id="f-ok" class="bile">Garder</button><button value="cancel" class="ghost" formnovalidate>Annuler</button></div>
 </form></dialog>
 
@@ -376,16 +396,47 @@ function changed(a, b) { for (let i = 1; i < TL; i++) if (![T.FLAGS, 10, T.ROOT]
 const same = (a, b) => sameSound(a, b) && !changed(a, b);
 const findTrack = (b) => db.tracks.find((t) => same(unhex(t.t), b)) || db.tracks.find((t) => sameSound(unhex(t.t), b));
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-/* with what plays: the same key (all of TAWA is phrygian) is perfect, a fifth either way (6 notes of 7 shared) good;
-   more than 5 % of tempo apart (when the FM-1 takes the sound's BPM) a step down. -1: nothing to compare with */
-function grade(t) {
-  if (!now) return -1;
-  const d = ((unhex(t.t)[T.ROOT] - now.b[T.ROOT]) % 12 + 12) % 12;
-  let g = d === 0 ? 2 : d === 5 || d === 7 ? 1 : 0;
-  if (g && $("usebpm").checked && t.bpm && now.bpm && Math.abs(t.bpm - now.bpm) > now.bpm * 0.05) g--;
-  return g;
+/* the settings (view "params"): a localStorage key each, its default here */
+const PREV = "tawa-sets-preview", RECFMT = "tawa-sets-recfmt", KIT = "tawa-sets-kit";
+const DEF = { "tawa-usebpm": "1", "tawa-keepoff": "1", "tawa-adapt": "0", "tawa-ad-key": "1", "tawa-ad-kick": "1", "tawa-ad-bpm": "1", [PREV]: "0", [KIT]: "1", "tawa-exprev": "0", [RECFMT]: "wav",
+  "tawa-w-kick": "1", "tawa-w-key": "1", "tawa-w-bpm": "1", "tawa-w-energy": "1", "tawa-w-acid": "1", "tawa-w-groove": "1" };
+const pref = Object.fromEntries(Object.entries(DEF).map(([k, v]) => [k, localStorage.getItem(k) ?? v]));   /* (read once: the score asks for every sound) */
+const get = (k) => pref[k], on = (k) => pref[k] === "1";
+/* a sound put in the key, on the kick and at the tempo of what plays (its patterns its own): bpm 0, the FM-1 keeps its tempo */
+function adapted(t) {
+  const b = unhex(t.t);
+  if (on("tawa-ad-key")) b[T.ROOT] = now.b[T.ROOT];
+  if (on("tawa-ad-kick")) b[T.SMP] = b[T.SMP] & 0xf0 | now.b[T.SMP] & 15;
+  return { ...t, t: hex(b), bpm: on("tawa-ad-bpm") ? 0 : t.bpm, kit: t.kit && on("tawa-ad-kick") ? (t.kit.d ? { d: t.kit.d } : undefined) : t.kit };
 }
-const GRADE = ["", "Compatible : une quinte d'écart", "Parfait : même tonalité"];
+/* how well it follows what plays, out of 100, and why. The weights: how much of the sound's spectrum moves with each when
+   it alone changes (measured in the simulator: the kick 2.0 dB, the key 1.2, the acid in or out 0.9, the energy 0.8, the
+   groove 0.5), the tempo set near the key; the settings leave one out or double it. All of TAWA is phrygian: two keys
+   share 6 notes of 7 a fifth apart, 2 a semitone apart (KEYFIT) */
+const WEIGHT = { kick: 26, key: 26, bpm: 22, energy: 10, acid: 9, groove: 7 }, KEYFIT = [1, 0, 0.4, 0.25, 0.15, 0.6, 0, 0.6, 0.15, 0.25, 0.4, 0];
+const keyGap = (t) => (now ? ((unhex(t.t)[T.ROOT] - now.b[T.ROOT]) % 12 + 12) % 12 : -1);
+const OKSCORE = 75;   /* (another kick, a key a semitone away or a tempo too far, each alone: just under) */
+function score(t, live, adapt = on("tawa-adapt")) {   /* (live: findTrack(now.b), the kept sound playing if any) */
+  if (!now) return null;
+  const lk = live && live.kit && live.kit.k;
+  if (adapt) t = adapted(t);
+  const a = now.b, b = unhex(t.t), k = t.kit && t.kit.k, d = keyGap(t), bpm = bpmOf(t) / 10, de = Math.min(100, b[T.ENERGY]) - Math.min(100, a[T.ENERGY]);
+  const mine = proto >= 7 && on("tawa-keepoff"), aa = !(a[T.FLAGS] & 1), ba = mine ? aa : !(b[T.FLAGS] & 1), osc = a[T.SMP] >> 6 === b[T.SMP] >> 6;
+  const kick = (a[T.SMP] & 15) === (b[T.SMP] & 15) && (!k || k === lk), dt = bpm && now.bpm ? bpm - now.bpm : 0, gr = a[T.STYLE] % 5 === b[T.STYLE] % 5;
+  const f = {
+    kick: [kick ? 1 : 0, kick ? "même kick" : "autre kick"],
+    key: [KEYFIT[d], d === 0 ? "même tonalité" : d === 5 || d === 7 ? "une quinte d'écart" : KEYFIT[d] >= 0.25 ? "tonalité éloignée" : "tonalité qui frotte"],
+    bpm: [Math.max(0, 1 - Math.abs(dt) / (now.bpm * 0.06 || 1)), Math.abs(dt) < 0.5 ? "même tempo" : `tempo ${dt > 0 ? "+" : "−"}${Math.abs(dt).toFixed(0)}`],
+    energy: [Math.max(0, 1 - Math.abs(de) / 50), Math.abs(de) < 8 ? "même énergie" : de > 0 ? "plus d'énergie" : "moins d'énergie"],
+    acid: [aa !== ba ? 0 : !aa || osc ? 1 : 0.5, aa !== ba ? (ba ? "l'acid arrive" : "l'acid part") : !aa ? "" : osc ? "même acid" : "autre acid"],
+    groove: [gr ? 1 : 0.3, gr ? "même groove" : "autre groove"],
+  };
+  let sum = 0, w = 0;
+  const why = [];
+  for (const c in WEIGHT) { const g = WEIGHT[c] * +get("tawa-w-" + c); w += g; sum += g * f[c][0]; if (g && f[c][1]) why.push([g, f[c][1]]); }
+  return { n: w ? Math.round(100 * sum / w) : 100, why: why.sort((x, y) => y[0] - x[0]).map((x) => x[1]) };
+}
+const KEYSAY = (d) => (d === 0 ? "Même tonalité que ce qui joue" : d === 5 || d === 7 ? "Une quinte d'écart avec ce qui joue" : "");
 /* a smart playlist: its rules pick the sounds */
 function match(r, t) {
   const b = unhex(t.t), e = info(b).energy;
@@ -441,7 +492,7 @@ async function poll() {
   if (!out || waiting) return;
   try {
     setNow(await must(2));
-    const sig = now.b[T.ROOT] + "/" + now.bpm;
+    const sig = [T.ROOT, T.SMP, T.ENERGY, T.STYLE, T.FLAGS, T.SEED0, T.SEED1].map((k) => now.b[k]).join() + "/" + now.bpm;
     if (sig !== nowSig && compatF && !($("q") && $("q").matches(":focus"))) { nowSig = sig; drawList(); } else nowSig = sig;
     trainStep(); drawDeck(); markLive(); autoStep();
   } catch (e) { /* next time */ }
@@ -468,7 +519,10 @@ function rows() {
   const q = ($("q") && $("q").value || "").trim().toLowerCase();
   if (q) r = r.filter((t) => (t.name + " " + metaOf(unhex(t.t), t.bpm) + " " + (t.note || "") + " " + (t.tags || []).join(" ")).toLowerCase().includes(q));
   if (tagF) r = r.filter((t) => (t.tags || []).includes(tagF));
-  if (compatF && now) r = r.filter((t) => grade(t) > 0);
+  if (compatF && now) {   /* (the best first, what plays left out) */
+    const live = findTrack(now.b);
+    return r.filter((t) => t !== live).map((t) => [score(t, live).n, t]).filter((x) => x[0] >= OKSCORE).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
+  }
   if (sortBy && view === "all") {
     const k = { name: (t) => t.name.toLowerCase(), bpm: (t) => t.bpm || 0, key: (t) => info(unhex(t.t)).key, groove: (t) => info(unhex(t.t)).groove, energy: (t) => info(unhex(t.t)).energy }[sortBy];
     r = r.slice().sort((a, b) => (k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0));
@@ -479,13 +533,11 @@ async function capture() {
   try {
     const d = await must(2), b = d.slice(0, TL), bpm = (d[TL] | d[TL + 1] << 8) / 10, i = info(b), old = findTrack(b);
     const k = proto >= 4 ? await must(9) : null;   /* (4: its drums, when they're the player's, and its kick) */
-    $("f-prevl").hidden = !navigator.mediaDevices; $("f-prev").checked = localStorage.getItem(PREV) === "1";
-    $("f-kitl").hidden = !k; $("f-kit").checked = localStorage.getItem(KIT) !== "0";
+    const wantPrev = !!navigator.mediaDevices && on(PREV), wantKit = k && on(KIT);
+    $("f-with").textContent = [wantKit && (k[1] ? "ta batterie SEQ et ton kick" : "ton kick"), wantPrev && "un aperçu de 8 s"].filter(Boolean).join(", ").replace(/^./, (c) => "Gardé avec : " + c);
     const r = await ask("Garder ce son", { name: (old && !changed(unhex(old.t), b) ? old.name + " (bis)" : `Son ${db.tracks.length + 1} — ${i.key} ${i.groove}`), bpm, note: "", tags: old ? old.tags : [], color: old ? old.color : 0 });
-    const wantPrev = !$("f-prevl").hidden && $("f-prev").checked, wantKit = k && $("f-kit").checked; $("f-prevl").hidden = $("f-kitl").hidden = true;
+    $("f-with").textContent = "";
     if (!r) return;
-    localStorage.setItem(PREV, wantPrev ? "1" : "0");
-    if (k) localStorage.setItem(KIT, wantKit ? "1" : "0");
     const t = { id: uid(), ...r, t: hex(b), gen, added: new Date().toISOString() };
     if (wantKit) t.kit = { k: hex(k.slice(2 + KD)), ...(k[1] ? { d: hex(k.slice(2, 2 + KD)) } : {}) };
     if (wantPrev) setTimeout(() => preview(t), 0);
@@ -495,13 +547,17 @@ async function capture() {
   } catch (e) { say(e.message, 1); }
 }
 function nameBytes(s) { return Array.from(s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^ -~]/g, "?").slice(0, 16), (c) => c.charCodeAt(0)); }
-const bpmOf = (t) => ($("usebpm").checked && t.bpm ? Math.round(t.bpm * 10) : 0);
+const bpmOf = (t) => (on("tawa-usebpm") && t.bpm ? Math.round(t.bpm * 10) : 0);
 const optOf = (p, id) => (p && p.opts && p.opts[id]) || {};
 const plNow = () => (view.startsWith("pl:") ? view.slice(3) : null);
 /* drop: true / false, or undefined: the sound's own arrival in its playlist, else the header's. x.pl: the playlist it
    is sent from, x.in: its bar line (protocol 2: the FM-1 counts) */
+let lastAd = null;
 async function play(t, drop, x = {}) {
   if (!t) return;
+  const ad = (x.adapt || on("tawa-adapt")) && now;
+  if (ad) t = adapted(t);
+  lastAd = ad ? unhex(t.t) : null;
   const pid = x.pl !== undefined ? x.pl : plNow(), o = optOf(plOf(pid), t.id);
   const glide = drop === undefined && o.how === "glide" && proto >= 3 && now && now.c && now.c.step !== 0xff;   /* (3: the
                                        sounds' settings moved over its bars, from the next bar line) */
@@ -509,8 +565,8 @@ async function play(t, drop, x = {}) {
   const n = glide ? Math.max(2, x.in || o.gl || 4) : x.in || 0;
   try {
     const bpm = bpmOf(t);
-    if (proto >= 4 && t.kit) await must(10, [(t.kit.d ? 1 : 0) | 2, ...(t.kit.d ? unhex(t.kit.d) : Array(KD).fill(0)), ...unhex(t.kit.k)]);   /* (held: in with it) */
-    if (proto >= 2) await must(7, [(glide ? 2 : drop ? 1 : 0) | (proto >= 7 && !$("keepoff").checked ? 16 : 0), bpm & 255, bpm >> 8, Math.min(255, n), glide ? o.gl || 4 : drop ? DSM[o.ds || 0] : 0, drop ? o.db || 0 : 0, ...unhex(t.t), ...nameBytes(t.name)]);
+    if (proto >= 4 && t.kit) await must(10, [(t.kit.d ? 1 : 0) | (t.kit.k ? 2 : 0), ...(t.kit.d ? unhex(t.kit.d) : Array(KD).fill(0)), ...(t.kit.k ? unhex(t.kit.k) : Array(144).fill(0))]);   /* (held: in with it) */
+    if (proto >= 2) await must(7, [(glide ? 2 : drop ? 1 : 0) | (proto >= 7 && !on("tawa-keepoff") ? 16 : 0), bpm & 255, bpm >> 8, Math.min(255, n), glide ? o.gl || 4 : drop ? DSM[o.ds || 0] : 0, drop ? o.db || 0 : 0, ...unhex(t.t), ...nameBytes(t.name)]);
     else await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
     if (proto >= 2) {                  /* its bar line, as the FM-1 counts it */
       setNow(await must(2));
@@ -524,7 +580,7 @@ async function play(t, drop, x = {}) {
     if (rec) rec.markers.push({ t: (performance.now() - rec.t0) / 1000, name: t.name, mode: glide ? "glide" : drop ? "drop" : "bar" });
     if (db.history.length > 5000) db.history.splice(0, db.history.length - 5000);
     save();
-    if (!x.auto) say((glide ? `En fondu, là dans ${n} mesures : ` : drop ? "Au drop : " : x.in > 1 ? `Dans ${x.in} mesures : ` : "Barre suivante : ") + t.name);
+    if (!x.auto) say((glide ? `En fondu, là dans ${n} mesures : ` : drop ? "Au drop : " : x.in > 1 ? `Dans ${x.in} mesures : ` : "Barre suivante : ") + t.name + (ad ? " (adapté)" : ""));
     const r = rows(), i = r.findIndex((x) => x.id === t.id);   /* the set goes on: the next one ready */
     if (view.startsWith("pl:") && i >= 0 && i + 1 < r.length) selId = r[i + 1].id;
     draw(); setTimeout(poll, 300);
@@ -562,10 +618,10 @@ function autoToggle(pl) {
    random; you send it, on a phrase's first bar line (every 8 since PLAY) or not; the rehearsal recorded meanwhile */
 let train = null;
 function trainPick() {
-  const live = now && findTrack(now.b), c = db.tracks.filter((t) => !played.has(t.id) && (!live || t.id !== live.id) && grade(t) > 0);
+  const live = now && findTrack(now.b), c = db.tracks.filter((t) => !played.has(t.id) && (!live || t.id !== live.id) && score(t, live).n >= OKSCORE);
   if (!c.length) { trainStop(); return say("Entraînement fini : plus de son compatible pas encore joué"); }
   const t = c[Math.floor(Math.random() * c.length)];
-  train.target = t.id; train.g = grade(t); selId = t.id; draw();
+  train.target = t.id; train.g = keyGap(on("tawa-adapt") ? adapted(t) : t); selId = t.id; draw();
 }
 function trainToggle() {
   if (train) { trainStop(); return say("Entraînement arrêté"); }
@@ -577,7 +633,7 @@ function trainToggle() {
 }
 function trainSent(T) {
   const on = T !== null && T % 8 === 0;
-  train.n++; train.phrase += on ? 1 : 0; train.key += train.g === 2 ? 1 : 0; train.last = on;
+  train.n++; train.phrase += on ? 1 : 0; train.key += train.g === 0 ? 1 : 0; train.last = on;
   train.wait = train.target; train.target = null;
 }
 function trainStop() { train = null; draw(); }
@@ -648,8 +704,6 @@ async function editOpts(pl, t) {
 }
 const cleanOpt = (o) => ({ how: ["bar", "drop", "glide"].includes(o.how) ? o.how : "", ds: DSM[int(o.ds, 0, 13, 0)], db: int(o.db, 0, 5, 0), bars: int(o.bars, 0, 255, 0), gl: int(o.gl, 2, 16, 4) });
 const optText = (o) => [o.bars ? o.bars + " mes." : "", o.how === "glide" ? `≈ fondu ${o.gl || 4} m` : o.how === "drop" || o.ds || o.db ? "⚡ " + (o.ds ? DSN[DSM[o.ds]] : "drop") + (o.db ? " " + ["", "0", "1", "2", "4", "8"][o.db] + " m" : "") : o.how === "bar" ? "▶ barre" : ""].filter(Boolean).join(" · ");
-$("f-prevl").hidden = true;   /* (the preview's box: only when a sound is captured) */
-$("f-kitl").hidden = true;
 function ask(title, v) {
   return new Promise((ok) => {
     const d = $("dlg");
@@ -710,7 +764,7 @@ function drawDeck() {
   if (!now) { $("nowname").textContent = out ? "…" : "Pas connecté"; $("nowmeta").textContent = out ? "…" : "Branche le FM-1 en USB et clique sur Connecter."; }
   else {
     const t = findTrack(now.b);
-    $("nowname").textContent = trial && same(trial.b, now.b) ? trialName() + " (essai)" : t ? t.name + (changed(unhex(t.t), now.b) ? " (modifié)" : "") : "Son pas encore gardé";
+    $("nowname").textContent = trial && same(trial.b, now.b) ? trialName() + " (essai)" : t ? t.name + (changed(unhex(t.t), now.b) || (lastAd && t.t !== hex(lastAd) && same(lastAd, now.b)) ? (lastAd && same(lastAd, now.b) ? " (adapté)" : " (modifié)") : "") : "Son pas encore gardé";
     $("nowmeta").textContent = metaOf(now.b, now.bpm);
   }
   const s = cur();
@@ -719,6 +773,10 @@ function drawDeck() {
   $("vkeep").hidden = !trial;
   $("nextname").textContent = s ? s.name : "Rien de choisi";
   $("nextmeta").textContent = s ? metaOf(unhex(s.t), s.bpm) + (s.kit ? (s.kit.d ? " · ta batterie, ton kick" : " · ton kick") : "") + (s.note ? " · " + s.note : "") : "Choisis un son dans la liste.";
+  const lv = now && findTrack(now.b), sc = s && score(s, lv), sa = sc && !on("tawa-adapt") && score(s, lv, true);
+  $("why").hidden = !sc;
+  if (sc) { $("why").innerHTML = `<b class="${sc.n >= OKSCORE ? "hi" : ""}">${sc.n}/100</b> · ${sc.why.join(" · ")}${sa && sa.n > sc.n ? ` · <i>adapté : ${sa.n}/100</i>` : ""}`; }
+  $("sendadapt").hidden = on("tawa-adapt"); $("sendadapt").disabled = !(s && out && now);
   $("send").disabled = $("senddrop").disabled = $("st-send").disabled = $("st-drop").disabled = !(s && out);
   $("count").textContent = $("st-count").textContent = countText();
   $("train").hidden = !train; $("train").textContent = trainText();
@@ -734,8 +792,9 @@ function markLive() {
   const t = now && findTrack(now.b);
   document.querySelectorAll("tbody tr[data-id]").forEach((tr) => {
     tr.classList.toggle("live", !!t && tr.dataset.id === t.id);
-    const x = db.tracks.find((y) => y.id === tr.dataset.id), c = tr.querySelector(".cd"), g = x ? grade(x) : -1;
-    if (c) { c.className = "cd g" + g; c.parentNode.title = GRADE[g] || ""; }
+    const x = db.tracks.find((y) => y.id === tr.dataset.id), c = tr.querySelector(".cd"), d = x ? keyGap(x) : -1, m = tr.querySelector(".sc"), sc = x && score(x, t);
+    if (c) { c.className = "cd g" + (d === 0 ? 2 : d === 5 || d === 7 ? 1 : 0); c.parentNode.title = KEYSAY(d); }
+    if (m) { m.textContent = !sc || (t && x.id === t.id) ? "—" : sc.n; m.title = sc ? sc.why.join(" · ") : "Connecte le FM-1 : la note compare avec ce qu'il joue"; m.classList.toggle("hi", !!sc && sc.n >= OKSCORE); }
   });
 }
 function drawList() {
@@ -743,10 +802,11 @@ function drawList() {
   L.textContent = "";
   const head = document.createElement("div"); head.className = "lhead";
   head.innerHTML = `<h2></h2><input type="search" id="q" placeholder="Chercher (nom, tonalité, groove…)" aria-label="Chercher">`;
-  head.querySelector("h2").textContent = view === "keys" ? "Touches du FM-1" : view === "hist" ? "Historique" : pl ? pl.name : "Tous les sons";
+  head.querySelector("h2").textContent = view === "keys" ? "Touches du FM-1" : view === "hist" ? "Historique" : view === "params" ? "Paramètres" : pl ? pl.name : "Tous les sons";
   L.append(head);
   if (view === "keys") { head.querySelector("input").remove(); drawKeys(L, head); return; }
   if (view === "hist") { head.querySelector("input").remove(); drawHist(L); return; }
+  if (view === "params") { head.querySelector("input").remove(); drawParams(L); return; }
   if (view === "recs") { head.querySelector("input").remove(); head.querySelector("h2").textContent = "Enregistrements"; drawRecs(L, head); return; }
   const tags = [...new Set(viewTracks().flatMap((t) => t.tags || []).concat(tagF || []))].sort();
   if (tags.length) {
@@ -758,7 +818,7 @@ function drawList() {
   const b = (txt, fn, cls = "ghost") => { const x = document.createElement("button"); x.className = cls; x.textContent = txt; x.onclick = fn; head.append(x); return x; };
   if (pl && bankFor === pl.id) { head.querySelector("input").remove(); drawBank(L, head, pl); return; }
   b("Compatibles", () => { if (!now) return say("Connecte le FM-1 : la page compare avec ce qu'il joue.", 1); compatF = !compatF; draw(); }).setAttribute("aria-pressed", compatF);
-  head.lastChild.title = "Seulement les sons qui s'enchaînent bien avec ce qui joue sur le FM-1 (tonalité et BPM)";
+  head.lastChild.title = `Les sons notés ${OKSCORE} et plus avec ce que joue le FM-1, les meilleurs en haut`;
   if (pl) {
     if (pl.rules) { b("Règles", () => editSmart(pl)); b("Figer", () => { const p = { id: uid(), name: pl.name + " (figée)", items: itemsOf(pl).slice() }; db.playlists.push(p); view = "pl:" + p.id; save(); draw(); say("Une playlist normale, que tu peux réordonner"); }); }
     b(auto === pl.id ? "⏸ Pause enchaînement" : "Enchaînement auto", () => autoToggle(pl)).setAttribute("aria-pressed", auto === pl.id);
@@ -777,14 +837,14 @@ function drawList() {
   }
   if (pl && r.length > 1) drawCurve(L, r);
   const tb = document.createElement("table");
-  const cols = [["#", null, ""], ["Nom", "name", ""], ["BPM", "bpm", ""], ["Ton.", "key", ""], ["Groove", "groove", "opt"], ["Acid", null, "opt"], ["Kick", null, "opt"], ["Énergie", "energy", "opt"], ["", null, ""]];
+  const cols = [["#", null, ""], ["Nom", "name", ""], ["BPM", "bpm", ""], ["Ton.", "key", ""], ["Note", null, ""], ["Groove", "groove", "opt"], ["Acid", null, "opt"], ["Kick", null, "opt"], ["Énergie", "energy", "opt"], ["", null, ""]];
   tb.innerHTML = "<thead><tr>" + cols.map(([n, k, c]) => `<th class="${c}" data-k="${k || ""}">${n}${sortBy && sortBy === k ? " ▾" : ""}</th>`).join("") + "</tr></thead><tbody></tbody>";
   tb.querySelectorAll("th[data-k]").forEach((th) => th.dataset.k && view === "all" && (th.onclick = () => { sortBy = sortBy === th.dataset.k ? null : th.dataset.k; draw(); }));
   const body = tb.querySelector("tbody");
   r.forEach((t, n) => {
     const i = info(unhex(t.t)), tr = document.createElement("tr");
     tr.dataset.id = t.id; tr.className = (t.id === selId ? "sel " : "") + (played.has(t.id) ? "played" : ""); tr.draggable = true;
-    tr.innerHTML = `<td class="n">${pl && !pl.rules ? '<span class="grip" aria-hidden="true">⠿</span>' : ""}${n + 1}</td><td class="nm"></td><td>${t.bpm ? t.bpm.toFixed(1) : "—"}</td><td><i class="cd"></i>${i.key}</td><td class="opt">${i.groove}</td><td class="opt">${i.acid}</td><td class="opt">${i.kick}</td><td class="opt">${i.energy} %</td><td class="acts"></td>`;
+    tr.innerHTML = `<td class="n">${pl && !pl.rules ? '<span class="grip" aria-hidden="true">⠿</span>' : ""}${n + 1}</td><td class="nm"></td><td>${t.bpm ? t.bpm.toFixed(1) : "—"}</td><td><i class="cd"></i>${i.key}</td><td class="sc">—</td><td class="opt">${i.groove}</td><td class="opt">${i.acid}</td><td class="opt">${i.kick}</td><td class="opt">${i.energy} %</td><td class="acts"></td>`;
     tr.querySelector(".nm").textContent = t.name; tr.querySelector(".nm").title = t.note || "";
     (t.tags || []).forEach((g) => { const x = document.createElement("span"); x.className = "tag"; x.textContent = g; tr.querySelector(".nm").append(x); });
     if (t.peaks) {
@@ -1005,7 +1065,6 @@ function openShared() {
 }
 
 /* the FM-1's sound: it is a USB audio input ("TAWA FM-1"), opened raw (no echo cancelling, noise cutting or gain) */
-const PREV = "tawa-sets-preview", RECFMT = "tawa-sets-recfmt", KIT = "tawa-sets-kit";
 let inStream = null, rec = null, prevBusy = false;
 async function fmInput() {
   if (inStream && inStream.active) return inStream;
@@ -1064,7 +1123,7 @@ function wavHead(n) {
 }
 const recDir = async () => (await navigator.storage.getDirectory()).getDirectoryHandle("rec", { create: true });
 async function recStart() {
-  const fmt = localStorage.getItem(RECFMT) === "opus" ? "opus" : "wav", st = await fmInput(), dir = await recDir();
+  const fmt = get(RECFMT), st = await fmInput(), dir = await recDir();
   const name = "tawa-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-") + (fmt === "wav" ? ".wav" : ".webm");
   const w = await (await dir.getFileHandle(name, { create: true })).createWritable();
   const r = { name, fmt, w, p: Promise.resolve(), bytes: 0, t0: performance.now(), start: new Date().toISOString(), markers: [] };
@@ -1110,9 +1169,6 @@ const dl = (blob, name) => { const a = document.createElement("a"); a.href = URL
 /* Audacity's labels: start, end, text, a line each (File > Import > Labels) */
 const labels = (m) => m.markers.map((k) => `${k.t.toFixed(3)}\t${k.t.toFixed(3)}\t${k.name}${k.mode === "drop" ? " (drop)" : ""}`).join("\n") + "\n";
 async function drawRecs(L, head) {
-  const f = document.createElement("label"); f.className = "chk";
-  f.innerHTML = `Format <select id="recfmt"><option value="wav">WAV (qualité CD, ~635 Mo par heure)</option><option value="opus">Opus (~60 Mo par heure)</option></select>`;
-  head.append(f); $("recfmt").value = localStorage.getItem(RECFMT) || "wav"; $("recfmt").onchange = (e) => localStorage.setItem(RECFMT, e.target.value);
   const box = document.createElement("div"); box.className = "recs"; L.append(box);
   if (!navigator.storage || !navigator.storage.getDirectory) { box.textContent = "Ce navigateur ne sait pas garder d'enregistrements."; return; }
   const dir = await recDir(), metas = [];
@@ -1122,7 +1178,7 @@ async function drawRecs(L, head) {
   $("cnt-recs").textContent = metas.length || "";
   const est = await navigator.storage.estimate().catch(() => null);
   const p = document.createElement("p"); p.className = "hint"; p.style.padding = "0";
-  p.textContent = "● REC en haut enregistre ce qui sort du FM-1, avec un repère à chaque son envoyé. Les fichiers restent dans ce navigateur : télécharge-les." + (est ? ` Place utilisée : ${(est.usage / 1e9).toFixed(2)} Go sur ${(est.quota / 1e9).toFixed(0)} Go.` : "");
+  p.textContent = "● REC en haut enregistre ce qui sort du FM-1, avec un repère à chaque son envoyé. Les fichiers restent dans ce navigateur : télécharge-les. Le format (WAV ou Opus) se choisit dans Paramètres." + (est ? ` Place utilisée : ${(est.usage / 1e9).toFixed(2)} Go sur ${(est.quota / 1e9).toFixed(0)} Go.` : "");
   box.append(p);
   if (!metas.length) { const e = document.createElement("div"); e.className = "empty"; e.textContent = "Aucun enregistrement."; box.append(e); }
   for (const m of metas) {
@@ -1140,6 +1196,43 @@ async function drawRecs(L, head) {
     b("Supprimer", async () => { if (!confirm("Supprimer cet enregistrement ?")) return; await dir.removeEntry(m.name).catch(() => {}); await dir.removeEntry(m.name + ".json").catch(() => {}); draw(); });
     box.append(d);
   }
+}
+
+/* the settings: a switch, or a few choices, each kept at once */
+const LEVELS = [["0", "Ignorer"], ["1", "Normal"], ["2", "Beaucoup"]];
+const PARAMS = [
+  ["Quand un son arrive", "", [
+    ["tawa-usebpm", "Prendre le BPM du son", "Le FM-1 passe au tempo enregistré avec le son. Sinon il garde le sien."],
+    ["tawa-keepoff", "Garder mes sons coupés", "Ce que tu as coupé avec ACID, BASS, HATS ou CLAP reste coupé. Sinon ACID et BASS reviennent comme le son a été gardé."]]],
+  ["Adapter", "Le son arrive accordé à ce qui joue. Ses motifs restent, et le son gardé n'est pas modifié.", [
+    ["tawa-adapt", "Toujours adapter", "Chaque envoi est adapté, sans le bouton Adapter. Tout le set reste alors dans la même tonalité."],
+    ["tawa-ad-key", "La tonalité", ""], ["tawa-ad-kick", "Le kick", ""], ["tawa-ad-bpm", "Le tempo", ""]]],
+  ["Ce qui compte dans la note", "La note sur 100 dit si un son suit bien celui qui joue. Donne plus de poids à ce que ton oreille remarque.", [
+    ["tawa-w-kick", "Le kick", "", LEVELS], ["tawa-w-key", "La tonalité", "", LEVELS], ["tawa-w-bpm", "Le tempo", "", LEVELS],
+    ["tawa-w-energy", "L'énergie", "", LEVELS], ["tawa-w-acid", "L'acid", "", LEVELS], ["tawa-w-groove", "Le groove de la basse", "", LEVELS]]],
+  ["Quand tu captures un son", "", [
+    [KIT, "Garder ma batterie et mon kick", "La batterie que tu as écrite dans SEQ et ton kick reviennent avec le son."],
+    [PREV, "Garder un aperçu de 8 secondes", "Pour réécouter le son sans le FM-1. Le navigateur demande l'accès au son."]]],
+  ["Fichiers", "", [
+    [RECFMT, "Format de REC", "WAV : qualité CD, environ 635 Mo par heure. Opus : environ 60 Mo par heure.", [["wav", "WAV"], ["opus", "Opus"]]],
+    ["tawa-exprev", "Mettre les aperçus dans l'export", "Le fichier exporté est plus lourd."]]],
+];
+function drawParams(L) {
+  const box = document.createElement("div"); box.className = "params"; L.append(box);
+  PARAMS.forEach(([title, hint, list]) => {
+    const g = document.createElement("div"); g.className = "t"; g.innerHTML = `<h3>${title}</h3>` + (hint ? `<p>${hint}</p>` : "");
+    list.forEach(([k, name, txt, of]) => {
+      const d = document.createElement("div"); d.className = "p"; d.innerHTML = `<div>${name}${txt ? `<p>${txt}</p>` : ""}</div>`;
+      const set = (v) => { localStorage.setItem(k, (pref[k] = v)); draw(); document.querySelector(`[data-k="${k}"][data-to="${of ? v : v === "1" ? 0 : 1}"]`)?.focus(); };
+      const bt = (to, cls, txt2) => { const x = document.createElement("button"); x.className = cls; x.textContent = txt2; x.dataset.k = k; x.dataset.to = to; x.onclick = () => set(String(to)); return x; };
+      if (of) {
+        const q = document.createElement("span"); q.className = "seg"; q.setAttribute("role", "group"); q.setAttribute("aria-label", name);
+        of.forEach(([v, w]) => { const x = bt(v, "", w); x.setAttribute("aria-pressed", get(k) === v); q.append(x); }); d.append(q);
+      } else { const x = bt(on(k) ? 0 : 1, "sw2", ""); x.setAttribute("role", "switch"); x.setAttribute("aria-checked", on(k)); x.setAttribute("aria-label", name); d.append(x); }
+      g.append(d);
+    });
+    box.append(g);
+  });
 }
 
 /* GENERATOR's 15 keys */
@@ -1172,8 +1265,8 @@ function draw() { drawNav(); drawList(); drawDeck(); }
 /* files */
 $("export").onclick = async () => {
   const a = document.createElement("a"), previews = {};
-  if ($("exprev").checked) for (const t of db.tracks) { const p = t.peaks && await idbDo("readonly", (st) => st.get(t.id)).catch(() => null); if (p) previews[t.id] = { type: p.type, b64: await b64Of(p) }; }
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "TAWA sets", version: 1, ...db, ...($("exprev").checked ? { previews } : {}) }, null, 1)], { type: "application/json" }));
+  if (on("tawa-exprev")) for (const t of db.tracks) { const p = t.peaks && await idbDo("readonly", (st) => st.get(t.id)).catch(() => null); if (p) previews[t.id] = { type: p.type, b64: await b64Of(p) }; }
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "TAWA sets", version: 1, ...db, ...(on("tawa-exprev") ? { previews } : {}) }, null, 1)], { type: "application/json" }));
   a.download = "tawa-sets-" + new Date().toISOString().slice(0, 10) + ".json"; a.click();
   localStorage.setItem(EXPORTED, new Date().toISOString()); drawNav();
 };
@@ -1208,13 +1301,11 @@ $("recbtn").onclick = recToggle;
 $("prevbtn").onclick = () => { const t = now && db.tracks.find((x) => same(unhex(x.t), now.b)); if (!t) return say("Garde d'abord ce son (Capturer), puis son aperçu.", 1); preview(t); };
 $("send").onclick = () => play(cur());
 $("senddrop").onclick = () => play(cur(), true);
+$("sendadapt").onclick = () => play(cur(), undefined, { adapt: 1 });
 $("newpl").onclick = () => newPl();
 $("newsmart").onclick = newSmart;
 document.querySelectorAll("#vars button[data-v]").forEach((x) => (x.onclick = () => vary(+x.dataset.v)));
 $("vkeep").onclick = keepTrial;
-$("usebpm").onchange = () => markLive();
-$("keepoff").checked = localStorage.getItem("tawa-keepoff") !== "0";
-$("keepoff").onchange = (e) => localStorage.setItem("tawa-keepoff", e.target.checked ? "1" : "0");
 COL.forEach((c, i) => { const l = document.createElement("label"); l.innerHTML = `<input type="radio" name="col" value="${i}"><span></span>`; l.title = i ? "Couleur " + i : "Sans couleur"; l.querySelector("span").style.background = c || "var(--b2)"; l.querySelector("input").setAttribute("aria-label", l.title); $("f-col").append(l); });
 /* the stage: on a phone beside the FM-1, the screen kept on */
 async function keepAwake() { try { if (navigator.wakeLock && !$("stage").hidden) wake = await navigator.wakeLock.request("screen"); } catch (e) { /* refused: the screen may sleep */ } }
@@ -1304,6 +1395,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "Escape" && !$("screen").hidden) screen(false);
   else if ((e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); play(cur()); }
   else if (e.key === "d" || e.key === "D") play(cur(), true);
+  else if ((e.key === "a" || e.key === "A") && now) play(cur(), undefined, { adapt: 1 });
   else if ((e.key === "c" || e.key === "C") && out) capture();
   else if (e.key === "/") { e.preventDefault(); $("q")?.focus(); }
 });

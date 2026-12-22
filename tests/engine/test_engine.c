@@ -663,6 +663,20 @@ static void test_dub(void)
                 tail = fabsf(bl[j]);
     }
     CHECK(tail > 0.01f, "dub echoes ring on after the pad (peak %.3f)", tail);
+    p.dub_fb = 0.95f;                        /* (every knob at its end: loud, never running away) */
+    p.dub_mix = p.dub_tone = 1.0f;
+    brk_fx_set(&p);
+    for (i = 0; i < 44100u * 60u; i += BLOCK) {
+        uint32_t j;
+        for (j = 0; j < BLOCK; j++)
+            buf[j] = i < 44100u * 5u ? ((j & 63u) < 32u ? 0.8f : -0.8f) : 0.0f;
+        brk_fx_process(buf, 0, 0, 0, 0, bl, br, BLOCK, i < 44100u * 5u ? 1u << PAD_DUB : 0u);
+        for (tail = 0.0f, j = 0; j < BLOCK; j++)
+            tail = fabsf(bl[j]) > tail ? fabsf(bl[j]) : tail;
+        if (!(tail <= 1.001f))
+            break;
+    }
+    CHECK(tail < 0.05f, "dub at its loudest: bounded, gone in a minute (peak %.3f at %u)", tail, (unsigned)i);
     brk_fx_delay_buffer(0, 0u);
 }
 
