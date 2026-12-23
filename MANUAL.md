@@ -17,9 +17,9 @@ aussi, et les drops tombent quand tu veux. Toi, tu tournes quatre potards et tu 
 5. **Touche blanche 16, DROP** : une montée dès le temps suivant, puis le drop.
 6. **Touche blanche 1, NEW TRACK** : un nouveau morceau à la prochaine barre de mesure.
 
-## HOME : trois pages
+## HOME : quatre pages
 
-Appuie sur **HOME** pour passer de PERFORM à GENERATOR puis à SYNTH, et revenir.
+Appuie sur **HOME** pour passer de PERFORM à GENERATOR, à SYNTH puis à VOICE, et revenir.
 
 ### PERFORM
 
@@ -72,6 +72,29 @@ bouge (ACID CUT, ACID RESO, ACID ENV, BASS CUT) ; SHAPE sa forme (SINE, TRIANGLE
 
 **NEW TRACK** tire tous ces réglages au hasard avec le reste. **NEW ACID** et **NEW BASS** changent les notes mais
 gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page SYNTH.
+
+### VOICE : tes voix
+
+Huit voix à toi (des mots, des cris, un bout de texte), jouées par-dessus la musique. Tu les découpes et tu les envoies
+depuis la page **TAWA sets**, onglet **Voix** (voir « Tes sets sur l'ordinateur », 27). Rien ne se place tout seul : une
+voix part quand tu la joues ou quand tu as posé un pas.
+
+| Sur la page VOICE | |
+| --- | --- |
+| Touches blanches 1 à 8 | jouent les voix (9 à 16 restent les gestes habituels, BREAKDOWN et DROP compris) |
+| K1 TUNE | la hauteur, de -12 à +12 demi-tons (plus haut, c'est aussi plus rapide) |
+| K2 FILTER | au milieu rien ; à gauche passe-bas, à droite passe-haut |
+| K3 ECHO | combien part dans l'écho |
+| K4 LEVEL | son volume |
+| REC allumé | jouer une touche écrit un pas à cet endroit (8 mesures de 16 pas, 24 pas au plus) |
+| SEL + REC | efface les pas de la voix choisie |
+
+Les potards règlent la dernière voix jouée. **Sur les autres pages, SEL + touches 1 à 8** jouent les voix. Une seule voix
+parle à la fois : la suivante coupe celle d'avant. Pendant qu'elle parle, la basse, l'acid et les charleys reculent un peu
+(RECUL SON, sur la page Voix), jamais le kick.
+
+Les pas vont avec le morceau : gardés sur ses touches de GENERATOR et par BACK, partis avec NEW TRACK. Les voix
+elles-mêmes restent dans le FM-1 quand tu l'éteins ; **WIPE MEMORY les efface**.
 
 ## Les seize touches blanches (pages de jeu)
 
@@ -255,6 +278,18 @@ veux.
     une valeur qui change arrive presque tout de suite, mais la grande forme d'onde ne se met à jour qu'environ une fois
     par seconde (le câble MIDI ne peut pas faire plus sans gêner le reste). Si tu
     synchronises FL Studio sur l'horloge MIDI du FM-1, ferme l'écran pendant que tu enregistres.
+
+27. **Voix** (à gauche) : tes huit voix pour la page VOICE du FM-1. **Dépose un son** (mp3, wav…) sur un emplacement ou
+    enregistre-toi au micro, tire **DÉBUT** et **FIN** sur la forme d'onde, règle, puis **Envoyer au FM-1**. Il faut
+    arrêter la musique pour l'envoi ; le bouton montre où il en est. Les huit ensemble : **14,6 secondes**, 116 Ko
+    au plus ; ton fichier de départ, lui, peut être plus gros.
+    HAUTEUR, FILTRE, ÉCHO, RECUL SON et VOLUME changent tout de suite sur le FM-1, même en jouant ; FONDU, SATUR. et
+    DÉCLIN sont dans la voix : renvoie-la pour les entendre. **Touche** : une fois, tant que tenue, ou en boucle.
+    **Départ** : tout de suite, au temps, ou à la mesure.
+    **Pas** : 8 mesures de 16 pas, pour chaque son. Clique une case pour y poser la voix choisie, reclique dessus pour la
+    régler : à chaque tour, un sur deux, un sur quatre ou une chance sur deux, et une hauteur, un filtre, un écho ou un
+    volume pour ce pas seulement. Ils partent avec le son à chaque envoi. Des pas joués sur le FM-1 (REC) s'affichent
+    ici, et la page te demande avant de les garder. **Exporter** emporte les voix et les pas ; les liens de partage, non.
 
 Sous Windows, un seul programme à la fois peut utiliser le MIDI du FM-1 : si FL Studio l'a pris, désactive le port
 MIDI du FM-1 dans FL Studio (le son USB, lui, continue de marcher).

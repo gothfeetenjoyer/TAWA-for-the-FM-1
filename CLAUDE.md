@@ -74,6 +74,15 @@ below.
   the kick bits 0-3 (0 the synth), the bass 4-5, the acid 6-7. EDIT on a sampled kick: `kick_render`'s sample path
   reads DRIVE (`intensity`), DISTO (`KICK_TERROR`), TAIL (the SUB's decay: its length) and P DROP (`KS_DROP`: its pitch);
   `kick_pre_go` sets them neutral when one is picked.
+- **VOICES** (`app/dsp/voice.c`, HOME's fourth page `PG_VO`, `set2.vo` / `vs` / `svs`): eight samples of the player's in
+  flash (`VO_AT` 0x97000, `VO_CAP` 116 KB, IMA ADPCM 16 kHz, one CRC over the bank: `vo_scan`), one voice at a time, placed
+  by hand only (the user's rule: nothing automatic; never a kick cut). Keys 1-8 on VOICE, SEL + 1-8 elsewhere; steps
+  `vo_seq_t` (24, over 8 bars, each its condition and four locks) kept with the track. Mixed over the whole mix right
+  before the final limiter, clipped in the room the mix leaves (before that it pushed the kick down 2.4 to 5 dB); no voice:
+  bit for bit the sound without them. Cost (callgrind, no voice 100): 104 to 110, 114 with DUB held. SysEx zone 1
+  (`voice_sysex`: the bank refused while playing), level 8; the page bakes the voices (`bake`, `vSend`, view `voix`).
+  Tests `test_voice` (engine), `tests/scenarios/teuf_voice.txt`, `tests/site/voix.test.js` (the fake FM-1: `fake.js`).
+  WIPE MEMORY erases them.
 - **Gone** (LOAF BREAKER's, the break's): HOME's SPLIT and CHAOS (SELECT: PERFORM, GENERATOR), HOME held's SLICES view
   (the waveform always), SEL + EDIT's BREAK page (KICK, DRUMS), GLO SETTINGS' VIEW and BREAK TIME, SONG's breaks
   (TRACKS' K4, DROP SYNTH), GROOVE's BREAK ROWS, ARP's HOME K4 tab, the TUTORIAL and the
