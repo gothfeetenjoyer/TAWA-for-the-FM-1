@@ -392,6 +392,30 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   frames.push(...await s8.evaluate(() => fm.raw));
   await c8.close();
 
+  /* what to play next: never what plays nor another take of it, not played yet first, the closest when none is compatible */
+  const cN = await b.newContext(); await cN.addInitScript(fake);
+  const sN = await cN.newPage(); sN.on('pageerror', (e) => errs.push(e.message));
+  await sN.goto(url); await sN.click('#connect'); await sN.waitForSelector('#state.on');
+  for (const [n, sd, root, take] of [['A', 1, 5, 0], ['A bis', 1, 5, 1], ['B', 2, 5, 0], ['C', 3, 6, 0]]) {
+    await sN.evaluate(([sd, root, take]) => { fm.b[8] = sd; fm.b[9] = 7; fm.b[5] = root; fm.b[11] = take; }, [sd, root, take]);
+    await sN.click('#capture'); await sN.fill('#f-name', n); await sN.click('#f-ok'); await sN.waitForTimeout(50);
+  }
+  const sendN = async (n) => { await sN.locator('tbody tr td.nm').filter({ hasText: new RegExp(`^${n}$`) }).click(); await sN.click('#send'); await sN.waitForTimeout(1700); return sN.textContent('#nextname'); };
+  const listN = () => sN.evaluate(() => [...document.querySelectorAll('tbody tr .nm')].map((x) => x.firstChild.textContent).join());
+  const w1 = await sendN('A');
+  ok(await sN.textContent('#nowname') === 'A' && w1 === 'B', 'A in: B next, neither A nor its other take: ' + w1);
+  ok(await sN.evaluate(() => [...document.querySelectorAll('tbody tr')].map((x) => x.querySelector('.sc').textContent).join()) === '74,100,—,—', 'no note for what plays, nor for its other take');
+  await sN.click('.lhead button:text("Compatibles")'); ok(await listN() === 'B', 'the Compatibles: B alone: ' + await listN());
+  await sN.click('.lhead button:text("Compatibles")');
+  const w2 = [await sendN('B'), await sendN('A bis')];
+  ok(w2.join() === 'A bis,C' && (await sN.textContent('#why')).startsWith('74/100') && (await sN.textContent('#why')).includes('adapté : 100/100'), 'the ones not played yet, then C under 75, what adapting gives: ' + w2);
+  const w3 = await sendN('C');
+  ok(w3 === 'A' || w3 === 'B', 'all played: an older one again: ' + w3);
+  await sN.evaluate(() => { db.tracks = db.tracks.filter((t) => ['A', 'C'].includes(t.name)); fm.b[8] = 1; fm.b[5] = 5; fm.b[11] = 0; draw(); }); await sN.waitForTimeout(1200);
+  await sN.click('.lhead button:text("Compatibles")');
+  ok(await listN() === 'C' && (await sN.textContent('#list .empty')).includes('le plus proche'), 'none compatible: the closest, said so');
+  if (shots) await sN.screenshot({ path: shots + '/sets_plus_proche.png' });
+  await cN.close();
   /* session 6: the player's drums and kick kept with a sound, sent with it; training */
   const c9 = await b.newContext(); await c9.addInitScript(fake);
   const s9 = await c9.newPage(); s9.on('pageerror', (e) => errs.push(e.message)); s9.on('dialog', (d) => d.accept());

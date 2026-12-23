@@ -362,7 +362,7 @@ const STORE = "tawa-sets-v1", EXPORTED = "tawa-sets-exported", GAP = 30 * 60000;
 const COL = [null, "#cec658", "#e2ba6e", "#be6a58", "#8e3a24", "#924c68", "#562c4a", "#6a7254", "#aa8c64"];   /* ART_PAL's: bile, pus, flesh, rust, rose, bruise, moss, wood */
 const $ = (id) => document.getElementById(id);
 let db = load(), view = "all", selId = null, sortBy = null, mode = "bar", played = new Set(JSON.parse(sessionStorage.getItem("tawa-played") || "[]"));
-let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false, compatF = false, nowSig = "", trial = null, bankFor = null, proto = 1, auto = null, chain = null;
+let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false, compatF = false, nowSig = "", nowId = "", trial = null, bankFor = null, proto = 1, auto = null, chain = null;
 /* the FM-1's drop styles (DS_* + 1), in its order */
 const DSN = { 6: "AUTO", 2: "ROLL", 7: "ACID", 4: "STUTTER", 5: "FILTRE", 9: "SILENCE", 10: "TAPE" }, DSO = [6, 2, 7, 4, 5, 9, 10];
 const DSM = [0, 2, 2, 2, 4, 5, 6, 7, 7, 9, 10, 2, 2, 5];   /* (an older set's thirteen: the nearest) */
@@ -436,6 +436,22 @@ function score(t, live, adapt = on("tawa-adapt")) {   /* (live: findTrack(now.b)
   for (const c in WEIGHT) { const g = WEIGHT[c] * +get("tawa-w-" + c); w += g; sum += g * f[c][0]; if (g && f[c][1]) why.push([g, f[c][1]]); }
   return { n: w ? Math.round(100 * sum / w) : 100, why: why.sort((x, y) => y[0] - x[0]).map((x) => x[1]) };
 }
+/* the sounds to follow what plays, [score, sound], the best first: never what plays, nor another take of it (its seed) */
+const isLive = (t) => !!now && sameSound(unhex(t.t), now.b);
+function ranked(ts) {
+  const live = findTrack(now.b);
+  return ts.filter((t) => !isLive(t)).map((t) => [score(t, live).n, t]).sort((a, b) => b[0] - a[0]);
+}
+/* the compatible ones; none: the closest, its score says to adapt it */
+function compat(ts) {
+  const s = ranked(ts), ok = s.filter((x) => x[0] >= OKSCORE);
+  return (ok.length ? ok : s.slice(0, 1)).map((x) => x[1]);
+}
+/* what to play after what plays: one not played yet first; all played: not one of the last half sent */
+function nextFor() {
+  const v = ranked(viewTracks()), s = v.length ? v : ranked(db.tracks), late = new Set(db.history.slice(-(s.length >> 1)).map((h) => h.id));
+  return (s.find((x) => !played.has(x[1].id)) || s.find((x) => !late.has(x[1].id)) || s[0] || [])[1];
+}
 const KEYSAY = (d) => (d === 0 ? "Même tonalité que ce qui joue" : d === 5 || d === 7 ? "Une quinte d'écart avec ce qui joue" : "");
 /* a smart playlist: its rules pick the sounds */
 function match(r, t) {
@@ -492,6 +508,11 @@ async function poll() {
   if (!out || waiting) return;
   try {
     setNow(await must(2));
+    const id = [T.SEED0, T.SEED1, T.KIND].map((k) => now.b[k]).join(), s = cur();
+    if (id !== nowId) {                /* (another sound in, the one chosen: the next one proposed) */
+      nowId = id;
+      if (!train && !trial && (!s || isLive(s))) { selId = (nextFor() || {}).id || null; if (!($("q") && $("q").matches(":focus"))) drawList(); }
+    }
     const sig = [T.ROOT, T.SMP, T.ENERGY, T.STYLE, T.FLAGS, T.SEED0, T.SEED1].map((k) => now.b[k]).join() + "/" + now.bpm;
     if (sig !== nowSig && compatF && !($("q") && $("q").matches(":focus"))) { nowSig = sig; drawList(); } else nowSig = sig;
     trainStep(); drawDeck(); markLive(); autoStep();
@@ -519,10 +540,7 @@ function rows() {
   const q = ($("q") && $("q").value || "").trim().toLowerCase();
   if (q) r = r.filter((t) => (t.name + " " + metaOf(unhex(t.t), t.bpm) + " " + (t.note || "") + " " + (t.tags || []).join(" ")).toLowerCase().includes(q));
   if (tagF) r = r.filter((t) => (t.tags || []).includes(tagF));
-  if (compatF && now) {   /* (the best first, what plays left out) */
-    const live = findTrack(now.b);
-    return r.filter((t) => t !== live).map((t) => [score(t, live).n, t]).filter((x) => x[0] >= OKSCORE).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
-  }
+  if (compatF && now) return compat(r);
   if (sortBy && view === "all") {
     const k = { name: (t) => t.name.toLowerCase(), bpm: (t) => t.bpm || 0, key: (t) => info(unhex(t.t)).key, groove: (t) => info(unhex(t.t)).groove, energy: (t) => info(unhex(t.t)).energy }[sortBy];
     r = r.slice().sort((a, b) => (k(a) < k(b) ? -1 : k(a) > k(b) ? 1 : 0));
@@ -618,8 +636,8 @@ function autoToggle(pl) {
    random; you send it, on a phrase's first bar line (every 8 since PLAY) or not; the rehearsal recorded meanwhile */
 let train = null;
 function trainPick() {
-  const live = now && findTrack(now.b), c = db.tracks.filter((t) => !played.has(t.id) && (!live || t.id !== live.id) && score(t, live).n >= OKSCORE);
-  if (!c.length) { trainStop(); return say("Entraînement fini : plus de son compatible pas encore joué"); }
+  const c = compat(db.tracks.filter((t) => !played.has(t.id)));
+  if (!c.length) { trainStop(); return say("Entraînement fini : tous les sons sont passés"); }
   const t = c[Math.floor(Math.random() * c.length)];
   train.target = t.id; train.g = keyGap(on("tawa-adapt") ? adapted(t) : t); selId = t.id; draw();
 }
@@ -775,7 +793,8 @@ function drawDeck() {
   $("nextmeta").textContent = s ? metaOf(unhex(s.t), s.bpm) + (s.kit ? (s.kit.d ? " · ta batterie, ton kick" : " · ton kick") : "") + (s.note ? " · " + s.note : "") : "Choisis un son dans la liste.";
   const lv = now && findTrack(now.b), sc = s && score(s, lv), sa = sc && !on("tawa-adapt") && score(s, lv, true);
   $("why").hidden = !sc;
-  if (sc) { $("why").innerHTML = `<b class="${sc.n >= OKSCORE ? "hi" : ""}">${sc.n}/100</b> · ${sc.why.join(" · ")}${sa && sa.n > sc.n ? ` · <i>adapté : ${sa.n}/100</i>` : ""}`; }
+  if (sc && isLive(s)) $("why").textContent = "C'est le son qui joue.";
+  else if (sc) { $("why").innerHTML = `<b class="${sc.n >= OKSCORE ? "hi" : ""}">${sc.n}/100</b> · ${sc.why.join(" · ")}${sa && sa.n > sc.n ? ` · <i>adapté : ${sa.n}/100</i>` : ""}`; }
   $("sendadapt").hidden = on("tawa-adapt"); $("sendadapt").disabled = !(s && out && now);
   $("send").disabled = $("senddrop").disabled = $("st-send").disabled = $("st-drop").disabled = !(s && out);
   $("count").textContent = $("st-count").textContent = countText();
@@ -794,7 +813,7 @@ function markLive() {
     tr.classList.toggle("live", !!t && tr.dataset.id === t.id);
     const x = db.tracks.find((y) => y.id === tr.dataset.id), c = tr.querySelector(".cd"), d = x ? keyGap(x) : -1, m = tr.querySelector(".sc"), sc = x && score(x, t);
     if (c) { c.className = "cd g" + (d === 0 ? 2 : d === 5 || d === 7 ? 1 : 0); c.parentNode.title = KEYSAY(d); }
-    if (m) { m.textContent = !sc || (t && x.id === t.id) ? "—" : sc.n; m.title = sc ? sc.why.join(" · ") : "Connecte le FM-1 : la note compare avec ce qu'il joue"; m.classList.toggle("hi", !!sc && sc.n >= OKSCORE); }
+    if (m) { m.textContent = !sc || isLive(x) ? "—" : sc.n; m.title = sc && isLive(x) ? "Le son qui joue, ou une autre prise de lui" : sc ? sc.why.join(" · ") : "Connecte le FM-1 : la note compare avec ce qu'il joue"; m.classList.toggle("hi", !!sc && !isLive(x) && sc.n >= OKSCORE); }
   });
 }
 function drawList() {
@@ -818,7 +837,7 @@ function drawList() {
   const b = (txt, fn, cls = "ghost") => { const x = document.createElement("button"); x.className = cls; x.textContent = txt; x.onclick = fn; head.append(x); return x; };
   if (pl && bankFor === pl.id) { head.querySelector("input").remove(); drawBank(L, head, pl); return; }
   b("Compatibles", () => { if (!now) return say("Connecte le FM-1 : la page compare avec ce qu'il joue.", 1); compatF = !compatF; draw(); }).setAttribute("aria-pressed", compatF);
-  head.lastChild.title = `Les sons notés ${OKSCORE} et plus avec ce que joue le FM-1, les meilleurs en haut`;
+  head.lastChild.title = `Les sons notés ${OKSCORE} et plus avec ce que joue le FM-1, les meilleurs en haut (aucun : le plus proche)`;
   if (pl) {
     if (pl.rules) { b("Règles", () => editSmart(pl)); b("Figer", () => { const p = { id: uid(), name: pl.name + " (figée)", items: itemsOf(pl).slice() }; db.playlists.push(p); view = "pl:" + p.id; save(); draw(); say("Une playlist normale, que tu peux réordonner"); }); }
     b(auto === pl.id ? "⏸ Pause enchaînement" : "Enchaînement auto", () => autoToggle(pl)).setAttribute("aria-pressed", auto === pl.id);
@@ -834,6 +853,10 @@ function drawList() {
     const e = document.createElement("div"); e.className = "empty";
     e.textContent = q || tagF || compatF ? "Rien ne correspond." : pl && pl.rules ? "Aucun son ne suit ces règles pour l'instant." : pl ? "Playlist vide : clique sur + à côté d'un son dans « Tous les sons », ou glisse-le ici dans la liste de gauche." : "Aucun son gardé. Lance un son sur le FM-1 qui te plaît et clique sur « Capturer ce son ».";
     L.append(e); return;
+  }
+  if (compatF && now && score(r[0], findTrack(now.b)).n < OKSCORE) {
+    const e = document.createElement("div"); e.className = "empty"; e.textContent = `Aucun son n'atteint ${OKSCORE} avec ce qui joue : voici le plus proche. ⇄ Adapter le met dans sa tonalité, sur son kick et à son tempo.`;
+    L.append(e);
   }
   if (pl && r.length > 1) drawCurve(L, r);
   const tb = document.createElement("table");
@@ -1358,7 +1381,7 @@ function screen(on) {
 }
 function drawScrList() {   /* (the next few of the list, a click picks one) */
   if ($("screen").hidden) return;
-  const r = rows(), i = r.findIndex((t) => t.id === selId), L = $("scr-list");
+  const r = rows().filter((t) => t.id === selId || !isLive(t)), i = r.findIndex((t) => t.id === selId), L = $("scr-list");
   $("scr-state").textContent = $("state").textContent;
   L.textContent = "";
   r.slice(i + 1, i + 7).forEach((t) => {

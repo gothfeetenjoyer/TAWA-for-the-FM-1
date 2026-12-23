@@ -184,7 +184,9 @@ veux.
 12. **La note sur 100** dit si un son suit bien celui qui joue sur le FM-1. Elle compte le kick, la tonalité, le tempo
     (si le FM-1 prend celui du son), puis l'énergie, l'acid et le groove. Sous « À suivre », la page dit pourquoi :
     « même kick · une quinte d'écart · plus d'énergie ». Le bouton **Compatibles** ne garde que les sons notés 75 et
-    plus, les meilleurs en haut. Dans **Paramètres**, chaque critère peut être ignoré ou compter beaucoup : règle-les à
+    plus, les meilleurs en haut ; si aucun n'y arrive, il montre le plus proche : sa note te dit s'il faut l'adapter.
+    Quand un son est arrivé, **À suivre** en propose un autre : jamais celui qui joue ni une autre prise de lui, d'abord
+    ceux pas encore joués. Choisis-en un toi-même et la page n'y touche plus. Dans **Paramètres**, chaque critère peut être ignoré ou compter beaucoup : règle-les à
     ton oreille. À côté de la tonalité, un rond plein veut dire « la même que ce qui joue », un rond vide « une quinte
     d'écart ».
     **⇄ Adapter** (`A`) envoie le son avec la tonalité, le kick et le tempo de ce qui joue. Ses motifs, sa basse, son acid
@@ -238,7 +240,7 @@ veux.
     que le son, et les variations du générateur n'y touchent pas. Un son gardé sans eux joue la batterie du générateur
     et laisse le kick comme il est. Les liens de partage ne les emportent pas ; l'export, si.
 25. **🎯 Entraînement** (en haut) : le FM-1 doit jouer. La page te propose au hasard un son compatible (noté 75 et
-    plus) avec ce qui joue et pas encore joué, et compte les mesures jusqu'à la prochaine phrase (toutes les 8 mesures depuis PLAY). Tu
+    plus) avec ce qui joue et pas encore joué (aucun : le plus proche), et compte les mesures jusqu'à la prochaine phrase (toutes les 8 mesures depuis PLAY). Tu
     l'envoies quand tu veux ; la page dit s'il est tombé sur la phrase et tient le score (sons passés, sur la phrase,
     même tonalité), puis en propose un autre. L'enregistrement (● REC) se lance avec, pour réécouter tes enchaînements.
 26. **📺 Écran** (en haut) : l'écran du FM-1 en direct, en grand, avec à côté le son en cours (ses états), le
