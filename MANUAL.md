@@ -161,8 +161,8 @@ veux.
 3. **+ Nouvelle playlist** pour un set ; le bouton **+** d'un son l'y ajoute (ou glisse le son sur la playlist).
    Change l'ordre avec ↑ ↓ ou en glissant.
 4. Pendant le set : choisis un son (`↑` `↓`), **Envoyer** (`Entrée` ou `Espace`) le fait arriver à la prochaine barre
-   de mesure, **Au drop** (`D`) lance une montée et le fait arriver sur le drop. Le son suivant de la playlist est
-   prêt tout seul ; ceux déjà joués sont cochés. Le nom du son s'affiche en haut de HOME sur le FM-1.
+   de mesure, **Au drop** (`D`) lance une montée et le fait arriver sur le drop. Le son à suivre est proposé tout
+   seul (voir 12) ; ceux déjà joués sont cochés. Le nom du son s'affiche en haut de HOME sur le FM-1.
 5. **Paramètres** (à gauche, ⚙) : tous les réglages de la page, gardés dans le navigateur.
    **Prendre le BPM du son** (allumé au départ) : le FM-1 prend le BPM enregistré avec le son ; éteint, il garde le sien.
    **Garder mes sons coupés** (allumé au départ) : ce que tu as coupé avec ACID, BASS, HATS ou CLAP reste coupé quand un
@@ -181,15 +181,18 @@ veux.
     pour changer le suivant, et deux gros boutons, Envoyer et Au drop. L'écran ne s'éteint pas tant que la scène est
     ouverte.
 11. **Sans réseau** : dans Chrome, menu ⋮, « Installer la page » (ou « Ajouter à l'écran d'accueil » sur Android).
-    Ouverte une fois avec du réseau, la page marche ensuite sans, en free party. Elle se met à jour toute seule la
-    fois d'après quand il y a du réseau.
+    Ouverte une fois avec du réseau, la page marche ensuite sans, en free party. Quand il y a du réseau, elle s'ouvre
+    toujours dans sa dernière version.
 12. **La note sur 100** dit si un son suit bien celui qui joue sur le FM-1. Elle compte le kick, la tonalité, le tempo
     (si le FM-1 prend celui du son), puis l'énergie, l'acid et le groove. Sous « À suivre », la page dit pourquoi :
     « même kick · une quinte d'écart · plus d'énergie ». Le bouton **Compatibles** ne garde que les sons notés 75 et
     plus, les meilleurs en haut ; si aucun n'y arrive, il montre le plus proche : sa note te dit s'il faut l'adapter.
-    Quand un son est arrivé, **À suivre** en propose un autre : jamais celui qui joue ni une autre prise de lui, d'abord
-    ceux pas encore joués. Choisis-en un toi-même et la page n'y touche plus. Dans **Paramètres**, chaque critère peut être ignoré ou compter beaucoup : règle-les à
-    ton oreille. À côté de la tonalité, un rond plein veut dire « la même que ce qui joue », un rond vide « une quinte
+    Dès qu'un son joue, envoyé d'ici ou lancé sur le FM-1, **À suivre** en propose un autre tout seul, pris dans l'onglet
+    ouvert (Tous les sons, ou la playlist) : un son compatible, d'abord ceux pas encore joués ; si aucun ne l'est, celui
+    qui a la meilleure note. Jamais celui qui joue ni une autre prise de lui. Dans une playlist que tu as rangée, c'est
+    le son d'après s'il est compatible. Clique sur un son pour choisir toi-même : il reste jusqu'à ce que tu l'envoies,
+    que tu changes d'onglet ou que tu lances un autre son sur le FM-1. Dans **Paramètres**, chaque critère peut être
+    ignoré ou compter beaucoup : règle-les à ton oreille. À côté de la tonalité, un rond plein veut dire « la même que ce qui joue », un rond vide « une quinte
     d'écart ».
     **⇄ Adapter** (`A`) envoie le son avec la tonalité, le kick et le tempo de ce qui joue. Ses motifs, sa basse, son acid
     et son énergie restent les siens, et le son gardé n'est pas modifié. Dans **Paramètres** : ce qui est adapté, et

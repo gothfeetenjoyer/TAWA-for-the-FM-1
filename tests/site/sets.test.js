@@ -187,6 +187,12 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   ok(await p.evaluate(() => document.fonts.check('20px "Rubik Wet Paint"') && [...document.fonts].some((f) => f.family.includes('Rubik') && f.status === 'loaded')), 'offline: the font is there');
   ok(await p.evaluate(() => [...document.images].filter((i) => i.id !== 'qr').every((i) => i.complete && i.naturalWidth > 0)), 'offline: the pictures are there');
   await ctx.setOffline(false);
+  if (process.env.FRAMES) {            /* a newer page on the site: there at the first opening */
+    const fs = require('fs'), f = require('path').join(require('path').dirname(process.env.FRAMES), 'sets.html'), was = fs.readFileSync(f, 'utf8');
+    fs.writeFileSync(f, was.replace('<title>', '<title>v2 ')); await p.reload();
+    ok((await p.title()).startsWith('v2 '), 'a new version is there at the first opening');
+    fs.writeFileSync(f, was); await p.reload();
+  }
   const man = await (await p.request.get(`http://127.0.0.1:${port}/sets.webmanifest`)).json();
   ok(man.icons.length === 2 && man.start_url === 'sets.html', 'the manifest');
   if (shots) await p.screenshot({ path: shots + '/sets_horsligne.png' });
@@ -408,14 +414,53 @@ const seed = (p, s) => p.evaluate((s) => { fm.b[8] = s & 255; fm.b[9] = s >> 8; 
   await sN.click('.lhead button:text("Compatibles")'); ok(await listN() === 'B', 'the Compatibles: B alone: ' + await listN());
   await sN.click('.lhead button:text("Compatibles")');
   const w2 = [await sendN('B'), await sendN('A bis')];
-  ok(w2.join() === 'A bis,C' && (await sN.textContent('#why')).startsWith('74/100') && (await sN.textContent('#why')).includes('adapté : 100/100'), 'the ones not played yet, then C under 75, what adapting gives: ' + w2);
+  ok(w2.join() === 'A bis,B', 'the ones not played yet, then B again rather than C under 75: ' + w2);
   const w3 = await sendN('C');
-  ok(w3 === 'A' || w3 === 'B', 'all played: an older one again: ' + w3);
+  ok((w3 === 'A' || w3 === 'B') && (await sN.textContent('#why')).startsWith('74/100') && (await sN.textContent('#why')).includes('adapté : 100/100'), 'none compatible with C: the best score, what adapting gives: ' + w3);
   await sN.evaluate(() => { db.tracks = db.tracks.filter((t) => ['A', 'C'].includes(t.name)); fm.b[8] = 1; fm.b[5] = 5; fm.b[11] = 0; draw(); }); await sN.waitForTimeout(1200);
   await sN.click('.lhead button:text("Compatibles")');
   ok(await listN() === 'C' && (await sN.textContent('#list .empty')).includes('le plus proche'), 'none compatible: the closest, said so');
   if (shots) await sN.screenshot({ path: shots + '/sets_plus_proche.png' });
   await cN.close();
+
+  /* proposed by itself: as the FM-1 changes, from the tab open, over one picked only when it wasn't sent from here; compatible
+     before not played yet */
+  const cA = await b.newContext(); await cA.addInitScript(fake);
+  const sA = await cA.newPage(); sA.on('pageerror', (e) => errs.push(e.message));
+  await sA.goto(url);
+  await sA.evaluate(() => {           /* (L and M in one key, on one kick; N and O in another; P alone; the playlist M, L, N) */
+    const mk = (id, sd, root, smp) => ({ id, name: id, bpm: 175, note: '', tags: [], color: 0, gen: 1, added: new Date().toISOString(), t: hex(Uint8Array.from([0x54, 60, 50, 50, 20, root, 1, 0, sd, 9, 4, 0, 0, 0, 0, smp, ...Array(12).fill(0)])) });
+    db.tracks = [mk('L', 1, 5, 1), mk('M', 2, 5, 1), mk('N', 3, 11, 2), mk('O', 4, 11, 2), mk('P', 5, 8, 3)];
+    db.playlists = [{ id: 'x', name: 'Set X', items: ['M', 'L', 'N'] }]; save(); });
+  await sA.reload(); await sA.click('#connect'); await sA.waitForSelector('#state.on');
+  const fmA = (id) => sA.evaluate((id) => { const t = db.tracks.find((x) => x.id === id); fm.b = Array.from(unhex(t.t)); }, id);
+  const rowA = (n) => sA.locator('tbody tr td.nm').filter({ hasText: new RegExp(`^${n}$`) });
+  const nx = async (ms = 1000) => { await sA.waitForTimeout(ms); return sA.textContent('#nextname'); };
+  const seen = []; for (const id of ['L', 'N', 'M', 'O']) { await fmA(id); seen.push(await nx()); }
+  ok(seen.join() === 'M,O,L,N', 'a sound changed on the FM-1: the compatible one proposed each time: ' + seen);
+  await sA.evaluate(() => played.add('N')); await fmA('N'); await nx(); await sA.evaluate(() => { played.add('O'); }); await fmA('L'); await nx(); await fmA('N');
+  ok(await nx() === 'O', 'compatible though played already, before one not played that is not');
+  await fmA('P'); const far = await nx();
+  ok(+(await sA.textContent('#why b')).split('/')[0] < 75 && far === await sA.evaluate(() => ranked(db.tracks)[0][1].name), 'none compatible: the best score: ' + far);
+  await fmA('M'); await nx(); await sA.evaluate(() => { fm.b[5] = 11; fm.b[15] = 2; });
+  ok(['N', 'O'].includes(await nx()), 'its key and kick turned on the FM-1: one that follows it now');
+  await fmA('O'); ok(await nx() === 'N', 'the library: N after O');
+  await sA.click('nav a:has-text("Set X")'); await fmA('L'); const inX = await nx();
+  ok(inX === 'M', 'the playlist: its next (N) not compatible, M: ' + inX);
+  await fmA('M'); ok(await nx() === 'L', 'the playlist: its next one, compatible');
+  await fmA('O'); ok(await nx() === 'N', 'the playlist open: N, from it');
+  await rowA('L').click();
+  ok(await nx() === 'L', 'one picked by hand stays');
+  await sA.click('nav a[data-view="params"]'); ok(await nx(100) === 'L', 'the settings opened: it stays');
+  await sA.click('nav a[data-view="all"]'); ok(await nx(100) === 'N', 'another tab of sounds: proposed again');
+  await sA.evaluate(() => { fm.real = 1; }); await sA.click('#senddrop'); await sA.waitForTimeout(500);
+  ok(await sA.textContent('#nextname') === 'N', 'one waiting for its drop stays shown');
+  await rowA('P').click(); await sA.evaluate(() => fm.bars(12));
+  ok(await nx() === 'P' && await sA.textContent('#nowname') === 'N', 'one picked while it waited: kept when it lands');
+  await fmA('L'); ok(await nx() === 'M', 'then another sound on the FM-1: proposed again');
+  await rowA('L').click(); await sA.click('#send'); await sA.evaluate(() => fm.bars(2));
+  ok(await nx(1300) === 'M', 'the one playing sent again: another one proposed, not itself');
+  await cA.close();
   /* session 6: the player's drums and kick kept with a sound, sent with it; training */
   const c9 = await b.newContext(); await c9.addInitScript(fake);
   const s9 = await c9.newPage(); s9.on('pageerror', (e) => errs.push(e.message)); s9.on('dialog', (d) => d.accept());

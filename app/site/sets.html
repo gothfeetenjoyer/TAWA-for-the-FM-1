@@ -362,7 +362,7 @@ const STORE = "tawa-sets-v1", EXPORTED = "tawa-sets-exported", GAP = 30 * 60000;
 const COL = [null, "#cec658", "#e2ba6e", "#be6a58", "#8e3a24", "#924c68", "#562c4a", "#6a7254", "#aa8c64"];   /* ART_PAL's: bile, pus, flesh, rust, rose, bruise, moss, wood */
 const $ = (id) => document.getElementById(id);
 let db = load(), view = "all", selId = null, sortBy = null, mode = "bar", played = new Set(JSON.parse(sessionStorage.getItem("tawa-played") || "[]"));
-let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false, compatF = false, nowSig = "", nowId = "", trial = null, bankFor = null, proto = 1, auto = null, chain = null;
+let out = null, inp = null, queue = Promise.resolve(), waiting = null, now = null, keysCache = null, gen = 1, dragId = null, tagF = null, wake = null, persistAsked = false, compatF = false, nowSig = "", nowId = "", sentId = "", picked = 0, src = "all", trial = null, bankFor = null, proto = 1, auto = null, chain = null;
 /* the FM-1's drop styles (DS_* + 1), in its order */
 const DSN = { 6: "AUTO", 2: "ROLL", 7: "ACID", 4: "STUTTER", 5: "FILTRE", 9: "SILENCE", 10: "TAPE" }, DSO = [6, 2, 7, 4, 5, 9, 10];
 const DSM = [0, 2, 2, 2, 4, 5, 6, 7, 7, 9, 10, 2, 2, 5];   /* (an older set's thirteen: the nearest) */
@@ -447,10 +447,24 @@ function compat(ts) {
   const s = ranked(ts), ok = s.filter((x) => x[0] >= OKSCORE);
   return (ok.length ? ok : s.slice(0, 1)).map((x) => x[1]);
 }
-/* what to play after what plays: one not played yet first; all played: not one of the last half sent */
+/* what to play after what plays, among the sounds of the last tab of sounds opened (src; none other there: the library's):
+   a playlist put in order, the one after what plays if it is compatible (its chain on: that one anyway); else a compatible
+   one, not played yet first, then not one of the last sent; none compatible: the best score */
 function nextFor() {
-  const v = ranked(viewTracks()), s = v.length ? v : ranked(db.tracks), late = new Set(db.history.slice(-(s.length >> 1)).map((h) => h.id));
-  return (s.find((x) => !played.has(x[1].id)) || s.find((x) => !late.has(x[1].id)) || s[0] || [])[1];
+  const v = ranked(viewTracks(src)), s = v.length ? v : ranked(db.tracks), c = s.filter((x) => x[0] >= OKSCORE), late = new Set(db.history.slice(-(c.length >> 1)).map((h) => h.id));
+  const pl = plOf(src.slice(3)), it = pl ? itemsOf(pl) : [], i = it.indexOf((findTrack(now.b) || {}).id), nx = i >= 0 && it[i + 1];
+  if (nx && auto === pl.id) return db.tracks.find((t) => t.id === nx);
+  return (nx && !pl.rules && c.find((x) => x[1].id === nx) || c.find((x) => !played.has(x[1].id)) || c.find((x) => !late.has(x[1].id)) || s[0] || [])[1];
+}
+/* the next sound proposed by itself: what plays changed (fresh), or the one proposed plays or follows it no more; never
+   over one picked by hand, a training's or a trial's, nor while one sent waits for its bar line. True: another one */
+const idOf = (b) => [T.SEED0, T.SEED1, T.KIND].map((k) => b[k]).join();
+const pick = (id) => { selId = id; picked = Date.now(); };
+function suggest(fresh) {
+  const s = cur(), was = selId;
+  if (!now || (now.c && now.c.pc) || train || trial || (s && (picked || (!fresh && !isLive(s) && score(s, findTrack(now.b)).n >= OKSCORE)))) return false;
+  selId = (nextFor() || {}).id || null;
+  return selId !== was;
 }
 const KEYSAY = (d) => (d === 0 ? "Même tonalité que ce qui joue" : d === 5 || d === 7 ? "Une quinte d'écart avec ce qui joue" : "");
 /* a smart playlist: its rules pick the sounds */
@@ -508,11 +522,14 @@ async function poll() {
   if (!out || waiting) return;
   try {
     setNow(await must(2));
-    const id = [T.SEED0, T.SEED1, T.KIND].map((k) => now.b[k]).join(), s = cur();
-    if (id !== nowId) {                /* (another sound in, the one chosen: the next one proposed) */
+    const id = idOf(now.b), s = cur(), fresh = id !== nowId;
+    if (fresh) {                       /* (another sound in: one picked meanwhile stays if this one was sent from here, or
+                                          picked since the last look) */
+      if ((nowId && id !== sentId && Date.now() - picked > 1000) || (s && isLive(s))) picked = 0;
+      if (trial && id !== idOf(trial.b)) trial = null;
       nowId = id;
-      if (!train && !trial && (!s || isLive(s))) { selId = (nextFor() || {}).id || null; if (!($("q") && $("q").matches(":focus"))) drawList(); }
     }
+    if (suggest(fresh) && !($("q") && $("q").matches(":focus"))) drawList();
     const sig = [T.ROOT, T.SMP, T.ENERGY, T.STYLE, T.FLAGS, T.SEED0, T.SEED1].map((k) => now.b[k]).join() + "/" + now.bpm;
     if (sig !== nowSig && compatF && !($("q") && $("q").matches(":focus"))) { nowSig = sig; drawList(); } else nowSig = sig;
     trainStep(); drawDeck(); markLive(); autoStep();
@@ -528,10 +545,10 @@ function setNow(d) {
 /* the sounds */
 const cur = () => db.tracks.find((t) => t.id === selId);
 const plOf = (id) => db.playlists.find((p) => p.id === id);
-function viewTracks() {
+function viewTracks(v = view) {
   let ids;
-  if (view === "all") ids = db.tracks.map((t) => t.id);
-  else if (view.startsWith("pl:")) ids = itemsOf(plOf(view.slice(3)) || { items: [] });
+  if (v === "all") ids = db.tracks.map((t) => t.id);
+  else if (v.startsWith("pl:")) ids = itemsOf(plOf(v.slice(3)) || { items: [] });
   else return [];
   return ids.map((id) => db.tracks.find((t) => t.id === id)).filter(Boolean);
 }
@@ -561,7 +578,7 @@ async function capture() {
     if (wantPrev) setTimeout(() => preview(t), 0);
     db.tracks.unshift(t);
     if (view.startsWith("pl:") && !plOf(view.slice(3)).rules) plOf(view.slice(3)).items.push(t.id);
-    save(); selId = t.id; draw(); say("Gardé : " + t.name);
+    save(); draw(); say("Gardé : " + t.name);
   } catch (e) { say(e.message, 1); }
 }
 function nameBytes(s) { return Array.from(s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^ -~]/g, "?").slice(0, 16), (c) => c.charCodeAt(0)); }
@@ -586,6 +603,8 @@ async function play(t, drop, x = {}) {
     if (proto >= 4 && t.kit) await must(10, [(t.kit.d ? 1 : 0) | (t.kit.k ? 2 : 0), ...(t.kit.d ? unhex(t.kit.d) : Array(KD).fill(0)), ...(t.kit.k ? unhex(t.kit.k) : Array(144).fill(0))]);   /* (held: in with it) */
     if (proto >= 2) await must(7, [(glide ? 2 : drop ? 1 : 0) | (proto >= 7 && !on("tawa-keepoff") ? 16 : 0), bpm & 255, bpm >> 8, Math.min(255, n), glide ? o.gl || 4 : drop ? DSM[o.ds || 0] : 0, drop ? o.db || 0 : 0, ...unhex(t.t), ...nameBytes(t.name)]);
     else await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
+    sentId = idOf(unhex(t.t)); trial = null;
+    if (t.id === selId) picked = 0;
     if (proto >= 2) {                  /* its bar line, as the FM-1 counts it */
       setNow(await must(2));
       const c = now.c;
@@ -599,8 +618,6 @@ async function play(t, drop, x = {}) {
     if (db.history.length > 5000) db.history.splice(0, db.history.length - 5000);
     save();
     if (!x.auto) say((glide ? `En fondu, là dans ${n} mesures : ` : drop ? "Au drop : " : x.in > 1 ? `Dans ${x.in} mesures : ` : "Barre suivante : ") + t.name + (ad ? " (adapté)" : ""));
-    const r = rows(), i = r.findIndex((x) => x.id === t.id);   /* the set goes on: the next one ready */
-    if (view.startsWith("pl:") && i >= 0 && i + 1 < r.length) selId = r[i + 1].id;
     draw(); setTimeout(poll, 300);
   } catch (e) { say(e.message, 1); if (x.auto) { auto = null; draw(); } }
 }
@@ -667,7 +684,7 @@ function trainText() {
 function countText() {
   const c = now && now.c;
   if (!c || c.step === 0xff) return "";
-  const q = chain && c.pc && db.tracks.find((t) => t.id === chain.id);   /* (what's coming, named: the next one is already picked) */
+  const q = chain && c.pc && db.tracks.find((t) => t.id === chain.id);   /* (what's coming, named: another one may be picked already) */
   if (c.pc) return (q ? q.name + " : " : "") + (c.gl ? "fondu, là dans " : c.pc === 2 ? "arrive dans " : "drop dans ") + c.left + " mesure" + (c.left > 1 ? "s" : "");
   if (auto && chain && chain.pl === auto) {
     const o = optOf(plOf(auto), chain.id);
@@ -885,7 +902,7 @@ function drawList() {
     if (pl) btn("⚙", "Réglages dans ce set (arrivée, drop, durée)", () => editOpts(pl, t));
     if (pl && !pl.rules) { btn("↑", "Monter", () => move(pl, t.id, -1)); btn("↓", "Descendre", () => move(pl, t.id, 1)); btn("✕", "Enlever de la playlist", () => { pl.items = pl.items.filter((x) => x !== t.id); save(); draw(); }); }
     else { btn("+", "Ajouter à une playlist", (x) => menu(x, t)); btn("✎", "Modifier", () => edit(t)); btn("🗑", "Supprimer", () => del(t)); }
-    tr.onclick = () => { selId = t.id; draw(); };
+    tr.onclick = () => { pick(t.id); draw(); };
     tr.ondblclick = () => play(t, false);
     tr.ondragstart = (e) => { dragId = t.id; e.dataTransfer.setData("text/plain", t.id); e.dataTransfer.effectAllowed = "copyMove"; };
     tr.ondragend = () => { dragId = null; };
@@ -933,7 +950,7 @@ function drawHist(L) {
       const tr = document.createElement("tr");
       tr.innerHTML = `<td class="tm">${hm(h.at)}</td><td class="nm"></td><td>${h.mode === "drop" ? "⚡ drop" : h.mode === "glide" ? "≈ fondu" : "▶ barre"}</td><td>${h.bpm ? h.bpm.toFixed(1) : "—"}</td>`;
       tr.querySelector(".nm").textContent = nameNow(h);
-      tr.onclick = () => { if (db.tracks.some((t) => t.id === h.id)) { selId = h.id; drawDeck(); } };
+      tr.onclick = () => { if (db.tracks.some((t) => t.id === h.id)) { pick(h.id); drawDeck(); } };
       tb.append(tr);
     });
     box.append(s);
@@ -955,7 +972,7 @@ function drawCurve(L, r) {
       return `<rect data-id="${t.id}" x="${i * w + 3}" y="${H - h}" width="${w - 6}" height="${h}" class="${t.id === selId ? "sel" : played.has(t.id) ? "pl" : ""}"><title>${esc(t.name)} · énergie ${e} %${t.bpm ? " · " + t.bpm.toFixed(1) + " BPM" : ""}</title></rect>`; }).join("") +
     (bp.length > 1 ? `<polyline points="${r.map((t, i) => (t.bpm ? `${(i + 0.5) * w},${y(t.bpm)}` : "")).filter(Boolean).join(" ")}"/>` : "") +
     `</svg><small>Barres : l'énergie de chaque son · ligne : le BPM${bp.length ? ` (${lo.toFixed(1)} à ${hi.toFixed(1)})` : ""}${setLen(r)}</small>`;
-  d.querySelectorAll("rect").forEach((x) => (x.onclick = () => { selId = x.dataset.id; draw(); }));
+  d.querySelectorAll("rect").forEach((x) => (x.onclick = () => { pick(x.dataset.id); draw(); }));
   L.append(d);
 }
 
@@ -1030,7 +1047,7 @@ function keepTrial() {
   db.tracks.splice(db.tracks.indexOf(s) + 1, 0, t);
   const pl = view.startsWith("pl:") && plOf(view.slice(3));
   if (pl && !pl.rules && pl.items.includes(s.id)) pl.items.splice(pl.items.indexOf(s.id) + 1, 0, t.id);
-  trial = null; selId = t.id; save(); draw(); say("Gardé : " + t.name);
+  trial = null; pick(t.id); save(); draw(); say("Gardé : " + t.name);
 }
 
 /* sharing: a playlist in the link itself (#p=): its name, then each sound's 28 bytes, BPM and name, base64url */
@@ -1283,7 +1300,10 @@ async function drawKeys(L) {
 }
 async function keep(n, t) { try { await must(5, [n, ...unhex(t.t)]); say(`Touche ${n + 1} : ${t.name}`); } catch (e) { say(e.message, 1); } }
 
-function draw() { drawNav(); drawList(); drawDeck(); }
+function draw() {
+  if (view !== src && (view === "all" || view.startsWith("pl:"))) { src = view; picked = 0; suggest(true); }   /* (another tab of sounds: the next one from it) */
+  drawNav(); drawList(); drawDeck();
+}
 
 /* files */
 $("export").onclick = async () => {
@@ -1387,7 +1407,7 @@ function drawScrList() {   /* (the next few of the list, a click picks one) */
   r.slice(i + 1, i + 7).forEach((t) => {
     const li = document.createElement("li"); li.textContent = t.name;
     const m = document.createElement("small"); m.textContent = metaOf(unhex(t.t), t.bpm).split(" · ").slice(0, 2).join(" · "); li.append(m);
-    li.onclick = () => { selId = t.id; draw(); }; L.append(li);
+    li.onclick = () => { pick(t.id); draw(); }; L.append(li);
   });
 }
 function stage(on) {
@@ -1396,7 +1416,7 @@ function stage(on) {
   else { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (wake) wake.release().catch(() => {}); wake = null; }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") keepAwake(); });
-function step(d) { const r = rows(), i = r.findIndex((t) => t.id === selId), j = Math.max(0, Math.min(r.length - 1, i + d)); if (r[j]) { selId = r[j].id; draw(); document.querySelector("tr.sel")?.scrollIntoView({ block: "nearest" }); } }
+function step(d) { const r = rows(), i = r.findIndex((t) => t.id === selId), j = Math.max(0, Math.min(r.length - 1, i + d)); if (r[j]) { pick(r[j].id); draw(); document.querySelector("tr.sel")?.scrollIntoView({ block: "nearest" }); } }
 $("stagebtn").onclick = () => stage(true);
 $("scrbtn").onclick = () => screen(true);
 $("scr-exit").onclick = () => screen(false);
