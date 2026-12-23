@@ -5,6 +5,7 @@ the FM-1 is silent once it has been put back to play at the end. CI runs it (.gi
     python3 tools/soak.py --minutes 30 --seed 7 > app/build/soak.txt
     app/build/host/tawa_host app/build/soak.txt app/build/soak"""
 import argparse
+import pathlib
 import random
 
 BUTTONS = ["FX", "ENV", "LFO", "EDIT", "GLO", "HOME", "ARP", "SEQ", "REC", "OCT-", "OCT+"]
@@ -17,7 +18,12 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     a = ap.parse_args()
     r = random.Random(a.seed)
-    out = [f"# LOAF BREAKER: soak, {a.minutes:g} minutes, seed {a.seed} (tools/soak.py)", "wait 4200", "tap PLAY"]
+    out = [f"# LOAF BREAKER: soak, {a.minutes:g} minutes, seed {a.seed} (tools/soak.py)", "wait 4200"]
+    # (TAWA: three voices in, and steps for them: teuf_voice.txt's own frames)
+    voice = (pathlib.Path(__file__).parent.parent / "tests/scenarios/teuf_voice.txt").read_text().split("\n")
+    bank = [x for x in voice[: voice.index("expect vo_has 11")] if x.startswith(("sysex F07D43481", "wait"))]
+    steps = next(x for x in voice if x.startswith("sysex F07D434819"))
+    out += bank + [steps, "tap PLAY"]
     t, end = 0, int(a.minutes * 60000)
     while t < end:
         x = r.random()
@@ -48,6 +54,10 @@ def main():
             out.append("tap SAVE")
         elif x < 0.90:                                # SEL alone: the card
             out.append("tap SEL")
+        elif x < 0.93:                                # SEL + a white key: a voice, held or not; its steps again
+            k, h = r.choice([0, 1, 3]), r.choice([30, 300, 1200])
+            out += ["press SEL", f"key w{k} down", f"wait {h}", f"key w{k} up", "release SEL", steps]
+            t += h
         w = r.choice([40, 80, 150, 300, 600, 1200])
         out.append(f"wait {w}")
         t += w + 30

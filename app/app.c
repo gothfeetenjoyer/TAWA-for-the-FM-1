@@ -2941,7 +2941,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float mono[APP_BLOCK] PLAT_POOL, l[APP_BLOCK] PLAT_POOL, r[APP_BLOCK] PLAT_POOL, echo[APP_BLOCK] PLAT_POOL,
                  verb[APP_BLOCK] PLAT_POOL;
     static float kick[APP_BLOCK] PLAT_POOL, perc[APP_BLOCK] PLAT_POOL, env[APP_BLOCK] PLAT_POOL;
-    static float vox[APP_BLOCK] PLAT_POOL;   /* TAWA: the voice sounding, after the chain (von: one does) */
+    static float vox[APP_BLOCK] PLAT_POOL;   /* TAWA: the voice sounding (von: one does) */
     int von;
     static float kl[APP_BLOCK] PLAT_POOL, kr[APP_BLOCK] PLAT_POOL;   /* LOAF BREAKER: the kick through the overlays
                                           * alone (THRU KICK) */
@@ -3513,11 +3513,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             brk_fx_late_limit((uint32_t)kick_dry);   /* (0.9.31: then the limiter after the kick joins, brk_fx_add_dry) */
             brk_fx_process(mono, set.drums_chain ? drums : 0, echo, verb, set.drums_chain ? 0 : drums, l, r, m,
                            st.pads);
-            if (von)
-                for (i = 0; i < m; i++) {
-                    l[i] += vox[i];
-                    r[i] += vox[i];
-                }
         }
         {                                /* the overlays (ARP's white keys), on the whole mix: on the engine's beat while
                                           * playing, a clock of their own stopped */
@@ -3627,10 +3622,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 gg += ((on ? 0.0f : 1.0f) - gg) * 0.02f;
                 l[i] *= gg;
                 r[i] *= gg;
-                if (von) {               /* (TAWA: the voice alone goes on in the silence) */
-                    l[i] += vox[i] * (1.0f - gg);
-                    r[i] += vox[i] * (1.0f - gg);
-                }
             }
         }
         if (set.comp) {                  /* LOAF BREAKER: COMP (SEL + K3, ENV's KNOB): the whole mix over its threshold
@@ -3655,6 +3646,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             comp_gr = gmax > comp_gr * 0.97f ? gmax : comp_gr * 0.97f;
         } else
             comp_gr = 0.0f;
+        if (von)                         /* TAWA: the voice over the whole mix (through a drop's silence too), in the room the
+                                          * mix leaves it: cut there itself, never pushing the kick down in the limiter */
+            for (i = 0; i < m; i++) {
+                float a = l[i], b = r[i], v = vox[i], x = a + v, y = b + v;
+                l[i] = x > 1.05f ? (a > 1.05f ? a : 1.05f) : x < -1.05f ? (a < -1.05f ? a : -1.05f) : x;
+                r[i] = y > 1.05f ? (b > 1.05f ? b : 1.05f) : y < -1.05f ? (b < -1.05f ? b : -1.05f) : y;
+            }
         {                                /* LOAF BREAKER: the last guard, a look-ahead limiter: the mix delayed 64 samples
                                           * (1.5 ms) while its level, seen ahead, sets the gain, which comes down smoothly
                                           * before a peak reaches the output (no sudden steps: they were the distortion

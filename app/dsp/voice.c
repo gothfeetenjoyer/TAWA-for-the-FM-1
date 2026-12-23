@@ -90,7 +90,8 @@ static void run(float *out, const float *duck, uint32_t n, float speed, int held
                 lo += fc * bd;
                 h = y - lo - 0.9f * bd;
                 bd += fc * h;
-                y = flt > 0 ? h : lo;
+                y = brk_clampf(flt > 0 ? h : lo, -0.9f, 0.9f);   /* (a flat-topped voice high-passed peaks half as
+                                          * high again: cut back, or its echoes push the kick down) */
             }
             g *= fade;
             out[i] = x = y * lvl * g * (1.0f - duck[i]);
