@@ -3141,27 +3141,45 @@ static void test_kick_sample(void)       /* TEUF: a sampled kick, EDIT's knobs a
 static void test_kick_var(void)          /* TAWA: KICK VAR: its bars, which one when, a hit's look on both kicks, the bass silent */
 {
     static uint8_t pcm[8000];
+    static const uint32_t STYLE[TFK_N] = {TFB_BOUNCE, TFB_ROLL, TFB_OFF, TFB_BOUNCE};
     uint32_t i, k, b, seen = 0u;
     int32_t q;
-    for (i = 0; i < TF_KVARS; i++) {
-        const tf_kvar_t *v = &TF_KVAR[i];
+    for (i = 0; i < TFK_N * TF_KVARS; i++) {
+        const tf_kvar_t *v = tf_kick_bar(i / TF_KVARS, i % TF_KVARS);
+        uint32_t m = 0u;
         CHECK(v->n >= 4u && v->n <= TF_KHITS && !v->h[0].at && v->h[0].lvl == 100u && !v->h[0].semi, "kick var %u: its first beat",
               i);
         for (k = 0; k < v->n; k++) {
             uint32_t a = v->h[k].at, st = a / TF_KSTEP;
             CHECK(a < 48u && (!k || a > v->h[k - 1u].at), "kick var %u: hit %u in the bar, in order", i, k);
             CHECK(a % 12u == 0u || v->rest >> st & 1u, "kick var %u: the bass silent under hit %u", i, k);
+            m |= 1u << st;
         }
-        CHECK(!(v->rest & 7u), "kick var %u: the bass there on its first beat", i);
+        CHECK(!(v->rest & 3u), "kick var %u: the bass there on its first beat", i);
+        if (i / TF_KVARS != TFK_BOUNCE)  /* (none taken away, nothing changed before the last two beats) */
+            CHECK((m & 0x1111u) == 0x1111u && !((m | v->rest) & 0xEEu) && (m & 0xE000u), "kick var %u: only added, at the end", i);
+        if (i / TF_KVARS == TFK_TRIBAL)  /* (never on the tribal snare, but in the last beat's roll) */
+            CHECK(!(m & (i % TF_KVARS < 6u ? 0x4848u : 0x0848u)), "kick var %u: tribal", i);
     }
+    for (k = 0; k < 500u; k++)           /* a track's kind: its bass's groove, played with or not; its snare first */
+        for (i = 0; i < TFK_N; i++) {
+            tf_pat_t p;
+            uint32_t r = k + 1u;
+            tf_gen_bass(&p, k * 131u, 0.7f, STYLE[i]);
+            CHECK(tf_kick_kind(&p, i == TFK_TRIBAL ? 0x4848u : 0x8080u) == i, "kick kind: %u, seed %u", i, k);
+            tf_mutate(&p, TF_BASS, &r, 0.5f);
+            CHECK(tf_kick_kind(&p, i == TFK_TRIBAL ? 0x4848u : 0u) == i, "kick kind: %u, seed %u, a variation", i, k);
+            tf_gen_bass(&p, k * 131u, 0.7f, TFB_GALLOP);
+            CHECK(tf_kick_kind(&p, 0u) == TFK_OFF, "kick kind: a gallop, seed %u", k);
+        }
     for (k = 0; k < 500u; k++)
         for (b = 0; b < 64u; b++) {
-            const tf_kvar_t *v = tf_kick_var(k * 131u, b, 4u);
-            CHECK(!tf_kick_var(k * 131u, b, 0u) && (v != 0) == ((b & 3u) == 3u), "kick var: seed %u, bar %u", k, b);
+            uint32_t v = tf_kick_var(k * 131u, b, 4u);
+            CHECK(!tf_kick_var(k * 131u, b, 0u) && (v != 0u) == ((b & 3u) == 3u), "kick var: seed %u, bar %u", k, b);
             CHECK(v == tf_kick_var(k * 131u, b, 4u), "kick var: the same seed, the same bars");
             if (v) {
-                i = (uint32_t)(v - TF_KVAR);
-                CHECK((b & 15u) == 15u ? i >= 6u : (b & 15u) == 7u ? i == 4u || i == 5u : i < 4u, "kick var: bar %u: %u", b, i);
+                i = v - 1u;
+                CHECK((b & 15u) == 15u ? i == 6u || i == 7u : (b & 15u) == 7u ? i == 4u || i == 5u : i < 4u, "kick var: bar %u: %u", b, i);
                 seen |= 1u << i;
             }
         }

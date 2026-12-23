@@ -89,8 +89,10 @@ typedef struct {
 void tf_gen_drums(tf_drums_t *d, uint32_t seed, float energy, uint32_t kind);
 void tf_mutate_drums(tf_drums_t *d, uint32_t *rnd, float amount);
 
-/* KICK VAR: a bar's kicks in place of four to the floor (the rules of hardtek's turnarounds: the first beat always there,
- * small ones on the 4th bars, a roll rising and hardening on the 16th) */
+/* KICK VAR: a bar's kicks in place of four to the floor, as measured on free party records: everything as it was but the
+ * phrase's last beat (the last two at most), where kicks are added, never one taken away (a pause is BREAKDOWN's), the
+ * bass out under those alone. Only over a bass on every other 16th, no tribal snare, does the kick itself go off the beat
+ * (3-3-2) */
 typedef struct {
     uint8_t at;                          /* where in the bar: thirds of a 16th, 0..47 (TF_KSTEP a 16th) */
     uint8_t lvl;                         /* its level, % */
@@ -104,8 +106,10 @@ typedef struct {
     uint16_t rest;                       /* the bass silent on these 16ths (tf_rests) */
     tf_khit_t h[TF_KHITS];               /* rising */
 } tf_kvar_t;
-#define TF_KVARS 8u
-extern const tf_kvar_t TF_KVAR[TF_KVARS];
-/* bar (since the pattern began) of the track seed, varied every 8, 4 or 2 bars (0: never): its kicks, 0 as written */
-const tf_kvar_t *tf_kick_var(uint32_t seed, uint32_t bar, uint32_t every);
-const tf_kvar_t *tf_kick_held(uint32_t n);   /* the key held: its nth bar's, the four strong ones round */
+enum { TFK_BOUNCE, TFK_ROLL, TFK_OFF, TFK_TRIBAL, TFK_N };   /* (OFF: an offbeat or a galloping bass) */
+#define TF_KVARS 8u                      /* a kind's: four small, two of the 8th bars, two of the 16th */
+const tf_kvar_t *tf_kick_bar(uint32_t kind, uint32_t v);
+uint32_t tf_kick_kind(const tf_pat_t *bass, uint32_t snare);   /* (snare: a bar of the groove's, not its fill's) */
+/* bar (since the pattern began) of the track seed, varied every 8, 4 or 2 bars (0: never): its variation + 1, 0 none */
+uint32_t tf_kick_var(uint32_t seed, uint32_t bar, uint32_t every);
+uint32_t tf_kick_held(uint32_t n);       /* its key's nth one + 1: the four strong ones round */

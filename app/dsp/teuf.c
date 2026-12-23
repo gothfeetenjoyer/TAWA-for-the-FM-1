@@ -632,34 +632,70 @@ BRK_COLD void tf_mutate_drums(tf_drums_t *d, uint32_t *rnd, float amount)
     }
 }
 
-/* the four small ones (the gallop, the push, the hole, the double), the two of the 8th bars (3-3-2 rising, tribal), the
- * two of the 16th (the roll tightening, the triplets) */
 #define K(s, l, p, d) {(uint8_t)((s) * TF_KSTEP), l, p, d}
 #define T(t, l, p, d) {t, l, p, d}       /* (off the 16ths: in thirds) */
-const tf_kvar_t TF_KVAR[TF_KVARS] = {
-    {6u, 0xC000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 10), K(14, 85, 0, 15), K(15, 95, 0, 30)}},
-    {5u, 0x4800u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 10), K(11, 95, 0, 20), K(14, 100, 0, 35)}},
-    {5u, 0xC000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 10), K(14, 95, 0, 30), K(15, 100, 0, 45)}},
-    {5u, 0x4000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 15), K(14, 100, 3, 35)}},
-    {6u, 0x4848u, {K(0, 100, 0, 0), K(3, 95, 0, 15), K(6, 95, 0, 25), K(8, 100, 0, 20), K(11, 100, 3, 40), K(14, 100, 5, 60)}},
-    {6u, 0x4448u, {K(0, 100, 0, 0), K(3, 95, 0, 15), K(6, 95, 3, 25), K(10, 100, 1, 35), K(12, 100, 0, 35), K(14, 100, 5, 55)}},
-    {9u, 0xFF40u, {K(0, 100, 0, 10), K(4, 100, 0, 15), K(6, 95, 0, 20), K(8, 100, 0, 25), K(10, 100, 1, 30),
-                   K(12, 100, 3, 40), K(13, 100, 3, 45), K(14, 100, 5, 55), K(15, 100, 7, 70)}},
-    {8u, 0xFF00u, {K(0, 100, 0, 10), K(4, 100, 0, 20), K(8, 100, 0, 25), T(28, 95, 0, 30), T(32, 95, 1, 35),
-                   K(12, 100, 3, 40), T(40, 100, 5, 50), T(44, 100, 7, 65)}},
+enum { KB_GALLOP, KB_PUSH, KB_DOUBLE, KB_332, KB_TRIBE, KB_ROLL, KB_TRIPLET, KB_PICK, KB_8TH, KB_8THS, KB_16THS, KB_RUN, KB_SPLIT,
+       KB_WEAVE, KB_N };
+static const tf_kvar_t KBAR[KB_N] = {
+    [KB_GALLOP] = {6u, 0xC000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 10), K(14, 85, 0, 15),
+                   K(15, 95, 0, 30)}},
+    [KB_PUSH] = {5u, 0x4800u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 10), K(11, 95, 0, 20), K(14, 100, 0, 35)}},
+    [KB_DOUBLE] = {5u, 0x4000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 15), K(14, 100, 3, 35)}},
+    [KB_332] = {6u, 0x4848u, {K(0, 100, 0, 0), K(3, 95, 0, 15), K(6, 95, 0, 25), K(8, 100, 0, 20), K(11, 100, 3, 40),
+                K(14, 100, 5, 60)}},
+    [KB_TRIBE] = {6u, 0x4448u, {K(0, 100, 0, 0), K(3, 95, 0, 15), K(6, 95, 3, 25), K(10, 100, 1, 35), K(12, 100, 0, 35),
+                  K(14, 100, 5, 55)}},
+    [KB_ROLL] = {9u, 0xFF40u, {K(0, 100, 0, 10), K(4, 100, 0, 15), K(6, 95, 0, 20), K(8, 100, 0, 25), K(10, 100, 1, 30),
+                 K(12, 100, 3, 40), K(13, 100, 3, 45), K(14, 100, 5, 55), K(15, 100, 7, 70)}},
+    [KB_TRIPLET] = {8u, 0xFF00u, {K(0, 100, 0, 10), K(4, 100, 0, 20), K(8, 100, 0, 25), T(28, 95, 0, 30), T(32, 95, 1, 35),
+                    K(12, 100, 3, 40), T(40, 100, 5, 50), T(44, 100, 7, 65)}},
+    /* four to the floor as it was, others added on the phrase's last beat (or two): one, in 8ths, in 16ths */
+    [KB_PICK] = {5u, 0x8000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 0), K(15, 85, 0, 15)}},
+    [KB_8TH] = {5u, 0x4000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 0), K(14, 96, 0, 5)}},
+    [KB_8THS] = {6u, 0x4400u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(10, 94, 0, 0), K(12, 100, 0, 0),
+                 K(14, 96, 0, 10)}},
+    [KB_16THS] = {7u, 0xE000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 0), K(13, 88, 0, 5),
+                  K(14, 94, 0, 10), K(15, 100, 0, 20)}},
+    [KB_RUN] = {8u, 0xE400u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(10, 94, 0, 0), K(12, 100, 0, 0),
+                K(13, 88, 0, 10), K(14, 94, 0, 15), K(15, 100, 0, 25)}},
+    /* the same, off a tribal snare (steps 3, 6, 11, 14) */
+    [KB_SPLIT] = {6u, 0xA000u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(12, 100, 0, 0), K(13, 86, 0, 5),
+                  K(15, 95, 0, 15)}},
+    [KB_WEAVE] = {6u, 0x8400u, {K(0, 100, 0, 0), K(4, 100, 0, 0), K(8, 100, 0, 0), K(10, 92, 0, 5), K(12, 100, 0, 0),
+                  K(15, 95, 0, 15)}},
 };
 #undef K
 #undef T
-
-const tf_kvar_t *tf_kick_var(uint32_t seed, uint32_t bar, uint32_t every)
+const tf_kvar_t *tf_kick_bar(uint32_t kind, uint32_t v)
+{
+    static const uint8_t KIND[TFK_N][TF_KVARS] = {
+        [TFK_BOUNCE] = {KB_GALLOP, KB_PUSH, KB_PICK, KB_DOUBLE, KB_332, KB_TRIBE, KB_ROLL, KB_TRIPLET},
+        [TFK_ROLL] = {KB_8TH, KB_GALLOP, KB_8TH, KB_GALLOP, KB_8THS, KB_GALLOP, KB_16THS, KB_RUN},
+        [TFK_OFF] = {KB_8TH, KB_PICK, KB_8TH, KB_GALLOP, KB_8THS, KB_GALLOP, KB_16THS, KB_RUN},
+        [TFK_TRIBAL] = {KB_PICK, KB_SPLIT, KB_PICK, KB_SPLIT, KB_WEAVE, KB_SPLIT, KB_16THS, KB_RUN},
+    };
+    return &KBAR[KIND[kind % TFK_N][v % TF_KVARS]];
+}
+uint32_t tf_kick_kind(const tf_pat_t *b, uint32_t snare)
+{
+    uint32_t n[4] = {0u, 0u, 0u, 0u}, i, on = 0u;
+    if ((snare & 0x4848u) == 0x4848u)
+        return TFK_TRIBAL;
+    for (i = 0; i < 32u; i++)            /* (two bars; a place in the beat the bass plays more often than not) */
+        n[i & 3u] += b->fl[i % (b->len ? b->len : 1u) % TF_STEPS] & TF_ON;
+    for (i = 1u; i < 4u; i++)
+        on |= (uint32_t)(n[i] > 4u) << i;
+    return on == 0xEu ? TFK_ROLL : on == 0x4u || on == 0xCu ? TFK_OFF : TFK_BOUNCE;
+}
+uint32_t tf_kick_var(uint32_t seed, uint32_t bar, uint32_t every)
 {
     uint32_t b = bar & 15u, r = mix(seed, 0x4Bu + (bar >> 4)), h = brk_rand(&r) >> 8;
     if (!every || (b + 1u) % every)
-        return 0;
-    return &TF_KVAR[b == 15u ? 6u + (h & 1u) : b == 7u ? 4u + (h >> 1 & 1u) : ((h >> 2) + b / 2u + b / 8u) & 3u];
+        return 0u;
+    return 1u + (b == 15u ? 6u + (h & 1u) : b == 7u ? 4u + (h >> 1 & 1u) : ((h >> 2) + b / 2u + b / 8u) & 3u);
 }
-const tf_kvar_t *tf_kick_held(uint32_t n)
+uint32_t tf_kick_held(uint32_t n)
 {
-    static const uint8_t ORD[4] = {4u, 6u, 5u, 7u};
-    return &TF_KVAR[ORD[n & 3u]];
+    static const uint8_t ORD[4] = {5u, 7u, 6u, 8u};
+    return ORD[n & 3u];
 }

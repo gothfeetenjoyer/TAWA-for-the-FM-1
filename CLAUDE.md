@@ -37,19 +37,24 @@ below.
 - **Controls**: HOME › PERFORM K1 ENERGY, K2 ACID, K3 FILTER (bass and acid), K4 DRUM FLT; HOME › GENERATOR K1
   MUTATION, K2 BASS, K3 KEY, K4 KICK VAR (AUTO DROP: SONG › DROP K3); ALGORITHM on HOME the bass's groove. The white
   keys on the play pages are sixteen tweaks (`tf_key`, `TW_*`): NEW TRACK, NEW ACID, NEW BASS, NEW DRUMS, ACID, BASS, HATS, CLAP (switches),
-  ACID +12, SQUELCH, SLIDE (held), FILL (held: the snare and hats saved, put back), KICK VAR (held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
+  ACID +12, SQUELCH, SLIDE (held), FILL (held: the snare and hats saved, put back), KICK VAR (tapped or held), LOCK, BREAKDOWN (held: `kick_hold`, the bass out), DROP. A
   held tweak is let go on any page (`input`'s white key loop). The black keys: the FLEXOR layout, its CHS key FLT.
   DUB's key is the echo (the delay after the chain, `brk_fx.c` `fx_samples`): the bass and the acid sent, the
   snare, hats and clap through `echo` (app.c), never the kick; held, the bass and the acid step back; `DUB_RET` its
   loudness, its loop clean (`dl_c_t.dub`; the DELAY slot's `soft` kills a loud repeat at once), its echoes under the
   kick (`brk_fx_echo_duck`, DUCK's envelope: without it the limiter pushes the kick down 6 dB). Judge its loudness over
   300 Hz and A-weighted, not by the peak: a dark echo is not heard (test `tests/scenarios/teuf_dub.txt`).
-- **KICK VAR** (`tf_kick_var`, `TF_KVAR`: eight bars, their hits in thirds of a 16th with a level, a pitch and a drive;
-  the seed and the 16 bars pick them): `kvar_at` (app.c) says on each step whose kicks play: the pattern's, or a
-  variation's, by itself (`set2.kvar`, a machine setting, OFF by default; only where the pattern's kick is four to the
-  floor, never in a build nor under LOCK) or while its key is held (`tf_kick_held`). A hit's look (`kick_look_t`: length,
-  level, pitch, drive) goes with it to `kick_render`, the sampled kick's too, cut before the next hit; the bass rests
-  under the added kicks (`tf_rests`). OFF is bit for bit the kick as it was. Test `tests/scenarios/teuf_kvar.txt`.
+- **KICK VAR** (`tf_kick_var`, `KBAR`: bars, their hits in thirds of a 16th with a level, a pitch and a drive; eight for
+  each kind of track, the seed and the 16 bars pick among them). The rules, the user's own and measured on KT-Klizm's
+  records: rare; kicks only added, never one taken away (a pause is BREAKDOWN's, the player's); all on the phrase's last
+  beat, two at most, the rest of the bar bit for bit as without. The kind (`tf_kick_kind`) is read from the bass playing
+  and the groove's snare (a tribal one: the added kicks off its hits). BOUNCE's, off the beat, are the ones the user likes
+  (their "Desert cat"): leave them. The drive follows ENERGY (`kvar_drv`, all of it from 80). `kvar_at` (app.c) says on
+  each step whose kicks play: the pattern's, or a variation's, by itself (`set2.kvar`, a machine setting, OFF by default;
+  only where the pattern's kick is four to the floor, never in a build nor under LOCK) or its key's (`tf_kick_held`:
+  tapped one bar, held every other). A hit's look (`kick_look_t`: length, level, pitch, drive) goes with it to
+  `kick_render`, the sampled kick's too, cut short only by another in its own beat; the bass rests under the added kicks
+  (`tf_rests`). OFF is bit for bit the kick as it was. Test `tests/scenarios/teuf_kvar.txt`.
 - **SYNTH** (HOME's third page, `PG_SYN`, ALGORITHM its tabs ACID, BASS, MOD): fine offsets over the macros
   (`tf_sound_t.syn[TFX_*]`) and an LFO on the clock (`lrate`, `ldepth`, `ldest`, `lshape`), in `set2.syn[SY_*]` (the
   rate stored as (idx+6)%10: 0 is 1 bar); NEW TRACK draws them (`tf_pick`), NEW ACID / NEW BASS keep them, saved

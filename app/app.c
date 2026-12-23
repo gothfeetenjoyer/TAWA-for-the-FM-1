@@ -2789,33 +2789,33 @@ static uint32_t stut_step(uint32_t from, uint32_t n, uint32_t len)
     return (from + n % w) & 63u;
 }
 /* TAWA: KICK VAR: the kicks of the bar playing in place of the pattern's (tf_kick_var), 0 as written: every kvar_every
- * bars where the pattern's kick is four to the floor (the player's own rhythm kept), or while its key is held; never in
- * a build, nor under the kick's own rolls (R8 .. TRI, X2, X4) */
+ * bars where the pattern's kick is four to the floor (the player's own rhythm kept), or its key's: the bar it is tapped
+ * in (past its half, the next one), whole; held, every other bar; never in a build, nor under the kick's own rolls (R8 ..
+ * TRI, X2, X4) */
 static const uint8_t KVAR_BARS[4] = {0u, 8u, 4u, 2u};
-static volatile uint8_t kvar_hold;       /* (its key held) */
+static volatile uint8_t kvar_hold, kvar_tap;   /* (its key held; tapped, its bar still to come) */
 static volatile uint8_t kvar_every;      /* (0 never: tf_push) */
 static volatile uint16_t kvar_seed;
+static volatile float kvar_drv = 1.0f;  /* (their drive, by ENERGY) */
 static const tf_kvar_t *kvar_at(const brk_status_t *st, uint32_t ix, int busy)   /* on step ix (in four bars) */
 {
-    static const tf_kvar_t *own;         /* (this bar's by itself, chosen on its first step) */
-    static uint8_t held, n;              /* (its key's bars so far; pressed past the half of one: the next is its first) */
+    static uint8_t own;                  /* (this bar's by itself, chosen on its first step) */
+    static uint8_t key, n;               /* (its key's, this bar; how many so far) */
     uint32_t s = ix & 15u, b;
     if (!s) {
-        own = tf_kick_var(kvar_seed, st->pat_pos / 16u, kvar_every);
+        own = (uint8_t)tf_kick_var(kvar_seed, st->pat_pos / 16u, kvar_every);
         for (b = 0; b < 4u; b++)
             if (drum_now[DR_KICK][b] != 0x1111u)
-                own = 0;
+                own = 0u;
     }
-    if (!kvar_hold)
-        held = 0u;
-    else if (!held) {
-        held = 1u;
-        n = s >= 8u ? 3u : 0u;
-    } else if (!s)
-        n++;
-    if (busy || !drum_now[DR_KICK][ix >> 4])
+    if (!s || (kvar_tap && s < 8u)) {
+        key = kvar_tap || (kvar_hold && !key) ? (uint8_t)tf_kick_held(n++) : 0u;
+        kvar_tap = 0u;
+    }
+    if (busy || !drum_now[DR_KICK][ix >> 4] || !(key || own))
         return 0;
-    return held ? tf_kick_held(n) : own;
+    return tf_kick_bar(tf_kick_kind(tf_playing(TF_BASS), drum_mute >> PV_SNARE & 1u ? 0u : drum_now[DR_SNARE][0]),
+                       (key ? key : own) - 1u);
 }
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
@@ -3096,16 +3096,18 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                     w |= (uint32_t)(drum_now[d][bar] >> s & 1u) << (d - 1u);
                 if (nokick)
                     ;
-                else if (kvar && !b_on) {   /* (TAWA: KICK VAR: its hits from this step, each as long as the next lets it) */
+                else if (kvar && !b_on) {   /* (TAWA: KICK VAR: its hits from this step, one with another in its beat only as
+                                          * long as that lets it) */
                     const pat_t *pp = &pats.p[set.pattern % NPAT];   /* (over the note of its beat) */
                     float t3 = (float)BRK_SR * (15.0f / (float)TF_KSTEP) / brk_get_tempo(),   /* (a third of a 16th) */
                           f = brk_exp2f((float)kick_note(pp, (bar % drum_bars(pp, DR_KICK)) * 16u + (s & 12u)) * (1.0f / 12.0f));
                     for (d = 0; d < kvar->n && hq_n < HQ_N; d++)
                         if (kvar->h[d].at / TF_KSTEP == s) {
                             const tf_khit_t *h = &kvar->h[d];
-                            uint32_t nx = d + 1u < kvar->n ? h[1].at : 16u * TF_KSTEP;
+                            uint32_t to = (d + 1u < kvar->n ? h[1].at : 16u * TF_KSTEP) - h->at;
                             hq_push((int32_t)off[k] + (int32_t)((float)(h->at % TF_KSTEP) * t3), 1u, 0u, f);
-                            hq[hq_n - 1u].lk = (kick_look_t){0.96f * t3 * (float)(nx - h->at), 1u, h->lvl, h->semi, h->drv};
+                            hq[hq_n - 1u].lk = (kick_look_t){to < 4u * TF_KSTEP ? 0.96f * t3 * (float)to : 0.0f, 1u, h->lvl, h->semi,
+                                                             (uint8_t)(kvar_drv * (float)h->drv)};
                         }
                 }
                 else if (drum_now[DR_KICK][bar] >> s & 1u && !krp) {   /* (a KICK ROLL: its hits instead) */

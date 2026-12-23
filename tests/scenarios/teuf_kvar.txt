@@ -1,7 +1,9 @@
-# TAWA: KICK VAR. GENERATOR's K4: OFF the kick as written, four a bar; 4 BARS: every 4th bar other kicks (6 of them on the
-# 8th, 5 on the 12th, 8 on the 16th for this seed), the bars between as they were; LOCK: none by itself. White key 13
-# held (here on a bar's last beat): at once, that beat in triplets, then bar after bar, K4 OFF too; let go, four a bar
-# again. A rhythm of the player's own (here a composition's): left alone by itself. Kept by SAVE. 1371 ms a bar.
+# TAWA: KICK VAR. GENERATOR's K4: OFF the kick as written, four a bar; 4 BARS: every 4th bar kicks added on its last beats
+# (6 on the 8th and the 12th, 8 on the 16th for this seed), the bars between as they were; LOCK: none by itself. White key
+# 13 (K4 OFF too): tapped, one varied bar (tapped past its half: the next one), then four a bar again; held, every other
+# bar; tapped while stopped, nothing. A rhythm of the player's own (here a composition's): left alone by itself. Kept by
+# SAVE. Which kicks: the track's kind (tf_kick_kind; the end's four: a bass on every other 16th, a rolling one, one on the
+# offbeats, a tribal snare: their kicks in the key's four bars, two of them varied). 1371 ms a bar.
 #   app/build/host/tawa_host tests/scenarios/teuf_kvar.txt app/build/scenarios
 wait 4200
 tap HOME
@@ -10,18 +12,18 @@ expect page 1
 expect kvar 0
 expect khits 0
 tap PLAY
-wait 5300
+wait 5400
 expect khits 16
 turn K4 2 10
 expect kvar 2
-wait 4094
+wait 4070
 expect khits 12
 wait 1371
 expect khits 6
 wait 4114
 expect khits 12
 wait 1371
-expect khits 5
+expect khits 6
 wait 5485
 expect khits 20
 wait 1371
@@ -49,21 +51,35 @@ wait 200
 expect page 0
 expect khits 0
 tap PLAY
-wait 1000
+wait 1270
 expect khits 4
 key w12 down
 expect tf_held 4096
 wait 1371
-expect khits 7
+expect khits 6
 wait 1371
-expect khits 7
-wait 1371
-expect khits 8
+expect khits 4
 wait 1371
 expect khits 7
 key w12 up
 expect tf_held 0
 wait 1371
+expect khits 4
+wait 1000
+key w12 down
+key w12 up
+wait 371
+expect khits 4
+wait 1371
+expect khits 6
+wait 1371
+expect khits 4
+tap PLAY
+wait 300
+key w12 down
+key w12 up
+tap PLAY
+wait 1270
 expect khits 4
 tap PLAY
 wait 300
@@ -86,3 +102,49 @@ expect khits 0
 tap PLAY
 wait 6300
 expect khits 18
+tap PLAY
+wait 300
+turn K4 -3 10
+expect kvar 0
+tap HOME
+tap HOME
+wait 200
+expect page 0
+expect khits 0
+sysex F07D434833020056067E52323C00140704003412000000000001410000000000000000000000000000F7
+wait 300
+key w12 down
+tap PLAY
+wait 5340
+expect khits 22
+key w12 up
+tap PLAY
+wait 300
+sysex F07D434833020056067E52323C00140701003412000000000001410000000000000000000000000000F7
+wait 300
+key w12 down
+tap PLAY
+wait 5340
+expect khits 21
+key w12 up
+tap PLAY
+wait 300
+sysex F07D434833020056067E52323C00140702003412000000000001410000000000000000000000000000F7
+wait 300
+key w12 down
+tap PLAY
+wait 5340
+expect khits 22
+key w12 up
+tap PLAY
+wait 300
+sysex F07D434833020056067E52323C00140704003412000000000005410000000000000000000000000000F7
+wait 300
+key w12 down
+tap PLAY
+wait 5340
+expect khits 21
+key w12 up
+tap PLAY
+wait 300
+expect khits 0

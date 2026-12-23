@@ -39,11 +39,13 @@ Appuie sur **HOME** pour passer de PERFORM à GENERATOR puis à SYNTH, et reveni
 | K3 KEY | la tonalité |
 | K4 KICK VAR | le kick varie : OFF (toujours droit), une variation toutes les 8, 4 ou 2 mesures |
 
-**KICK VAR** : les petites variations (galop, kick poussé, trou, double kick) tombent sur les mesures de passage, un
-motif 3-3-2 ou tribal sur la 8e, un roulement qui monte et durcit sur la 16e. Le premier temps ne bouge jamais et la
-basse se tait sous les kicks ajoutés. Chaque morceau a les siennes, toujours les mêmes. LOCK les arrête, et un kick que
-tu as écrit toi-même dans SEQ reste le tien. Sur OFF, le kick joue exactement comme avant. Le réglage reste quand tu
-changes de morceau ; SAVE le garde.
+**KICK VAR** : tes quatre kicks restent en place, et des kicks s'ajoutent au bout de la phrase, sur le dernier temps (les
+deux derniers au plus) : un ou deux sur les mesures de passage, un roulement de quatre sur la 16e. Le reste de la mesure
+joue exactement comme sans variation, et la basse se tait seulement sous les kicks ajoutés. Jamais de pause : pour couper
+le kick, c'est **BREAKDOWN**. Avec une caisse claire tribale, les kicks ajoutés passent entre ses coups ; avec une basse
+BOUNCE, le kick peut sortir du temps (3-3-2, tribal). Plus ENERGY est basse, moins ils saturent. Chaque morceau a les
+siennes, toujours les mêmes. LOCK les arrête, et un kick que tu as écrit toi-même dans SEQ reste le tien. Sur OFF, le
+kick joue exactement comme avant. Le réglage reste quand tu changes de morceau ; SAVE le garde.
 
 **ALGORITHM** sur HOME choisit le groove de la basse : AUTO (selon l'énergie), ROLL, OFFBEAT, GALLOP, BOUNCE. Sur
 GENERATOR il choisit le son de la basse (SYNTH, REESE, FM BASS) ; **SEL + ALGORITHM** le son de l'acid (303, RAVE
@@ -87,7 +89,7 @@ gardent le son. Un morceau gardé sur GENERATOR, et SAVE, gardent aussi la page 
 | 10 | SQUELCH | tenue : toutes les notes accentuées, le filtre balayé depuis le bas, ça couine |
 | 11 | SLIDE | tenue : chaque note glisse dans la suivante, sans perdre de niveau |
 | 12 | FILL | tenue : roulement de caisse claire et de charleys ; relâchée, la batterie revient comme avant |
-| 13 | KICK VAR | tenue : le kick varie tout de suite, une variation forte par mesure (3-3-2 qui monte, roulement, tribal, triolets), même si le potard KICK VAR est sur OFF ; relâchée, il redevient droit |
+| 13 | KICK VAR | un appui : une variation du kick, une forte, choisie pour le son qui joue, dans la mesure en cours (passé la moitié, la suivante), même si le potard KICK VAR est sur OFF ; tenue : une mesure sur deux |
 | 14 | LOCK | allumée : la musique figée (pas de variation) |
 | 15 | BREAKDOWN | tenue : kick et basse coupés, l'acid et les charleys restent |
 | 16 | DROP | la montée, puis le drop |

@@ -728,6 +728,7 @@ static void tf_push(const brk_status_t *st, int line)   /* line: for the bar lin
     }
     kvar_every = set2.tf[TS_FLAGS] & TFF_LOCK ? 0u : KVAR_BARS[set2.kvar & 3u];   /* (TAWA: KICK VAR; LOCK: none by itself) */
     kvar_seed = (uint16_t)tf_seed();
+    kvar_drv = brk_clampf(tf_pct(TS_ENERGY) * 1.25f, 0.0f, 1.0f);   /* (a quieter track's, softer) */
     if (line)
         tf_set_next(&s);
     else
@@ -1052,9 +1053,10 @@ static void tf_key(uint32_t i, int down)
         }
         app_say("FILL", "HOLD");
         break;
-    case TW_KVAR:                        /* held: the kick varies bar after bar (kvar_at), GENERATOR's K4 or not */
+    case TW_KVAR:                        /* tapped: this bar's kick varied; held: every other bar's (kvar_at), K4 or not */
         kvar_hold = 1u;
-        app_say("KICK VAR", "HOLD");
+        kvar_tap = playing_now() != 0;   /* (stopped: nothing left waiting for the next PLAY) */
+        app_say("KICK VAR", "THIS BAR");
         break;
     case TW_BREAK:
         tg.kh_was = kick_hold;

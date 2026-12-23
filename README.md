@@ -40,7 +40,7 @@ Mode d'emploi en français : [MANUAL.md](MANUAL.md).
 | 10 | SQUELCH | held: every note accented, the acid's filter swept from low, screaming |
 | 11 | SLIDE | held: every acid note slides into the next, at full level |
 | 12 | FILL | held: a snare roll, the hats rolling; let go, the drums as they were |
-| 13 | KICK VAR | held: the kick varies at once, a strong variation a bar (3-3-2 rising, a roll, tribal, triplets); let go, four to the floor again |
+| 13 | KICK VAR | tapped: the kick varied once, a strong one of the track's own kind, in this bar (past its half: the next); held: every other bar |
 | 14 | LOCK | lit: the music held as it is (no variation) |
 | 15 | BREAKDOWN | held: the kick and the bass out, the acid and the hats on |
 | 16 | DROP | the build, then the drop |
@@ -87,9 +87,10 @@ click deletes it (the key goes dark); kept in the FM-1 at the next stop. Key 16:
 **PARTY**: a drop every 64 bars, every other one a new track, a new track at every power on: press PLAY and let it run.
 
 **HOME again: GENERATOR.** K1 **MUTATION** (how much changes every 8 bars, and how far the acid's filter drifts), K2
-**BASS** (its filter and punch), K3 **KEY**, K4 **KICK VAR** (off, or the kick varied every 8, 4 or 2
-bars: small turns, a 3-3-2 or a tribal bar on the 8th, a roll rising and hardening on the 16th; the bass silent under
-the added kicks; LOCK stops it, a kick written in SEQ is left alone). **ALGORITHM** on HOME: the bass's groove (AUTO by the energy, ROLL, OFFBEAT, GALLOP, BOUNCE).
+**BASS** (its filter and punch), K3 **KEY**, K4 **KICK VAR** (off, or every 8, 4 or 2 bars
+kicks added at the end of the phrase, on its last beat, two at most: one or two, a roll of four on the 16th bar; the four
+beats stay, the rest of the bar plays as it was, the bass silent under the added kicks; off a tribal snare's hits, off the
+beat over a BOUNCE; LOCK stops it, a kick written in SEQ is left alone). **ALGORITHM** on HOME: the bass's groove (AUTO by the energy, ROLL, OFFBEAT, GALLOP, BOUNCE).
 
 **The black keys** (LOAF BREAKER's live layout): R8 R16 R32 roll the kick, DUB (the dub echo over the bass, the
 acid, the hats and the clap, under the kick; let go, it rings on for about 3 seconds), two ARP keys (sixteen effects
