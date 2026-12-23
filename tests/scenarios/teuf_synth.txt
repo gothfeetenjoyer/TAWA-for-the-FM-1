@@ -42,6 +42,8 @@ wait 3000
 expect peak_db_min -30
 # saved on GENERATOR's key 1 (empty: a click keeps the one playing)
 tap HOME
+wait 60
+tap HOME
 wait 600
 expect page 0
 tap HOME
@@ -54,6 +56,8 @@ expect fav0_acut 12
 # NEW TRACK (PERFORM's white key 1): a new SYNTH drawn
 tap HOME
 wait 600
+tap HOME
+wait 60
 tap HOME
 wait 600
 expect page 0

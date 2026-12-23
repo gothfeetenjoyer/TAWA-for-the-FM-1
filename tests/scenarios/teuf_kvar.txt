@@ -30,7 +30,8 @@ wait 1371
 expect khits 4
 tap HOME
 tap HOME
-wait 200
+tap HOME
+wait 170
 expect page 0
 key w13 down
 key w13 up
@@ -47,7 +48,8 @@ turn K4 -2 10
 expect kvar 0
 tap HOME
 tap HOME
-wait 200
+tap HOME
+wait 170
 expect page 0
 expect khits 0
 tap PLAY
@@ -108,7 +110,8 @@ turn K4 -3 10
 expect kvar 0
 tap HOME
 tap HOME
-wait 200
+tap HOME
+wait 170
 expect page 0
 expect khits 0
 sysex F07D434833020056067E52323C00140704003412000000000001410000000000000000000000000000F7

@@ -2350,7 +2350,7 @@ static uint32_t crc32_of(const uint8_t *p, uint32_t n)   /* zlib's */
 }
 /* LOAF BREAKER (0.9.45, FLEXOR: the site's IMPORT page): the player's drum samples, a kit of three (the snare, the hat,
  * the clap), IMA ADPCM, in the two sectors of OBJ_BLE (0xDE000, 8 KB: no Bluetooth in LOAF BREAKER, nothing else
- * writes there), written whole over USB SysEx (zone 2, ui/main.c kit_sysex) and read where they lie as they play
+ * writes there), written whole over USB SysEx (zone 2, ui/main.c bank_sysex) and read where they lie as they play
  * (perc_set_sample). A 16-byte header {KIT_MAGIC, the crc32 of what follows it, its size, 0}, then for each drum
  * {offset from the kit's start, its samples, its rate, its name (12)}, 24 bytes, then the data. WIPE MEMORY erases it
  * (the store map's), RESET ALL leaves it */
@@ -2395,7 +2395,7 @@ static void kit_name(uint32_t v, char *t)  /* (drum v's sample, its name; "" non
     t[12] = 0;
 }
 /* TAWA: the player's voices (dsp/voice.h), a bank of eight as the PC's page cuts them, in the part of the data area no
- * object uses (the old player's breaks', up to ALL NIGHTER's settings), written whole over USB SysEx (zone 4, ui/main.c
+ * object uses (the old player's breaks', up to ALL NIGHTER's settings), written whole over USB SysEx (zone 1, ui/main.c
  * bank_sysex), kept through an update. A 16-byte header as the drum kit's {VO_MAGIC, the crc32 of what follows, its
  * size, 0}, the eight's vo_ent_t, then the data */
 #define VO_AT 0x97000u

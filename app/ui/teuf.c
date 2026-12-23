@@ -46,6 +46,7 @@ static struct {
     uint8_t hist[4][16];
     int8_t shist[4][SY_N];               /* (their SYNTH pages) */
     vo_seq_t vhist[4];                   /* (TAWA: their voices' steps) */
+    vo_seq_t vh;                         /* (the PC's, waiting for its next PLAY, QUEUE or KEEP: main.c voice_sysex) */
     uint32_t ks_seen;                    /* (the sampled kick sent: its number, the key) */
     uint8_t ckick;                       /* (a composition's kick in the pattern) */
     uint8_t fill;                        /* FILL held: the pattern's snare and hats as they were (fsn, fhat, fpat + 1) */
@@ -73,7 +74,7 @@ static struct {
         uint8_t ds, db;
         uint8_t own;                     /* (its own ACID and BASS switches; 0: the player's stay as they are) */
         char name[17];
-        vo_seq_t vs;                     /* (its voices' steps: PUT before it; none: none) */
+        vo_seq_t vs;                     /* (its voices' steps) */
     } pc;
     uint16_t barn;                       /* (TAWA: the bar lines crossed since PLAY: the PC's clock) */
     struct {                             /* (TAWA: the PC's track in through a glide: its last bars (bars) the macros and
@@ -518,7 +519,6 @@ static void tf_pc_go(void)               /* (the PC's track in: as a saved one, 
     tg.kit.due = tg.kit.pc;              /* (its drums and kick: in with its drums, tf_drums_due) */
     tg.kit.pc = 0u;
     tf_put(tg.pc.k, tg.pc.ks, &tg.pc.vs, 1);
-    tg.pc.vs.n = 0u;
     if (!tg.pc.own)
         set2.tf[TS_FLAGS] = (uint8_t)((set2.tf[TS_FLAGS] & ~(TFF_ACID_OFF | TFF_BASS_OFF)) | mine);
     if (tg.pc.bpm && !ext_active()) {
@@ -1034,6 +1034,7 @@ static void vo_rec(uint32_t v)
     if (w == TV_NOW && pos != vo_pos)
         vo_skip = (uint8_t)(pos + 1u);
     set2.vs.s[i] = e;
+    __asm__ volatile("" ::: "memory");
     if (i == set2.vs.n)
         set2.vs.n = (uint8_t)(i + 1u);
     vo_rev++;

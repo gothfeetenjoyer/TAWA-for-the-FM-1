@@ -287,6 +287,7 @@ static void reset_all(void)
     drops_init();                        /* (0.9.58: DROP 1-8 all as the defaults, DROP 1 selected) */
     mo_defaults();                       /* (0.9.85: no motion) */
     set2_defaults();                     /* (0.9.95: set2's, CHAOS+ too) */
+    vo_scan();                           /* (TAWA: the voices stay, their settings the bank's) */
     klab_defaults();                     /* (LOAF BREAKER: the KICK LAB off on every kick) */
     kx2_defaults();                      /* (0.9.45: TOK and the TAIL GATE off on every kick) */
     selk_clear();                        /* (0.9.49: no SEL layer) */
@@ -3916,7 +3917,7 @@ static int voice_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         memcpy(&q, u + 1, 1u + u[1] * sizeof(vo_step_t));
         vo_seq_sane(&q);
         if (u[0])
-            tg.pc.vs = q;
+            tg.vh = q;
         else {
             vo_seq_put(&q);
             set_dirty = 1u;
@@ -3938,7 +3939,7 @@ static int voice_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
  * DROP: the drop on the nth, its build started to land there), its drop's style (DS_* + 1, 0 DROP's), its build
  * (DROP_BARS's index + 1, 0 DROP's), the track, its name}: DROP's settings untouched; (3:) when 2, a glide: in its
  * last u[4] bars (0 all) the macros and the SYNTH page drift to the track's, the energy a step a bar line, then it is
- * in on its bar line; NOW's last byte: the glide (1 armed, 2 on); 8 SCENE {energy, acid, bass, mutation, flags (bits 0
+ * in on its bar line; NOW's next byte: the glide (1 armed, 2 on), (8:) then the voices' (below); 8 SCENE {energy, acid, bass, mutation, flags (bits 0
  * acid off, 1 bass off), the 8 fine settings, the LFO's depth}: the track playing as it is, its seed kept; (4:) 9 KIT
  * -> {1, the drums the player's (not the generator's as it left them), the drums (TF_KITD: tf_kit_get), the kick
  * (kick_t as it is), its synth (KS_N)}; 10 HOLD {what (bit 0 the drums, 1 the kick), the drums, the kick, its synth}:
@@ -4062,7 +4063,7 @@ static int set_hold(const uint8_t *u, uint32_t len)   /* (4: HOLD {what, the dru
 static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
 {
     enum { TL = 16 + SY_N };
-    uint8_t r[9 + TL];
+    uint8_t r[12 + TL];
     uint32_t i;
     if (cmd == 1u) {
         uint32_t m = 0u;
@@ -4077,8 +4078,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[6] = (uint8_t)(set.tempo_x10 >> 8);
         r[7] = (uint8_t)m;
         r[8] = (uint8_t)(m >> 8);
-        r[9] = 7u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
-                                          * and HOLD; 5, SCREEN; 7, the switches kept, `own`; r[0]
+        r[9] = 8u;                       /* (the protocol's level: 2, QUEUE and NOW's clock; 3, SCENE and the glide; 4, KIT
+                                          * and HOLD; 5, SCREEN; 7, the switches kept, `own`; 8, the voices, zone 1; r[0]
                                           * stays 1 for the pages that check it) */
         cu_reply(0x31u, 0u, r, 10u);
         return 1;
@@ -4099,7 +4100,10 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         r[TL + 6] = tg.pc.on;
         r[TL + 7] = (uint8_t)(l < 0 ? 0 : l > 255 ? 255 : l);
         r[TL + 8] = tg.gl.on;            /* (3: its glide, 1 armed, 2 on) */
-        cu_reply(0x32u, 0u, r, TL + 9u);
+        r[TL + 9] = vo_rev;              /* (8: the voices' steps changed, the bar of the eight, the one speaking + 1) */
+        r[TL + 10] = vo_pos >> 4;
+        r[TL + 11] = (uint8_t)tv_playing();
+        cu_reply(0x32u, 0u, r, TL + 12u);
         return 1;
     }
     if ((cmd == 3u && len >= 3u + TL) || (cmd == 7u && len >= 6u + TL)) {
@@ -4127,6 +4131,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
         tg.gl.on = 0u;
         tg.kit.pc = tg.kit.arm;          /* (4: the drums and kick HOLD sent before it, if any) */
         tg.kit.arm = 0u;
+        tg.pc.vs = tg.vh;                /* (8: and its voices' steps, PUT before it) */
+        tg.vh.n = 0u;
         if (w == 2u && playing_now() && n >= 2u) {   /* (3: a glide, its last u[4] bars (0: all of them)) */
             tg.pc.at = (uint16_t)(tg.barn + n);
             tg.pc.on = 2u;
@@ -4204,6 +4210,8 @@ static int set_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
             memcpy(set2.sfav[u[0]], u + 1 + 16, SY_N);
             tf_sane(f, set2.sfav[u[0]]);
             f[TS_TAG] = TF_FAV;
+            set2.svs[u[0]] = tg.vh;
+            tg.vh.n = 0u;
         } else
             f[TS_TAG] = 0u;
         tg.fav_dirty = 1u;

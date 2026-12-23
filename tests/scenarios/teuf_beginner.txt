@@ -21,6 +21,8 @@ tap HOME
 wait 600
 expect page 12
 tap HOME
+wait 60
+tap HOME
 wait 200
 expect page 0
 peakreset

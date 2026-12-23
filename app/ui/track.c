@@ -46,7 +46,7 @@ static const char *const RST_WHAT[NRST] = {"BUILD 4 BARS, NEXT PATTERN, SAME BRE
                                           "ALL LOAF BREAKER SAVES ERASED, FOR ANOTHER FIRMWARE: INSTALL IT NEXT",
                                           "EVERYTHING AS IT CAME, ALL 64 PATTERNS, SAVED AT ONCE: 15 TURNS"};
 /* LOAF BREAKER (0.263, FLEXOR): WIPE MEMORY, before installing another firmware: every sector LOAF BREAKER saves in
- * (its objects: 0xB6000..0xDBFFF, 0xDE000..0xDFFFF; the panel's calibration, 0xDC000, every fm1-base firmware's, kept)
+ * (its objects: 0xB6000..0xDBFFF, 0xDE000..0xDFFFF; TAWA: the voices' header, so all of them; the panel's calibration, 0xDC000, every fm1-base firmware's, kept)
  * erased, one a frame (wipe_step, main.c), the settings left unreadable (a first start's, if it comes back); then no
  * more saving until the FM-1 restarts. The next firmware finds that memory blank */
 #define WIPE_LO 0xB6000u
@@ -65,6 +65,10 @@ static void wipe_step(void)              /* (main.c, each frame: a sector) */
         return;
     if (wipe_at == 0xDC000u)
         wipe_at = 0xDE000u;              /* (the panel's pair kept) */
+    if (wipe_at == WIPE_LO) {
+        plat_data_erase(VO_AT);
+        vo_scan();
+    }
     if (wipe_at < WIPE_HI) {
         char t[20] = "", n[8];
         plat_data_erase(wipe_at);
