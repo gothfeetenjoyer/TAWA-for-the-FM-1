@@ -3732,10 +3732,16 @@ static int edx_sysex(const uint8_t *u, uint32_t len)
  * header}: written last, the kit checked; 5 READ {offset u32, count u32 (256 at most)} -> {offset u32, bytes}; 6 DELETE.
  * The same answers (CODE 1 playing, 2 size, 3 flash, 4 doesn't
  * check); writes only while stopped */
+/* (TAWA: and zone 1, the voices' bank (app.c VO_AT), the same BEGIN, DATA, COMMIT, READ, DELETE; its INFO below) */
 static uint32_t kit_size;
-static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
+static uint8_t kit_z;                    /* (whose BEGIN it was) */
+static int voice_info(void);
+static int bank_sysex(uint32_t z, uint32_t cmd, const uint8_t *u, uint32_t len)
 {
+    const uint32_t base = z == 1u ? VO_AT : KIT_AT, cap = z == 1u ? VO_CAP : KIT_CAP, head = z == 1u ? VO_HEAD : KIT_HEAD;
     uint32_t code = 0u, i;
+    if (cmd == 1u && z == 1u)
+        return voice_info();
     if (cmd == 1u) {
         uint8_t r[8u + 3u * 20u];
         const uint32_t *h = (const uint32_t *)(const void *)plat_data(KIT_AT);
@@ -3759,65 +3765,121 @@ static int kit_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
     if (cmd == 5u) {                     /* READ {offset u32, count u32 (256 at most)} -> {offset u32, bytes}: any time */
         uint8_t r[4u + 256u];
         uint32_t off = rd32(u), k = rd32(u + 4);
-        if (len < 8u || k > 256u || off > KIT_CAP || k > KIT_CAP - off) {
-            cu_reply(0x25u, 2u, 0, 0u);
+        if (len < 8u || k > 256u || off > cap || k > cap - off) {
+            cu_reply(z << 4 | 5u, 2u, 0, 0u);
             return 1;
         }
         memcpy(r, u, 4u);
-        memcpy(r + 4, plat_data(KIT_AT + off), k);
-        cu_reply(0x25u, 0u, r, 4u + k);
+        memcpy(r + 4, plat_data(base + off), k);
+        cu_reply(z << 4 | 5u, 0u, r, 4u + k);
         return 1;
     }
     if (playing_now()) {
-        app_say("STOP FIRST", "TO LOAD SAMPLES");
-        cu_reply(0x20u | cmd, 1u, 0, 0u);
+        app_say("STOP FIRST", z == 1u ? "TO LOAD VOICES" : "TO LOAD SAMPLES");
+        cu_reply(z << 4 | cmd, 1u, 0, 0u);
         return 1;
     }
     if (cmd == 2u || cmd == 6u) {        /* BEGIN, DELETE: the samples silent first (the render reads them) */
-        for (i = 0; i < 3u; i++)
-            perc_set_sample(i, 0, 0u, 0u);
-        kit_has = 0u;
+        for (i = 0; i < (z == 1u ? TV_N : 3u); i++)
+            if (z == 1u)
+                tv_sample(i, 0, 0u, 0u);
+            else
+                perc_set_sample(i, 0, 0u, 0u);
+        *(z == 1u ? &vo_has : &kit_has) = 0u;
         kit_size = cmd == 2u ? rd32(u) : 1u;
-        if (cmd == 2u && (kit_size < KIT_HEAD || kit_size > KIT_CAP))
+        if (cmd == 2u && (len < 4u || kit_size < head || kit_size > cap))
             code = 2u;
-        for (i = 0; !code && i < (kit_size + 4095u) / 4096u; i++)
-            if (plat_data_erase(KIT_AT + i * 4096u))
+        for (i = 0; !code && i < (z == 1u ? 1u : (kit_size + 4095u) / 4096u); i++)   /* (the voices' 29 sectors: the first,
+                                          * each other one as DATA comes to it) */
+            if (plat_data_erase(base + i * 4096u))
                 code = 3u;
         if (cmd == 6u)
-            kit_scan();
+            z == 1u ? vo_scan() : kit_scan();
         if (cmd == 2u && !code)
-            app_say("RECEIVING", "DRUM SAMPLES");
+            app_say("RECEIVING", z == 1u ? "VOICES" : "DRUM SAMPLES");
         if (code)
             kit_size = 0u;
     } else if (cmd == 3u) {              /* DATA: after the header, into what BEGIN erased */
         uint32_t off = rd32(u), at, k;
         len -= 4u;
-        if (!kit_size || len > 600u || off < 16u || off > kit_size || len > kit_size - off)
+        if (!kit_size || kit_z != z || len > 600u || off < 16u || off > kit_size || len > kit_size - off)
             code = 2u;
         for (i = 0; !code && i < len; i += k) {
-            at = KIT_AT + off + i;
+            at = base + off + i;
             k = 4096u - (at & 0xFFFu);
             k = k < len - i ? k : len - i;
-            if (plat_data_write(at, u + 4 + i, k))
+            if ((z == 1u && !(at & 0xFFFu) && plat_data_erase(at)) || plat_data_write(at, u + 4 + i, k))
                 code = 3u;
         }
         if (code)
             kit_size = 0u;
     } else if (cmd == 4u) {              /* COMMIT: the header last, then the whole checked */
-        if (!kit_size || len < 16u || plat_data_write(KIT_AT, u, 16u))
+        if (!kit_size || kit_z != z || len < 16u || plat_data_write(base, u, 16u))
             code = 3u;
         kit_size = 0u;
-        kit_scan();
-        if (!code && !kit_has)
+        z == 1u ? vo_scan() : kit_scan();
+        if (!code && !(z == 1u ? vo_has : kit_has))
             code = 4u;
         if (!code)
-            app_say("DRUM SAMPLES", "LOADED: PRESETS");
+            app_say(z == 1u ? "VOICES" : "DRUM SAMPLES", z == 1u ? "LOADED: HOME, VOICE" : "LOADED: PRESETS");
         changed();
     } else
         return 0;
+    kit_z = (uint8_t)z;
     if (code > 1u)
-        app_say("SAMPLES NOT LOADED", code == 4u ? "THEY DON'T CHECK" : "FLASH OR SIZE");
-    cu_reply(0x20u | cmd, code, 0, 0u);
+        app_say(z == 1u ? "VOICES NOT LOADED" : "SAMPLES NOT LOADED", code == 4u ? "THEY DON'T CHECK" : "FLASH OR SIZE");
+    cu_reply(z << 4 | cmd, code, 0, 0u);
+    return 1;
+}
+/* TAWA: the voices, zone 1 (the PC's page, app.c VO_AT): 1 INFO -> {capacity u32, size u32 (0: none), the bank's crc32,
+ * VO_STEPS, the eight's settings (TV_SET each) as they are now}; 2-6 the bank (bank_sysex); 7 SET {voice, its settings};
+ * 8 STEPS {0 what plays, 1..15 GENERATOR's key} -> {it, their number, then each (vo_step_t)}; 9 PUT {0 to what plays now,
+ * 1 with the next PLAY / QUEUE / KEEP's track, their number, each}: a track sent without comes in with none; 10 HIT
+ * {voice, down}: as its key. 7 to 10 any time: no flash written */
+static int voice_info(void)
+{
+    uint8_t r[13u + sizeof set2.vo];
+    uint32_t w[3];
+    w[0] = VO_CAP;
+    w[1] = vo_has ? 16u + ((const uint32_t *)(const void *)plat_data(VO_AT))[2] : 0u;
+    w[2] = vo_has ? set2.vo_crc : 0u;
+    memcpy(r, w, 12u);
+    r[12] = VO_STEPS;
+    memcpy(r + 13, set2.vo, sizeof set2.vo);
+    cu_reply(0x11u, 0u, r, sizeof r);
+    return 1;
+}
+static int voice_sysex(uint32_t cmd, const uint8_t *u, uint32_t len)
+{
+    uint8_t r[1u + sizeof(vo_seq_t)];
+    uint32_t code = 0u;
+    if (cmd == 7u && len >= 1u + TV_SET && u[0] < TV_N) {
+        memcpy(set2.vo[u[0]], u + 1, TV_SET);
+        vo_set_sane(set2.vo[u[0]]);
+        set_dirty = 1u;
+        ui.redraw |= RG_FOOT;
+    } else if (cmd == 8u && len >= 1u && u[0] <= 15u) {
+        const vo_seq_t *q = u[0] ? &set2.svs[u[0] - 1u] : &set2.vs;
+        r[0] = u[0];
+        memcpy(r + 1, q, sizeof *q);
+        cu_reply(0x18u, 0u, r, 2u + q->n * sizeof(vo_step_t));
+        return 1;
+    } else if (cmd == 9u && len >= 2u && u[1] <= VO_STEPS && len >= 2u + u[1] * sizeof(vo_step_t)) {
+        vo_seq_t q;
+        memset(&q, 0, sizeof q);
+        memcpy(&q, u + 1, 1u + u[1] * sizeof(vo_step_t));
+        vo_seq_sane(&q);
+        if (u[0])
+            tg.pc.vs = q;
+        else {
+            vo_seq_put(&q);
+            set_dirty = 1u;
+        }
+    } else if (cmd == 10u && len >= 2u && u[0] < TV_N)
+        vo_key(u[0], u[1] != 0u);
+    else
+        code = 2u;
+    cu_reply(0x10u | cmd, code, 0, 0u);
     return 1;
 }
 /* TAWA: the PC's set page (app/site/sets.html): zone 3, the tracks as GENERATOR's keys keep them (a track: set2.tf's 16
@@ -4115,12 +4177,16 @@ int app_sysex(const uint8_t *p, uint32_t n)
         return 0;
     cmd = p[3] & 15u;
     z = p[3] >> 4 & 7u;
-    if (z == 2u && cmd <= 6u) {          /* (0.9.45: the drum kit, IMPORT) */
+    if (z == 1u && cmd >= 7u) {          /* (TAWA: the voices' settings and steps) */
+        uint8_t b[8u + sizeof(vo_seq_t)];
+        return voice_sysex(cmd, b, unpack7(p + 4, n - 4u > 172u ? 172u : n - 4u, b));
+    }
+    if ((z == 2u || z == 1u) && cmd <= 6u) {   /* (0.9.45: the drum kit, IMPORT; TAWA: the voices' bank) */
         lcd_sync();
         ui.idle_t = plat_ms();
         ui.redraw |= RG_ALL;
         len = unpack7(p + 4, n - 4u > 700u ? 700u : n - 4u, u);
-        return kit_sysex(cmd, u, len);
+        return bank_sysex(z, cmd, u, len);
     }
     if (z == 3u && cmd == 10u) {         /* (TAWA: HOLD, a drum kit's size: as zone 2, in the canvas) */
         lcd_sync();

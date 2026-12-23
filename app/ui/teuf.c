@@ -45,6 +45,7 @@ static struct {
     uint32_t drop_t;                     /* DROP's key pressed: when */
     uint8_t hist[4][16];
     int8_t shist[4][SY_N];               /* (their SYNTH pages) */
+    vo_seq_t vhist[4];                   /* (TAWA: their voices' steps) */
     uint32_t ks_seen;                    /* (the sampled kick sent: its number, the key) */
     uint8_t ckick;                       /* (a composition's kick in the pattern) */
     uint8_t fill;                        /* FILL held: the pattern's snare and hats as they were (fsn, fhat, fpat + 1) */
@@ -60,6 +61,7 @@ static struct {
     struct {                             /* (a saved track, BACK's, for the next bar line: tf_recall) */
         uint8_t on, keep, k[16];
         int8_t ks[SY_N];
+        vo_seq_t vs;
     } sv;
     struct {                             /* (TAWA: a track from the PC's set page, main.c set_sysex: 1 waiting for the
                                           * DROP it asked for, 2 for its bar line (at), 3 for the bar its build starts in so
@@ -71,6 +73,7 @@ static struct {
         uint8_t ds, db;
         uint8_t own;                     /* (its own ACID and BASS switches; 0: the player's stay as they are) */
         char name[17];
+        vo_seq_t vs;                     /* (its voices' steps: PUT before it; none: none) */
     } pc;
     uint16_t barn;                       /* (TAWA: the bar lines crossed since PLAY: the PC's clock) */
     struct {                             /* (TAWA: the PC's track in through a glide: its last bars (bars) the macros and
@@ -382,9 +385,41 @@ static void tf_pick(void)
     tg.sv.on = 0u;
     tg.pc.on = 0u;                       /* (TAWA: NEW TRACK instead of the PC's waiting) */
 }
+/* the voices' steps (app.c vo_steps plays them): made safe, put in what plays */
+static void vo_seq_sane(vo_seq_t *q)
+{
+    uint32_t i, k;
+    q->n = q->n > VO_STEPS ? VO_STEPS : q->n;
+    for (i = 0; i < q->n; i++) {
+        vo_step_t *e = &q->s[i];
+        int8_t v[TV_SET] = {0};
+        e->pos &= 127u;
+        e->vc &= 31u;
+        memcpy(v, e->lk, sizeof e->lk);
+        vo_set_sane(v);
+        for (k = 0; k < TV_LOCKS; k++)
+            if (e->lk[k] != TV_FREE)
+                e->lk[k] = v[k];
+    }
+}
+static void vo_seq_put(const vo_seq_t *q)   /* (0: none) */
+{
+    static const vo_seq_t NONE;
+    if (!q)
+        q = &NONE;
+    set2.vs.n = 0u;                      /* (the render sees none, then all of them) */
+    __asm__ volatile("" ::: "memory");
+    memcpy(set2.vs.s, q->s, sizeof q->s);
+    __asm__ volatile("" ::: "memory");
+    set2.vs.n = q->n;
+    vo_rev++;
+}
 static void tf_hist_push(void)          /* (the track playing, kept for BACK) */
 {
     uint32_t h;
+    for (h = 3u; h; h--)
+        tg.vhist[h] = tg.vhist[h - 1u];
+    tg.vhist[0] = set2.vs;
     for (h = 3u; h; h--)                 /* (no memmove on the device) */
         memcpy(tg.hist[h], tg.hist[h - 1u], sizeof tg.hist[0]);
     memcpy(tg.hist[0], set2.tf, sizeof tg.hist[0]);
@@ -409,6 +444,7 @@ static void tf_take(void)                /* its patterns, in from the next bar l
     t[TS_KIND] = tg.nx.kind;
     t[TS_FLAGS] = (uint8_t)((t[TS_FLAGS] & ~TFF_ACID_OFF) | (tg.nx.acid_off ? TFF_ACID_OFF : 0u));
     memcpy(set2.syn, tg.nx.syn, sizeof set2.syn);
+    vo_seq_put(0);                       /* (a new track: no voice on its steps) */
     tf_gen(1);
     tg.nx.on = 2u;
     set_dirty = 1u;
@@ -418,7 +454,7 @@ static void tf_land(void)                /* on the drop (or stopped): its key */
     set2.tf[TS_ROOT] = tg.nx.root;
     tg.nx.on = 0u;
 }
-static void tf_put(const uint8_t *k, const int8_t *ks, int keep)   /* a track back (BACK, a saved one): all of it but AUTO DROP and LOCK,
+static void tf_put(const uint8_t *k, const int8_t *ks, const vo_seq_t *vs, int keep)   /* a track back (BACK, a saved one): all of it but AUTO DROP and LOCK,
                                           * in from the next bar line (keep: the one playing kept for BACK) */
 {
     uint8_t *t = set2.tf, au = t[TS_AUTO], lock = t[TS_FLAGS] & TFF_LOCK;
@@ -431,6 +467,8 @@ static void tf_put(const uint8_t *k, const int8_t *ks, int keep)   /* a track ba
     t[TS_AUTO] = au;
     t[TS_FLAGS] = (uint8_t)((t[TS_FLAGS] & ~TFF_LOCK) | lock);
     memcpy(set2.syn, ks, sizeof set2.syn);
+    vo_seq_put(vs);
+    vo_sync = 1u;                        /* (its voices' first bar: the one it comes in on) */
     tg.nx.root = k[TS_ROOT];
     if (tf_comp_of(t) && !ext_active()) {   /* (a composition: its tempo) */
         set.tempo_x10 = tf_comp_of(t)->bpm10;
@@ -440,15 +478,16 @@ static void tf_put(const uint8_t *k, const int8_t *ks, int keep)   /* a track ba
     tg.nx.on = 2u;                       /* (its key on the bar line, or at once stopped: tf_poll) */
     set_dirty = 1u;
 }
-static void tf_recall(const uint8_t *k, const int8_t *ks, int keep)   /* (a saved track, BACK: in on the next bar line,
+static void tf_recall(const uint8_t *k, const int8_t *ks, const vo_seq_t *vs, int keep)   /* (a saved track, BACK: in on the next bar line,
                                           * all of it together; stopped, at once) */
 {
     if (!playing_now()) {
-        tf_put(k, ks, keep);
+        tf_put(k, ks, vs, keep);
         return;
     }
     memcpy(tg.sv.k, k, sizeof tg.sv.k);
     memcpy(tg.sv.ks, ks, sizeof tg.sv.ks);
+    tg.sv.vs = *vs;
     tg.sv.keep = (uint8_t)keep;
     tg.sv.on = 1u;
     tg.nx.on = 0u;
@@ -478,7 +517,8 @@ static void tf_pc_go(void)               /* (the PC's track in: as a saved one, 
     tg.pc.on = 0u;
     tg.kit.due = tg.kit.pc;              /* (its drums and kick: in with its drums, tf_drums_due) */
     tg.kit.pc = 0u;
-    tf_put(tg.pc.k, tg.pc.ks, 1);
+    tf_put(tg.pc.k, tg.pc.ks, &tg.pc.vs, 1);
+    tg.pc.vs.n = 0u;
     if (!tg.pc.own)
         set2.tf[TS_FLAGS] = (uint8_t)((set2.tf[TS_FLAGS] & ~(TFF_ACID_OFF | TFF_BASS_OFF)) | mine);
     if (tg.pc.bpm && !ext_active()) {
@@ -567,12 +607,13 @@ static void tf_fav_click(uint32_t i)      /* (a click, no double: a kept track p
 {
     uint8_t *f = set2.fav[i % 15u];
     if (f[TS_TAG] == TF_FAV) {
-        tf_recall(f, set2.sfav[i % 15u], 1);
+        tf_recall(f, set2.sfav[i % 15u], &set2.svs[i % 15u], 1);
         app_say("SAVED TRACK", tf_comp_of(f) ? tf_comp_of(f)->name : TF_KEY_NAME[f[TS_ROOT] % 12u]);
         return;
     }
     memcpy(f, set2.tf, 16u);
     memcpy(set2.sfav[i % 15u], set2.syn, sizeof set2.syn);
+    set2.svs[i % 15u] = set2.vs;
     f[TS_TAG] = TF_FAV;
     tg.fav_dirty = 1u;
     set_dirty = 1u;
@@ -587,15 +628,17 @@ static void tf_fav_key(uint32_t i, int down)   /* GENERATOR: white keys 1-15 the
         if (down && tg.nh) {
             uint8_t k[16];
             int8_t ks[SY_N];
+            vo_seq_t vs = tg.vhist[0];
             uint32_t h;
             memcpy(k, tg.hist[0], sizeof k);
             memcpy(ks, tg.shist[0], sizeof ks);
             for (h = 0; h < 3u; h++) {
+                tg.vhist[h] = tg.vhist[h + 1u];
                 memcpy(tg.hist[h], tg.hist[h + 1u], sizeof tg.hist[0]);
                 memcpy(tg.shist[h], tg.shist[h + 1u], sizeof tg.shist[0]);
             }
             tg.nh--;
-            tf_recall(k, ks, 0);
+            tf_recall(k, ks, &vs, 0);
             app_say("BACK", "THE TRACK BEFORE");
         } else if (down)
             app_say("BACK", "NOTHING BEFORE");
@@ -640,6 +683,7 @@ static void tf_fav_poll(uint32_t now)    /* (the 2 s hold, the click let wait) *
         uint8_t *f = set2.fav[(tg.fav_k - 1u) % 15u];
         memcpy(f, set2.tf, 16u);
         memcpy(set2.sfav[(tg.fav_k - 1u) % 15u], set2.syn, sizeof set2.syn);
+        set2.svs[(tg.fav_k - 1u) % 15u] = set2.vs;
         f[TS_TAG] = TF_FAV;
         tg.fav_done = 1u;
         tg.fav_dirty = 1u;
@@ -779,6 +823,7 @@ static void tf_boot(void)
                 if (set2.fav[i][TS_TAG] != TF_FAV) {
                     tf_comp_fav(set2.fav[i], c);
                     memset(set2.sfav[i], 0, sizeof set2.sfav[i]);
+                    set2.svs[i].n = 0u;
                     set2.gift |= (uint8_t)(1u << c);
                     tg.fav_dirty = 1u;
                     break;
@@ -824,7 +869,7 @@ static int tf_line(int drop)
         in = 1;
     } else if (tg.sv.on) {
         tg.sv.on = 0u;
-        tf_put(tg.sv.k, tg.sv.ks, tg.sv.keep);
+        tf_put(tg.sv.k, tg.sv.ks, &tg.sv.vs, tg.sv.keep);
         in = 1;
     } else if (tg.nx.on == 1u && (drop || tg.nx.bar)) {
         tf_take();
@@ -880,7 +925,7 @@ static void tf_poll(void)
         }
         if (tg.sv.on) {
             tg.sv.on = 0u;
-            tf_put(tg.sv.k, tg.sv.ks, tg.sv.keep);
+            tf_put(tg.sv.k, tg.sv.ks, &tg.sv.vs, tg.sv.keep);
         }
         if (tg.nx.on) {                  /* (stopped: the next track at once) */
             if (tg.nx.on == 1u)
@@ -957,6 +1002,81 @@ static void tf_poll(void)
             build_click(0);
         }
     }
+}
+
+/* ------------------------------------------------------------------------------------- the voices --- */
+static uint32_t vo_sel;                  /* (the one K1-K4 set: the last played) */
+static void vo_name(uint32_t v, char *t, uint32_t room)   /* (its name, room bytes at most with its 0) */
+{
+    const vo_ent_t *e = vo_ent(v);
+    uint32_t k = 0u;
+    for (; e && k < sizeof e->name && k + 1u < room && e->name[k] >= ' ' && e->name[k] <= 'z'; k++)
+        t[k] = e->name[k];
+    t[k] = 0;
+}
+/* REC, playing: voice v's key writes its step where it plays (NOW: the nearest one; else the beat's or the bar's it waits
+ * for), instead of another there */
+static void vo_rec(uint32_t v)
+{
+    brk_status_t st;
+    uint32_t w = (uint32_t)set2.vo[v][TV_MODE] >> 2 & 3u, pos = vo_pos, i;
+    char t[20] = "BAR ", n[8];
+    vo_step_t e = {0, (uint8_t)v, {TV_FREE, TV_FREE, TV_FREE, TV_FREE}};
+    brk_status(&st);
+    pos = w == TV_BAR ? (pos & ~15u) + 16u : w == TV_BEAT ? (pos & ~3u) + 4u : pos + (st.phase >= 0.5f);
+    e.pos = (uint8_t)(pos &= 127u);
+    for (i = 0; i < set2.vs.n && set2.vs.s[i].pos != pos; i++)
+        ;
+    if (i >= VO_STEPS) {
+        app_say("REC", "24 STEPS: ALL USED");
+        return;
+    }
+    if (w == TV_NOW && pos != vo_pos)
+        vo_skip = (uint8_t)(pos + 1u);
+    set2.vs.s[i] = e;
+    if (i == set2.vs.n)
+        set2.vs.n = (uint8_t)(i + 1u);
+    vo_rev++;
+    set_dirty = 1u;
+    int_text((int32_t)(pos / 16u) + 1, n);
+    text_cat(t, n);
+    text_cat(t, " STEP ");
+    int_text((int32_t)(pos & 15u) + 1, n);
+    text_cat(t, n);
+    app_say("REC", t);
+}
+static void vo_wipe(void)                /* (VOICE, SEL + REC: the chosen one's steps gone) */
+{
+    vo_seq_t q = {0};
+    uint32_t i;
+    for (i = 0; i < set2.vs.n && i < VO_STEPS; i++)
+        if ((set2.vs.s[i].vc & 7u) != vo_sel)
+            q.s[q.n++] = set2.vs.s[i];
+    vo_seq_put(&q);
+    set_dirty = 1u;
+    app_say("CLEAR", "THIS VOICE'S STEPS");
+}
+static void vo_key(uint32_t v, int down)
+{
+    char t[20];
+    v %= TV_N;
+    if (!down) {
+        if (vo_down == v + 1u)
+            vo_down = 0u;
+        return;
+    }
+    vo_sel = v;
+    ui.redraw |= RG_BLOCKS | RG_FOOT;
+    vo_name(v, t, sizeof t);
+    if (!(vo_has >> v & 1u)) {
+        app_say("VOICE", "EMPTY: TAWA SETS, VOIX");
+        return;
+    }
+    app_say("VOICE", t);
+    vo_down = (uint8_t)(v + 1u);
+    vo_ask = (uint8_t)(v + 1u);
+    if (ui.rec && playing_now())
+        vo_rec(v);
 }
 
 /* ------------------------------------------------------------------------------------- the white keys --- */

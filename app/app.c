@@ -19,6 +19,7 @@
 #include "ovl.h"
 #include "perc.h"
 #include "teuf.h"
+#include "voice.h"
 #if defined(__has_include)
 #if __has_include("bank_data.h")
 #include "bank_data.h"
@@ -474,6 +475,17 @@ static klab_obj_t klab;
 /* TAWA's SYNTH page: ACID's four, BASS's four (dsp/teuf.h's TFX_*, -50..50), the LFO's rate (stored + 6 mod 10: 0 is
  * a bar), depth 0..100, destination, shape */
 enum { SY_LRATE = TFX_N, SY_LDEPTH, SY_LDEST, SY_LSHAPE, SY_N };
+/* TAWA: the voices' steps, a track's: eight bars of 16, a voice on a step, when it plays, its own settings */
+#define VO_STEPS 24u
+typedef struct {
+    uint8_t pos, vc;                     /* its step (0..127); the voice (bits 0-2), every loop, 1 of 2, 1 of 4, one chance
+                                          * of two (bits 3-4) */
+    int8_t lk[TV_LOCKS];                 /* TUNE, FILTER, ECHO, LEVEL (TV_FREE: the voice's) */
+} vo_step_t;
+typedef struct {
+    uint8_t n;
+    vo_step_t s[VO_STEPS];
+} vo_seq_t;
 #define S2_MAGIC 0x3253424Cu             /* "LBS2" */
 typedef struct {
     uint32_t magic;
@@ -496,6 +508,10 @@ typedef struct {
                                           * [TS_TAG] TF_FAV when kept (an older save: none) */
     int8_t syn[SY_N];                    /* TAWA: the SYNTH page (SY_*; all 0: the macros' sound alone, as before) */
     int8_t sfav[15][SY_N];               /* each saved track's */
+    uint32_t vo_crc;                     /* TAWA's voices: the bank whose settings these are (another's, none: the bank's
+                                          * own, vo_scan) */
+    int8_t vo[TV_N][TV_SET];             /* each voice's settings (dsp/voice.h TV_*) */
+    vo_seq_t vs, svs[15];                /* the voices' steps, the track playing's and each saved track's */
 } set2_t;
 enum { TS_TAG, TS_ENERGY, TS_ACID, TS_BASS, TS_MUT, TS_ROOT, TS_STYLE, TS_FLAGS, TS_SEED0, TS_SEED1, TS_AUTO, TS_TA,
        TS_TB, TS_TD, TS_KIND, TS_SMP, TS_N };            /* (TS_TA, TB, TD: the acid's, the bass's, the drums' takes, NEW ACID ...) */
@@ -2378,6 +2394,103 @@ static void kit_name(uint32_t v, char *t)  /* (drum v's sample, its name; "" non
         t[k] = e && e->name[k] >= ' ' && e->name[k] <= 'z' ? e->name[k] : 0;
     t[12] = 0;
 }
+/* TAWA: the player's voices (dsp/voice.h), a bank of eight as the PC's page cuts them, in the part of the data area no
+ * object uses (the old player's breaks', up to ALL NIGHTER's settings), written whole over USB SysEx (zone 4, ui/main.c
+ * bank_sysex), kept through an update. A 16-byte header as the drum kit's {VO_MAGIC, the crc32 of what follows, its
+ * size, 0}, the eight's vo_ent_t, then the data */
+#define VO_AT 0x97000u
+#define VO_CAP (0xB4000u - VO_AT)
+#define VO_MAGIC 0x314F5654u             /* "TVO1" */
+#define VO_COLS 232u                     /* (the screen's waveform: 4 bits a column) */
+typedef struct {
+    uint32_t off, len, rate;             /* (off from the bank's start; len 0: an empty place) */
+    char name[24];
+    int8_t set[TV_SET], rsv[2];
+    uint8_t pk[VO_COLS / 2u];
+} vo_ent_t;
+#define VO_HEAD (16u + TV_N * sizeof(vo_ent_t))
+static uint8_t vo_has;                   /* (bit v: voice v is there) */
+static uint8_t vo_rev;                   /* (the steps playing changed: the PC's page reads them again) */
+/* from the main loop to the render: a key's voice + 1, waiting for its start; the one whose key is down + 1; the step REC
+ * wrote as it played + 1, not to play twice; the 8 bars from their first at the next bar line. And back: the step now */
+static volatile uint8_t vo_ask, vo_down, vo_skip, vo_sync, vo_pos;
+static const vo_ent_t *vo_ent(uint32_t v)   /* (voice v's, or 0) */
+{
+    const uint8_t *p = plat_data(VO_AT);
+    v %= TV_N;
+    return p && vo_has >> v & 1u ? (const vo_ent_t *)(const void *)(p + 16u) + v : 0;
+}
+static void vo_set_sane(int8_t *s)
+{
+    s[TV_TUNE] = (int8_t)clamp(s[TV_TUNE], -12, 12);
+    s[TV_FLT] = (int8_t)clamp(s[TV_FLT], -50, 50);
+    s[TV_ECHO] = (int8_t)clamp(s[TV_ECHO], 0, 100);
+    s[TV_LVL] = (int8_t)clamp(s[TV_LVL], 0, 100);
+    s[TV_DIP] = (int8_t)clamp(s[TV_DIP], 0, 100);
+    s[TV_MODE] = (int8_t)((s[TV_MODE] & 3) % 3 | (s[TV_MODE] >> 2 & 3) % 3 << 2);
+}
+static void vo_scan(void)
+{
+    const uint8_t *p = plat_data(VO_AT);
+    const uint32_t *h = (const uint32_t *)(const void *)p;
+    uint32_t v;
+    vo_has = 0u;
+    if (p && h[0] == VO_MAGIC && h[2] >= VO_HEAD - 16u && h[2] <= VO_CAP - 16u && crc32_of(p + 16, h[2]) == h[1]) {
+        for (v = 0; v < TV_N; v++) {
+            const vo_ent_t *e = (const vo_ent_t *)(const void *)(p + 16u) + v;
+            if (e->len && e->off >= VO_HEAD && e->rate >= 4000u && e->rate <= 48000u && e->len <= 2u * VO_CAP &&
+                e->off <= 16u + h[2] && (e->len + 1u) / 2u <= 16u + h[2] - e->off)
+                vo_has |= (uint8_t)(1u << v);
+        }
+        if (set2.vo_crc != h[1]) {       /* (a new bank: its settings, as the page sent them) */
+            set2.vo_crc = h[1];
+            for (v = 0; v < TV_N; v++) {
+                memcpy(set2.vo[v], ((const vo_ent_t *)(const void *)(p + 16u) + v)->set, TV_SET);
+                vo_set_sane(set2.vo[v]);
+            }
+        }
+    }
+    tv_sets((const int8_t (*)[TV_SET])set2.vo);
+    for (v = 0; v < TV_N; v++) {
+        const vo_ent_t *e = vo_ent(v);
+        tv_sample(v, e ? p + e->off : 0, e ? e->len : 0u, e ? e->rate : 0u);
+    }
+}
+/* the render, each block: the voice a key asked for from its start (now, a beat, a bar line), else the step's on this
+ * one of the eight bars, which count from PLAY, a drop or the track's coming in */
+static void vo_steps(const brk_status_t *st, const uint16_t *off, const uint8_t *idx, uint32_t n)
+{
+    static uint32_t bar, dice = 0x5EEDu;
+    uint32_t i, k, ask = vo_ask;
+    if (ask) {
+        uint32_t w = st->playing ? (uint32_t)set2.vo[(ask - 1u) % TV_N][TV_MODE] >> 2 & 3u : TV_NOW;
+        for (i = 0; w != TV_NOW && i < n && idx[i] & (w == TV_BEAT ? 3u : 15u); i++)
+            ;
+        if (w == TV_NOW || i < n) {
+            tv_start(ask - 1u, 0, 1, w == TV_NOW ? 0u : off[i]);
+            vo_ask = 0u;
+        } else
+            ask = 0u;
+    }
+    for (i = 0; i < n; i++) {
+        uint32_t s = idx[i] & 15u, pos, c;
+        if (!s) {
+            bar = vo_sync || st->pat_pos < 16u ? 0u : bar + 1u;
+            vo_sync = 0u;
+        }
+        vo_pos = (uint8_t)(pos = (bar & 7u) << 4 | s);
+        for (k = 0; k < set2.vs.n && k < VO_STEPS; k++) {
+            const vo_step_t *e = &set2.vs.s[k];
+            if (e->pos != pos || ask || vo_skip == pos + 1u)
+                continue;
+            c = e->vc >> 3 & 3u;
+            if (c == 3u ? brk_rand(&dice) & 1u : !(bar >> 3 & ((1u << c) - 1u)))
+                tv_start(e->vc, e->lk, 0, off[i]);
+        }
+        if (vo_skip == pos + 1u)
+            vo_skip = 0u;
+    }
+}
 static void breaks_count(void)           /* (TEUF: one break, the clock's, never heard) */
 {
     n_synth = 1u;
@@ -2603,6 +2716,7 @@ void app_init(void)
     brk_set_break(break_load(set.brk));  /* boot: the audio isn't running yet */
     settings_apply();
     pat_apply();
+    vo_scan();                           /* (TAWA: the player's voices) */
     tf_boot();                           /* (TEUF: its settings, the music of the seed) */
 }
 
@@ -2827,6 +2941,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     static float mono[APP_BLOCK] PLAT_POOL, l[APP_BLOCK] PLAT_POOL, r[APP_BLOCK] PLAT_POOL, echo[APP_BLOCK] PLAT_POOL,
                  verb[APP_BLOCK] PLAT_POOL;
     static float kick[APP_BLOCK] PLAT_POOL, perc[APP_BLOCK] PLAT_POOL, env[APP_BLOCK] PLAT_POOL;
+    static float vox[APP_BLOCK] PLAT_POOL;   /* TAWA: the voice sounding, after the chain (von: one does) */
+    int von;
     static float kl[APP_BLOCK] PLAT_POOL, kr[APP_BLOCK] PLAT_POOL;   /* LOAF BREAKER: the kick through the overlays
                                           * alone (THRU KICK) */
     static float spd[APP_BLOCK] PLAT_POOL, tape0 = 1.0f;   /* LOAF BREAKER: the VINYL BREAK's speed on the drums */
@@ -2872,6 +2988,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             uint16_t toff[8];
             uint8_t tidx[8];
             uint32_t tne = brk_step_events(toff, tidx, 8u);
+            vo_steps(&st, toff, tidx, tne);   /* (TAWA: the voices, before a STUTTER moves the steps) */
             if (b_on && b_style == DS_STUTTER && build_len)
                 for (i = 0; i < tne; i++)
                     if (!b_rew || tidx[i] & 15u)
@@ -3327,6 +3444,24 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 }
                 brk_fx_echo_duck(env);
             }
+            {                            /* TAWA: a voice, under the kick (env), its echo in DUB's delay, the bass and the
+                                          * acid a step back while it speaks */
+                static float dip = 1.0f;
+                float w, e;
+                von = tv_render(vox, env, m, (set.vinyl & 3u) != 2u ? st.tape : 1.0f, vo_down != 0u);
+                w = 1.0f - tv_dip();
+                e = tv_echo();
+                if (e > 0.0f)
+                    for (i = 0; i < m; i++)
+                        echo[i] += vox[i] * e;
+                if (w < 1.0f || dip < 0.9999f)
+                    for (i = 0; i < m; i++) {
+                        dip += (w - dip) * 0.0005f;
+                        mono[i] *= dip;
+                    }
+                else
+                    dip = 1.0f;
+            }
             brk_fx_drum_type(dft_kind());   /* (0.9.67: its kind) */
             brk_fx_brk_type(set2.bft < BRK_DFTS ? set2.bft : BRK_DFT_CLASSIC);   /* (0.9.97: MIX › FILTERS) */
             brk_fx_reso(set2.freso);
@@ -3372,10 +3507,17 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 for (i = 0; i < m; i++) {
                     dsend += (dwant - dsend) * 0.002f;
                     echo[i] += perc[i] * dsend;
+                    if (von)
+                        echo[i] += vox[i] * dsend;
                 }
             brk_fx_late_limit((uint32_t)kick_dry);   /* (0.9.31: then the limiter after the kick joins, brk_fx_add_dry) */
             brk_fx_process(mono, set.drums_chain ? drums : 0, echo, verb, set.drums_chain ? 0 : drums, l, r, m,
                            st.pads);
+            if (von)
+                for (i = 0; i < m; i++) {
+                    l[i] += vox[i];
+                    r[i] += vox[i];
+                }
         }
         {                                /* the overlays (ARP's white keys), on the whole mix: on the engine's beat while
                                           * playing, a clock of their own stopped */
@@ -3485,6 +3627,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 gg += ((on ? 0.0f : 1.0f) - gg) * 0.02f;
                 l[i] *= gg;
                 r[i] *= gg;
+                if (von) {               /* (TAWA: the voice alone goes on in the silence) */
+                    l[i] += vox[i] * (1.0f - gg);
+                    r[i] += vox[i] * (1.0f - gg);
+                }
             }
         }
         if (set.comp) {                  /* LOAF BREAKER: COMP (SEL + K3, ENV's KNOB): the whole mix over its threshold
