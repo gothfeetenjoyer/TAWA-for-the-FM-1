@@ -201,7 +201,75 @@ svg.pk rect{fill:var(--flesh)}
 #stage .go button{font-size:clamp(20px,5vw,34px);justify-content:center;min-height:120px}
 #stage .bar{display:flex;gap:10px;align-items:center}
 #stage .bar .sp{flex:1}
+/* the voices */
+#list:has(.blk){gap:16px}
+.blk{padding:16px 18px;position:relative}
+.blk h2{color:var(--pus);font-size:25px;margin:0 0 12px 30px;display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.blk h2 small{font:600 14px system-ui,sans-serif;color:var(--flesh)}
+.blk h2 small input,.blk h2 small select{font:600 14px system-ui,sans-serif;min-height:36px;padding-top:4px;padding-bottom:4px;max-width:260px}
+.pin{position:absolute;left:-8px;top:-8px;z-index:3;width:38px;height:38px;border-radius:50%;background:var(--bone);color:var(--b1);font:400 24px/38px "Rubik Wet Paint",Impact,sans-serif;text-align:center;box-shadow:0 0 0 4px var(--b0)}
+.gauge{flex:1;min-width:220px}
+.gauge>div{height:16px;background:var(--b0);box-shadow:inset 0 0 0 2px var(--bord2)}
+.gauge>div i{display:block;height:100%;background:var(--bile)}
+.gauge.over>div i{background:var(--rust)}
+.gauge p{margin:0 0 5px;font-weight:700}
+.gauge p span{color:var(--flesh);font-weight:600}
+.gauge.over p span{color:var(--pus)}
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.pad{padding:10px 14px;min-height:112px;display:flex;flex-direction:column;gap:3px;cursor:pointer}
+.pad::before{background:var(--b2);box-shadow:inset 0 0 0 2px var(--bord2)}
+.pad .ph{display:flex;justify-content:space-between;align-items:baseline}
+.pad i{font:400 24px/1 "Rubik Wet Paint",Impact,sans-serif;color:var(--pus)}
+.pad .ph span{color:var(--flesh);font-weight:700;font-size:14px}
+.pad .pn,.pad .pm{font:700 15px system-ui,sans-serif;letter-spacing:0;text-transform:none;padding:4px 0;min-height:28px;color:inherit;text-align:left;justify-content:flex-start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer;display:block}
+.pad .pn::before,.pad .pm::before{content:none}
+.pad .pm{font-weight:500;font-size:13px}
+.pad svg{width:100%;height:34px}
+.pad.on{color:var(--b1)}
+.pad.on::before{background:var(--bile);box-shadow:none}
+.pad.on i,.pad.on .ph span{color:var(--b1)}
+.pad.vide{color:var(--flesh);cursor:default}
+.pad.vide::before{background:var(--b0);box-shadow:inset 0 0 0 2px var(--bord)}
+.pad.over::before{box-shadow:inset 0 0 0 4px var(--bile)}
+.pad label:focus-within{outline:3px solid var(--bile);outline-offset:2px}
+svg.big{width:100%;display:block;margin-bottom:12px;touch-action:none;cursor:ew-resize}
+svg.big text{font:700 15px system-ui,sans-serif}
+.blk .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.blk .row .sp{flex:1}
+.duo{display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap;margin-right:14px}
+.duo .seg{flex-wrap:wrap}
+.kns{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin-bottom:12px}
+.kn{display:flex;flex-direction:column;align-items:center;gap:1px;cursor:ns-resize;touch-action:none;user-select:none}
+.kn svg{width:72px;height:72px;max-width:100%}
+.kn b{font-size:15px;white-space:nowrap}
+.kn small,.lab{color:var(--flesh);font-weight:700;letter-spacing:1px;font-size:12px;text-transform:uppercase}
+.lab{font-size:13px}
+.grid{display:grid;grid-template-columns:30px repeat(16,minmax(0,1fr));gap:4px}
+button.st{height:30px;min-height:0;padding:0 0 0 7px;font:700 16px system-ui,sans-serif;letter-spacing:0;color:var(--bone);background:var(--b0);box-shadow:inset 0 0 0 1px var(--bord)}
+button.st::before{content:none}
+button.st:hover{box-shadow:inset 0 0 0 2px var(--bile)}
+button.st.q{box-shadow:inset 0 0 0 2px var(--bord2)}
+button.st.in{opacity:.55;box-shadow:none}
+button.st.go{opacity:1}
+button.st.dk{color:var(--b1)}
+button.st.sel{outline:4px solid var(--bone);outline-offset:1px;z-index:2}
+.bl{color:var(--flesh);font-weight:700;line-height:30px;text-align:center}
+.bl.on{background:var(--bile);color:var(--b1)}
+.lock{margin-top:14px;padding:12px 16px;position:relative}
+.lock::before{background:var(--b0);box-shadow:inset 0 0 0 2px var(--bile)}
+.lock+.grid{margin-top:14px}
+.lock .row+.row{margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--bruise);padding:4px 6px 4px 12px;font-weight:700}
+.chip input{width:110px;accent-color:var(--bile)}
+.chip b{min-width:52px}
+.chip button.cx{min-height:36px;padding:6px 8px;color:var(--bone)}
+.chip button.cx::before{content:none}
+.nb{color:var(--flesh);font-size:14px;margin:10px 0 0}
 @media (max-width:860px){
+  .pads{grid-template-columns:1fr 1fr}
+  .kns{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .grid{gap:2px;grid-template-columns:20px repeat(16,minmax(0,1fr))}
+  button.st{padding:0;justify-content:center}
   #deck{grid-template-columns:1fr}
   #body{grid-template-columns:1fr}
   nav{flex-direction:row;flex-wrap:wrap;align-items:center}
@@ -270,6 +338,7 @@ svg.pk rect{fill:var(--flesh)}
   <nav class="t" aria-label="Bibliothèque">
     <a data-view="all" class="cur">Tous les sons <span id="cnt-all">0</span></a>
     <a data-view="keys">Touches du FM-1 <span>15</span></a>
+    <a data-view="voix">Voix <span id="cnt-voix"></span></a>
     <a data-view="hist">Historique <span id="cnt-hist">0</span></a>
     <a data-view="recs">Enregistrements <span id="cnt-recs"></span></a>
     <a data-view="params">Paramètres <span>⚙</span></a>
@@ -482,12 +551,12 @@ const cleanRules = (r) => ({ bpmMin: Math.max(0, +r.bpmMin || 0), bpmMax: Math.m
 /* MIDI: F0 7D 43 48 0x30|CMD packed F7; the answer 0x70|CMD CODE packed */
 function pack7(b) { const o = []; for (let i = 0; i < b.length; i += 7) { const g = b.slice(i, i + 7); let h = 0; g.forEach((x, j) => h |= (x >> 7 & 1) << j); o.push(h, ...Array.from(g, (x) => x & 0x7f)); } return o; }
 function unpack7(s) { const o = []; for (let i = 0; i < s.length; i += 8) for (let j = 1; j < 8 && i + j < s.length; j++) o.push(s[i + j] | (s[i] >> (j - 1) & 1) << 7); return Uint8Array.from(o); }
-function send(cmd, payload = []) {   /* one at a time: the FM-1's answers carry no number */
+function send(cmd, payload = [], z = 3) {   /* one at a time: the FM-1's answers carry no number (z: the zone, 1 the voices') */
   const run = () => new Promise((ok, ko) => {
     if (!out) return ko(new Error("FM-1 pas connecté"));
     const t = setTimeout(() => { waiting = null; ko(new Error("Le FM-1 ne répond pas (TAWA installé ? câble ?)")); }, 1500);
-    waiting = { cmd, done: (code, data) => { clearTimeout(t); waiting = null; ok({ code, data }); } };
-    out.send([0xf0, 0x7d, 0x43, 0x48, 0x30 | cmd, ...pack7(Array.from(payload)), 0xf7]);
+    waiting = { cmd: z << 4 | cmd, done: (code, data) => { clearTimeout(t); waiting = null; ok({ code, data }); } };
+    out.send([0xf0, 0x7d, 0x43, 0x48, z << 4 | cmd, ...pack7(Array.from(payload)), 0xf7]);
   });
   const p = queue.then(run, run);
   queue = p.catch(() => {});
@@ -496,7 +565,7 @@ function send(cmd, payload = []) {   /* one at a time: the FM-1's answers carry 
 function onMidi(e) {
   const d = e.data;
   if (d[0] !== 0xf0 || d[1] !== 0x7d || d[2] !== 0x43 || d[3] !== 0x48 || !waiting) return;
-  if (d[4] === (0x70 | waiting.cmd)) waiting.done(d[5], unpack7(d.slice(6, d.length - 1)));
+  if (d[4] === (0x40 | waiting.cmd)) waiting.done(d[5], unpack7(d.slice(6, d.length - 1)));
 }
 async function must(cmd, payload) { const r = await send(cmd, payload); if (r.code) throw new Error("Le FM-1 a refusé (code " + r.code + ")"); return r.data; }
 
@@ -517,7 +586,7 @@ async function connect() {
     draw();
   } catch (e) { out = inp = null; say(e.message || String(e), 1); }
 }
-function lost() { out = inp = null; now = null; auto = chain = train = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = $("scrbtn").disabled = true; screen(false); drawDeck(); }
+function lost() { out = inp = null; now = null; vFm = vFs = null; vRev = -1; vBusy = ""; auto = chain = train = null; $("state").textContent = "FM-1 débranché"; $("state").classList.remove("on"); $("connect").hidden = false; $("capture").disabled = $("scrbtn").disabled = true; screen(false); drawDeck(); }
 async function poll() {
   if (!out || waiting) return;
   try {
@@ -529,17 +598,19 @@ async function poll() {
       if (trial && id !== idOf(trial.b)) trial = null;
       nowId = id;
     }
-    if (suggest(fresh) && !($("q") && $("q").matches(":focus"))) drawList();
+    if (proto >= 8) await vSync(fresh);
+    if (suggest(fresh) && view !== "voix" && !($("q") && $("q").matches(":focus"))) drawList();
     const sig = [T.ROOT, T.SMP, T.ENERGY, T.STYLE, T.FLAGS, T.SEED0, T.SEED1].map((k) => now.b[k]).join() + "/" + now.bpm;
     if (sig !== nowSig && compatF && !($("q") && $("q").matches(":focus"))) { nowSig = sig; drawList(); } else nowSig = sig;
-    trainStep(); drawDeck(); markLive(); autoStep();
+    trainStep(); drawDeck(); markLive(); vMark(); autoStep();
   } catch (e) { /* next time */ }
 }
 /* NOW: the sound, the tempo, (2:) the clock: the bar lines since PLAY, the step (0xFF stopped), the build, the PC's
-   sound waiting (1 its drop, 2 its bar line, 3 its build) and its bar lines to come, (3:) a glide (1 armed, 2 under way) */
+   sound waiting (1 its drop, 2 its bar line, 3 its build) and its bar lines to come, (3:) a glide (1 armed, 2 under way),
+   (8:) the voices' steps and settings changed (a count), the bar of their eight */
 function setNow(d) {
   now = { b: d.slice(0, TL), bpm: (d[TL] | d[TL + 1] << 8) / 10, c: null };
-  if (d.length >= TL + 8) now.c = { barn: d[TL + 2] | d[TL + 3] << 8, step: d[TL + 4], build: d[TL + 5], pc: d[TL + 6], left: d[TL + 7], gl: d[TL + 8] || 0 };
+  if (d.length >= TL + 8) now.c = { barn: d[TL + 2] | d[TL + 3] << 8, step: d[TL + 4], build: d[TL + 5], pc: d[TL + 6], left: d[TL + 7], gl: d[TL + 8] || 0, vrev: d[TL + 9], vbar: d[TL + 10] };
 }
 
 /* the sounds */
@@ -575,13 +646,14 @@ async function capture() {
     if (!r) return;
     const t = { id: uid(), ...r, t: hex(b), gen, added: new Date().toISOString() };
     if (wantKit) t.kit = { k: hex(k.slice(2 + KD)), ...(k[1] ? { d: hex(k.slice(2, 2 + KD)) } : {}) };
+    if (proto >= 8) { const s = await vMust(8, [0]); if (s[1]) t.vs = hex(s.slice(2, 2 + 6 * s[1])); }
     if (wantPrev) setTimeout(() => preview(t), 0);
     db.tracks.unshift(t);
     if (view.startsWith("pl:") && !plOf(view.slice(3)).rules) plOf(view.slice(3)).items.push(t.id);
     save(); draw(); say("Gardé : " + t.name);
   } catch (e) { say(e.message, 1); }
 }
-function nameBytes(s) { return Array.from(s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^ -~]/g, "?").slice(0, 16), (c) => c.charCodeAt(0)); }
+function nameBytes(s, max = 16) { return Array.from(s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().replace(/[^ -~]/g, "?").slice(0, max), (c) => c.charCodeAt(0)); }
 const bpmOf = (t) => (on("tawa-usebpm") && t.bpm ? Math.round(t.bpm * 10) : 0);
 const optOf = (p, id) => (p && p.opts && p.opts[id]) || {};
 const plNow = () => (view.startsWith("pl:") ? view.slice(3) : null);
@@ -600,6 +672,7 @@ async function play(t, drop, x = {}) {
   const n = glide ? Math.max(2, x.in || o.gl || 4) : x.in || 0;
   try {
     const bpm = bpmOf(t);
+    await vHold(t);
     if (proto >= 4 && t.kit) await must(10, [(t.kit.d ? 1 : 0) | (t.kit.k ? 2 : 0), ...(t.kit.d ? unhex(t.kit.d) : Array(KD).fill(0)), ...(t.kit.k ? unhex(t.kit.k) : Array(144).fill(0))]);   /* (held: in with it) */
     if (proto >= 2) await must(7, [(glide ? 2 : drop ? 1 : 0) | (proto >= 7 && !on("tawa-keepoff") ? 16 : 0), bpm & 255, bpm >> 8, Math.min(255, n), glide ? o.gl || 4 : drop ? DSM[o.ds || 0] : 0, drop ? o.db || 0 : 0, ...unhex(t.t), ...nameBytes(t.name)]);
     else await must(3, [drop ? 1 : 0, bpm & 255, bpm >> 8, ...unhex(t.t), ...nameBytes(t.name)]);
@@ -778,7 +851,7 @@ function menu(btn, t) {   /* "+": which playlist */
 
 /* drawing */
 function drawNav() {
-  $("cnt-all").textContent = db.tracks.length; $("cnt-hist").textContent = sets().length;
+  $("cnt-all").textContent = db.tracks.length; $("cnt-hist").textContent = sets().length; $("cnt-voix").textContent = voices().filter(Boolean).length + "/8";
   const ex = localStorage.getItem(EXPORTED), days = ex ? Math.floor((Date.now() - Date.parse(ex)) / 864e5) : -1, e = $("expnote");
   e.textContent = !db.tracks.length ? "" : days < 0 ? "Jamais exporté" : days === 0 ? "Exporté aujourd'hui" : `Dernier export il y a ${days} jour${days > 1 ? "s" : ""}`;
   e.className = db.tracks.length && (days < 0 || days >= 7) ? "old" : "";
@@ -835,14 +908,17 @@ function markLive() {
 }
 function drawList() {
   const L = $("list"), pl = view.startsWith("pl:") ? plOf(view.slice(3)) : null, q = $("q") ? $("q").value : "";
+  if (view === "voix" && vDrag) return;          /* (a knob or a handle in hand) */
+  const foc = view === "voix" && L.contains(document.activeElement) && document.activeElement.getAttribute("aria-label");
   L.textContent = "";
   const head = document.createElement("div"); head.className = "lhead";
   head.innerHTML = `<h2></h2><input type="search" id="q" placeholder="Chercher (nom, tonalité, groove…)" aria-label="Chercher">`;
-  head.querySelector("h2").textContent = view === "keys" ? "Touches du FM-1" : view === "hist" ? "Historique" : view === "params" ? "Paramètres" : pl ? pl.name : "Tous les sons";
+  head.querySelector("h2").textContent = view === "keys" ? "Touches du FM-1" : view === "hist" ? "Historique" : view === "params" ? "Paramètres" : view === "voix" ? "Voix" : pl ? pl.name : "Tous les sons";
   L.append(head);
   if (view === "keys") { head.querySelector("input").remove(); drawKeys(L, head); return; }
   if (view === "hist") { head.querySelector("input").remove(); drawHist(L); return; }
   if (view === "params") { head.querySelector("input").remove(); drawParams(L); return; }
+  if (view === "voix") { head.querySelector("input").remove(); drawVoix(L); if (foc) L.querySelector(`[aria-label="${CSS.escape(foc)}"]`)?.focus({ preventScroll: true }); return; }
   if (view === "recs") { head.querySelector("input").remove(); head.querySelector("h2").textContent = "Enregistrements"; drawRecs(L, head); return; }
   const tags = [...new Set(viewTracks().flatMap((t) => t.tags || []).concat(tagF || []))].sort();
   if (tags.length) {
@@ -1005,7 +1081,7 @@ async function loadBank(pl) {
   if (!confirm(`Mettre la banque de « ${pl.name} » sur les 15 touches de GENERATOR ? Ce qu'il y a sur les touches sera remplacé.`)) return;
   try {
     const bank = bankOf(pl);
-    for (let n = 0; n < 15; n++) { const t = bank[n] && db.tracks.find((x) => x.id === bank[n]); await must(t ? 5 : 6, t ? [n, ...unhex(t.t)] : [n]); }
+    for (let n = 0; n < 15; n++) { const t = bank[n] && db.tracks.find((x) => x.id === bank[n]); if (t) await vHold(t); await must(t ? 5 : 6, t ? [n, ...unhex(t.t)] : [n]); }
     say("Banque chargée. Arrête la musique une fois pour qu'elle soit gardée dans le FM-1.");
   } catch (e) { say(e.message, 1); }
   draw();
@@ -1037,7 +1113,7 @@ async function vary(k) {
   if (!s || !out) return;
   if (!trial || trial.id !== s.id) trial = { id: s.id, b: unhex(s.t), n: { [T.TA]: 0, [T.TB]: 0, [T.TD]: 0 } };
   trial.b[k] = (trial.b[k] + 1) & 255; trial.n[k]++;
-  try { const bpm = bpmOf(s); await must(3, [0, bpm & 255, bpm >> 8, ...trial.b, ...nameBytes(trialName())]); say("Essai à la barre suivante : " + trialName()); }
+  try { const bpm = bpmOf(s); await vHold(s); await must(3, [0, bpm & 255, bpm >> 8, ...trial.b, ...nameBytes(trialName())]); say("Essai à la barre suivante : " + trialName()); }
   catch (e) { say(e.message, 1); }
   drawDeck(); setTimeout(poll, 300);
 }
@@ -1238,6 +1314,337 @@ async function drawRecs(L, head) {
   }
 }
 
+/* the voices (level 8: zone 1, app/ui/main.c bank_sysex and voice_sysex): eight places, one a white key. A voice: its
+   source kept in this browser at 16 kHz (IndexedDB), its cut (a, b), what is baked into what the FM-1 gets (fade, sat,
+   dec), the six settings the FM-1 keeps (set: dsp/voice.h TV_*). The steps go with a sound (t.vs: 6 bytes each, hex) */
+const VR = 16000, VCAP = 118784, VHEAD = 1296, VMAX = 24, VFREE = 0x80, VDEF = [0, 19, 30, 80, 60, 4];
+const VCOL = ["#be6a58", "#cec658", "#8e3a24", "#e2ba6e", "#924c68", "#6a7254", "#aa8c64", "#562c4a"], VDARK = [0, 1, 3, 6];
+const VERR = { 1: "Arrête la musique sur le FM-1 (PLAY) : il ne peut pas écrire sa mémoire en jouant.", 2: "Le FM-1 a refusé la taille de l'envoi.", 3: "Le FM-1 n'a pas pu écrire sa mémoire : recommence.", 4: "Envoi abîmé en route : recommence." };
+const fr1 = (x) => x.toFixed(1).replace(".", ","), i8 = (x) => (x << 24) >> 24, u32 = (x) => [x & 255, x >>> 8 & 255, x >>> 16 & 255, x >>> 24];
+const vHz = (f) => (f > 0 ? 62 * 2 ** (0.12 * f) : 6000 * 2 ** (0.11 * f));
+const vFlt = (f) => { if (!f) return "OFF"; const h = vHz(f); return (f > 0 ? "HP " : "LP ") + (h < 1000 ? Math.round(h / 10) * 10 : fr1(h / 1000) + " k"); };
+const vMs = (m) => (m < 1000 ? Math.round(m) + " ms" : fr1(m / 1000) + " s"), vSt = (x) => (x > 0 ? "+" + x : x < 0 ? "−" + -x : "0"), vPc = (x) => x + " %";
+const VLK = [["Hauteur", -12, 12, vSt], ["Filtre", -50, 50, vFlt], ["Écho", 0, 100, vPc], ["Volume", 0, 100, vPc]];
+const vSrc = new Map(), vBaked = new Map();
+let vSel = 0, vPos = -1, vTr = "", vZoom = false, vDrag = false, vLoaded = false, vFm = null, vRev = -1, vFs = null, vBusy = "", vPlay = null, vMic = null, vPend = 0;
+const voices = () => (db.voices = Array.isArray(db.voices) ? db.voices : []), voice = (i) => voices()[i] || null;
+const vIdx = [0, 1, 2, 3, 4, 5, 6, 7];
+const cleanSet = (s) => VDEF.map((d, i) => int((s || [])[i], [-12, -50, 0, 0, 0, 0][i], [12, 50, 100, 100, 100, 10][i], d));
+const cleanVoice = (v, len) => { const a = int(v.a, 0, len - 1, 0); return { id: String(v.id), name: String(v.name || "Voix").slice(0, 40), len, a, b: int(v.b, a + 1, len, len), fade: int(v.fade, 0, 500, 10), sat: int(v.sat, 0, 100, 35), dec: int(v.dec, 0, 3000, 20), set: cleanSet(v.set), off: 1 }; };
+async function vLoad() {   /* (every source from the browser's store, once) */
+  for (const v of voices()) if (v && !vSrc.has(v.id)) { const b = await idbDo("readonly", (s) => s.get("voice:" + v.id)).catch(() => null); if (b) vSrc.set(v.id, new Int16Array(b)); }
+  vLoaded = true;
+}
+
+/* IMA ADPCM as dsp/adpcm.c decodes it (low nibble first): [the bytes, what the FM-1 will hear, 16 bits] */
+const STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
+function adpcm(x) {
+  const o = new Uint8Array(x.length + 1 >> 1), y = new Int16Array(x.length);
+  for (let i = 0, p = 0, k = 0; i < x.length; i++) {
+    const st = STEPS[k];
+    let d = x[i] - p, c = 0, e = st >> 3;
+    if (d < 0) { c = 8; d = -d; }
+    if (d >= st) { c |= 4; d -= st; e += st; }
+    if (d >= st >> 1) { c |= 2; d -= st >> 1; e += st >> 1; }
+    if (d >= st >> 2) { c |= 1; e += st >> 2; }
+    p = Math.max(-32768, Math.min(32767, p + (c & 8 ? -e : e))); k = Math.max(0, Math.min(88, k + [-1, -1, -1, -1, 2, 4, 6, 8][c & 7]));
+    o[i >> 1] |= c << 4 * (i & 1); y[i] = p;
+  }
+  return [o, y];
+}
+/* what the FM-1 gets: the cut without its rumble, brought to one level (its envelope, 12 Hz) and saturated so it is
+   heard over the kick without pushing it down, its two ends faded, peaking at 0.85 (dsp/voice.c TV_GAIN) */
+function bake(v) {
+  const src = vSrc.get(v.id), key = [v.a, v.b, v.fade, v.sat, v.dec].join(), was = vBaked.get(v.id);
+  if (was && was.key === key) return was;
+  if (!src) return null;
+  const n = v.b - v.a, x = new Float32Array(n), e = new Float32Array(n);
+  for (let i = 0; i < n; i++) x[i] = src[v.a + i] / 32768;
+  for (const q of [0.541, 1.307]) {      /* (4th order high-pass, 120 Hz) */
+    const w = 2 * Math.PI * 120 / VR, al = Math.sin(w) / 2 / q, c = Math.cos(w), a0 = 1 + al, b0 = (1 + c) / 2 / a0, a1 = -2 * c / a0, a2 = (1 - al) / a0;
+    for (let i = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0; i < n; i++) { const y = b0 * (x[i] - 2 * x1 + x2) - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; x[i] = y1 = y; }
+  }
+  const k = 1 - Math.exp(-2 * Math.PI * 12 / VR), g = 0.6 + 0.024 * v.sat;
+  let y = 0, m = 0, pk = 0;
+  for (let i = 0; i < n; i++) e[i] = y += (x[i] * x[i] - y) * k;
+  for (let i = n - 1; i >= 0; i--) { y += (e[i] - y) * k; e[i] = Math.sqrt(y); if (e[i] > m) m = e[i]; }
+  for (let i = 0; i < n; i++) { x[i] = Math.tanh(g * x[i] / (Math.max(e[i], m * 0.12) || 1)); pk = Math.max(pk, Math.abs(x[i])); }
+  const fi = Math.max(32, v.fade * VR / 1000), fo = Math.max(32, v.dec * VR / 1000), z = new Int16Array(n);
+  for (let i = 0; i < n; i++) z[i] = Math.round(x[i] / (pk || 1) * 0.85 * 32767 * Math.min(1, i / fi) * Math.min(1, (n - 1 - i) / fo) ** 2);
+  const [data, pcm] = adpcm(z), cols = Array.from({ length: 232 }, (_, c) => { let s = 0, i = Math.floor(c * n / 232), j = Math.max(i + 1, Math.floor((c + 1) * n / 232)); const w = j - i; for (; i < j && i < n; i++) s += (pcm[i] / 32768) ** 2; return Math.min(1, Math.sqrt(s / w) * 1.8); });
+  const r = { key, data, pcm, cols, n };
+  vBaked.set(v.id, r);
+  return r;
+}
+let crcT = null;
+function crc32(b, at) {
+  crcT = crcT || Uint32Array.from({ length: 256 }, (_, c) => { for (let k = 0; k < 8; k++) c = c & 1 ? c >>> 1 ^ 0xedb88320 : c >>> 1; return c; });
+  let c = -1;
+  for (let i = at; i < b.length; i++) c = crcT[(c ^ b[i]) & 255] ^ c >>> 8;
+  return ~c >>> 0;
+}
+/* the bank as app.c vo_scan reads it: 16 bytes, eight vo_ent_t of 160, the data (its settings the defaults: the page
+   sends them apart, so a knob turned is no other bank) */
+function vBank() {
+  const vs = vIdx.map((i) => voice(i) && bake(voice(i))), size = VHEAD + vs.reduce((s, r) => s + (r ? r.data.length : 0), 0), b = new Uint8Array(size);
+  let off = VHEAD;
+  vs.forEach((r, i) => {
+    if (!r) return;
+    const e = 16 + 160 * i;
+    b.set([...u32(off), ...u32(r.n), ...u32(VR), ...nameBytes(voice(i).name, 24)], e); b.set(VDEF.map((x) => x & 255), e + 36);
+    for (let c = 0; c < 232; c++) b[e + 44 + (c >> 1)] |= Math.round(r.cols[c] * 15) << 4 * (c & 1);
+    b.set(r.data, off); off += r.data.length;
+  });
+  const crc = crc32(b, 16);
+  b.set([...u32(0x314f5654), ...u32(crc), ...u32(size - 16)], 0);
+  return { b, crc, size, sec: vs.reduce((s, r) => s + (r ? r.n / VR : 0), 0), some: vs.some(Boolean) };
+}
+async function vMust(cmd, p) { const r = await send(cmd, p, 1); if (r.code) throw new Error(VERR[r.code] || "Le FM-1 a refusé (code " + r.code + ")"); return r.data; }
+async function vSend() {
+  if (vBusy) return;
+  if (!out) return say("Connecte le FM-1 d'abord.", 1);
+  if (proto < 8) return say("Ce firmware ne connaît pas les voix : installe la dernière version de TAWA.", 1);
+  if (now && now.c && now.c.step !== 0xff) return say(VERR[1], 1);
+  await vLoad();
+  const k = vBank();
+  if (!k.some || k.size > VCAP) return;
+  const tell = (p) => { vBusy = `Envoi… ${Math.round(p * 100)} %`; const x = $("v-send"); if (x) x.textContent = vBusy; };
+  try {
+    tell(0); await vMust(2, u32(k.size));
+    for (let o = 16; o < k.size; o += 512) { await vMust(3, [...u32(o), ...k.b.subarray(o, o + 512)]); tell(o / k.size); }
+    await vMust(4, k.b.subarray(0, 16));
+    for (const i of vIdx) if (voice(i)) { await vMust(7, [i, ...voice(i).set.map((x) => x & 255)]); delete voice(i).off; }
+    db.vcrc = k.crc; vFm = { crc: k.crc }; save(); say("Voix envoyées : touches 1 à 8 de HOME › VOICE");
+  } catch (e) { vFm = null; say(e.message, 1); }
+  vBusy = ""; draw();
+}
+/* a voice's settings to the FM-1 as a knob turns (the last ones, 60 ms at most apart); not connected: at the next one */
+function vLive(i) {
+  const v = voice(i);
+  if (!out || proto < 8) { v.off = 1; return; }
+  if (vPend >> i & 1) return;
+  vPend |= 1 << i;
+  setTimeout(() => { vPend &= ~(1 << i); if (voice(i)) vMust(7, [i, ...voice(i).set.map((x) => x & 255)]).catch(() => {}); }, 60);
+}
+/* each look at what plays: the steps or a setting changed on the FM-1, or another sound: read again. Its settings are
+   taken (its K1-K4), those changed here meanwhile sent; its steps only where the sound has none here (else the page asks) */
+async function vSync(fresh) {
+  if (!now.c || now.c.vrev === undefined || (now.c.vrev === vRev && !fresh)) return;
+  const d = await vMust(1), t = findTrack(now.b);
+  vRev = now.c.vrev; vFm = { crc: (d[8] | d[9] << 8 | d[10] << 16 | d[11] << 24) >>> 0 };
+  if (vFm.crc && vFm.crc === db.vcrc && !vDrag && !vPend)
+    for (const i of vIdx) { const v = voice(i); if (!v) continue; if (v.off) { delete v.off; vLive(i); } else v.set = cleanSet(Array.from(d.slice(13 + 6 * i, 19 + 6 * i), i8)); }
+  const s = await vMust(8, [0]);
+  vFs = hex(s.slice(2, 2 + 6 * s[1]));
+  if (t && vFs && t.vs === undefined) t.vs = vFs;
+  save();
+  if (view === "voix") drawList();
+}
+
+/* the steps: [{p: 0..127, v, c: every loop, 1 of 2, 1 of 4, one chance of 2, k: its own settings or null each}] */
+const vSteps = (t) => ((t && t.vs || "").match(/.{12}/g) || []).map((h) => { const b = unhex(h); return { p: b[0], v: b[1] & 7, c: b[1] >> 3 & 3, k: Array.from(b.slice(2), (x) => (x === VFREE ? null : i8(x))) }; }).sort((a, b) => a.p - b.p);
+const vRaw = (h) => [h.length / 12, ...unhex(h)];
+/* before a PLAY, QUEUE or KEEP: the sound's steps held for it (none: it comes in with none) */
+async function vHold(t) { if (proto >= 8 && t.vs) await vMust(9, [1, ...vRaw(t.vs)]); }
+function vPut(t, l) {
+  t.vs = hex(l.flatMap((e) => [e.p, e.v | e.c << 3, ...e.k.map((x) => (x === null ? VFREE : x & 255))])); save();
+  if (out && proto >= 8 && now && findTrack(now.b) === t) { vFs = t.vs; vMust(9, [0, ...vRaw(t.vs)]).catch((e) => say(e.message, 1)); }
+  drawList();
+}
+const vTrack = () => db.tracks.find((t) => t.id === vTr) || (now && findTrack(now.b)) || (now ? null : cur()) || null;
+
+/* a file (or the microphone) in a place: mixed to mono at 16 kHz, its silences at both ends left out */
+async function vFile(i, f) {
+  if (!f) return;
+  if (voice(i) && !confirm(`Remplacer « ${voice(i).name} » (touche ${i + 1}) ?`)) return;
+  try {
+    const ab = await new OfflineAudioContext(1, 1, VR).decodeAudioData(await f.arrayBuffer()), n = Math.min(ab.length, 600 * VR), s = new Int16Array(n), m = new Float32Array(n);
+    for (let c = 0; c < ab.numberOfChannels; c++) { const d = ab.getChannelData(c); for (let j = 0; j < n; j++) m[j] += d[j] / ab.numberOfChannels; }
+    let pk = 0; for (let j = 0; j < n; j++) pk = Math.max(pk, Math.abs(m[j]));
+    if (n < 800 || !pk) throw new Error("ce fichier est vide");
+    for (let j = 0; j < n; j++) s[j] = Math.round(m[j] / pk * 32000);
+    let a = 0, b = n; while (a < n && Math.abs(s[a]) < 1300) a++; while (b > a && Math.abs(s[b - 1]) < 1300) b--;
+    a = Math.max(0, a - 320); b = Math.min(n, b + 800); if (n > 15 * VR) b = Math.min(b, a + 3 * VR);
+    const old = voice(i), v = cleanVoice({ id: uid(), name: (f.name || "Micro").replace(/\.\w+$/, ""), a, b, set: old ? old.set : VDEF }, n);
+    await idbDo("readwrite", (st) => st.put(s.buffer, "voice:" + v.id));
+    vSrc.set(v.id, s); while (voices().length < 8) voices().push(null); voices()[i] = v; vSel = i; vZoom = n > 15 * VR;
+    if (old) vForget(old);
+    save(); draw();
+  } catch (e) { say("Fichier illisible : " + (e.message || e), 1); }
+}
+function vForget(v) { vSrc.delete(v.id); vBaked.delete(v.id); idbDo("readwrite", (st) => st.delete("voice:" + v.id)).catch(() => {}); }
+async function vMicro(i) {   /* (a click starts, the next one stops; never the FM-1's own input) */
+  if (vMic) return vMic.stop();
+  try {
+    let st = await navigator.mediaDevices.getUserMedia({ audio: { autoGainControl: false } });
+    const d = (await navigator.mediaDevices.enumerateDevices()).filter((x) => x.kind === "audioinput"), id = st.getAudioTracks()[0].getSettings().deviceId, is = d.find((x) => x.deviceId === id), alt = d.find((x) => !/TAWA|FM-1/i.test(x.label));
+    if (is && /TAWA|FM-1/i.test(is.label) && alt) { st.getTracks().forEach((x) => x.stop()); st = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: alt.deviceId }, autoGainControl: false } }); }
+    const parts = [], mr = vMic = new MediaRecorder(st);
+    mr.ondataavailable = (e) => parts.push(e.data);
+    mr.onstop = () => { st.getTracks().forEach((x) => x.stop()); vMic = null; vFile(i, new File(parts, "Micro.webm")); };
+    mr.start(); setTimeout(() => { if (vMic === mr) mr.stop(); }, 30000); vSel = i; draw();
+  } catch (e) { vMic = null; say("Micro impossible : " + (e.message || e), 1); }
+}
+/* heard here as the FM-1 will play it: its 16 kHz, its pitch, filter, level and echo */
+function vStop() { if (vPlay) { const p = vPlay; vPlay = null; p.close().catch(() => {}); const x = $("v-play"); if (x) x.textContent = "▶ Écouter"; } }
+function vListen(v) {
+  if (vPlay) return vStop();
+  const r = bake(v), cx = vPlay = new AudioContext(), b = cx.createBuffer(1, r.n, VR), s = cx.createBufferSource(), g = cx.createGain(), t = vTrack(), [tune, flt, echo, lvl] = v.set;
+  b.copyToChannel(Float32Array.from(r.pcm, (x) => x / 32768), 0); s.buffer = b; s.playbackRate.value = 2 ** (tune / 12); g.gain.value = lvl / 100;
+  let at = s;
+  if (flt) { const f = cx.createBiquadFilter(); f.type = flt > 0 ? "highpass" : "lowpass"; f.frequency.value = vHz(flt); f.Q.value = 1; at.connect(f); at = f; }
+  at.connect(g); g.connect(cx.destination);
+  const d = cx.createDelay(2), fb = cx.createGain(), w = cx.createGain(); d.delayTime.value = 45 / (t && t.bpm || 175); fb.gain.value = 0.45; w.gain.value = echo / 100;
+  g.connect(w).connect(d).connect(cx.destination); d.connect(fb).connect(d);
+  s.start(); $("v-play").textContent = "■ Arrêter";
+  s.onended = () => setTimeout(() => { if (vPlay === cx) vStop(); }, echo ? 1500 : 100);
+}
+async function vHit(i) {   /* (over what the FM-1 plays: its key's) */
+  if (!out || proto < 8) return say(out ? "Ce firmware ne connaît pas les voix : installe la dernière version de TAWA." : "Connecte le FM-1 d'abord.", 1);
+  if (!vFm || vFm.crc !== vBank().crc) return say("Envoie d'abord les voix au FM-1 : celle-ci n'y est pas encore, ou elle a changé.", 1);
+  try { await vMust(10, [i, 1]); setTimeout(() => vMust(10, [i, 0]).catch(() => {}), bake(voice(i)).n / VR * 1000); } catch (e) { say(e.message, 1); }
+}
+
+/* the view */
+const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
+const vBtn = (txt, cls, fn, title) => { const x = el("button", cls, txt); x.onclick = fn; if (title) x.title = title; return x; };
+const vBars = (p, w, h, col) => p.map((v, i) => `<rect x="${(i * w / p.length).toFixed(2)}" y="${(h / 2 - Math.max(0.6, v * h * 0.46)).toFixed(1)}" width="${(w / p.length * 0.72).toFixed(2)}" height="${(2 * Math.max(0.6, v * h * 0.46)).toFixed(1)}" fill="${col(i / p.length)}"/>`).join("");
+const vCols = (p, n) => Array.from({ length: n }, (_, i) => Math.max(...p.slice(Math.floor(i * p.length / n), Math.floor((i + 1) * p.length / n))));
+/* a knob: dragged up and down, the wheel, the arrows; set(value, done: let go) */
+function vKnob(name, lo, hi, val, txt, set) {
+  const d = el("div", "kn"), A = (t) => [32 + 22 * Math.cos(Math.PI * (0.75 + 1.5 * t)), 32 + 22 * Math.sin(Math.PI * (0.75 + 1.5 * t))].map((x) => x.toFixed(1));
+  const arc = (a, b) => (Math.abs(a - b) < 0.005 ? "" : `M${A(Math.min(a, b))} A22 22 0 ${Math.abs(a - b) * 270 > 180 ? 1 : 0} 1 ${A(Math.max(a, b))}`);
+  let v = val, acc = 0;
+  const show = () => { const t = (v - lo) / (hi - lo), p = A(t);
+    d.innerHTML = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="${arc(0, 1)}" stroke="#701c20" stroke-width="7" fill="none"/><path d="${arc(lo < 0 ? 0.5 : 0, t)}" stroke="#cec658" stroke-width="7" fill="none"/><circle cx="32" cy="32" r="13" fill="#3a0f10" stroke="#8e3a24" stroke-width="2"/><line x1="32" y1="32" x2="${32 + (p[0] - 32) * 0.55}" y2="${32 + (p[1] - 32) * 0.55}" stroke="#e8d8ba" stroke-width="3.5"/></svg><b>${txt(v)}</b><small>${name}</small>`;
+    d.setAttribute("aria-valuenow", v); d.setAttribute("aria-valuetext", txt(v)); };
+  const to = (x, done) => { x = Math.max(lo, Math.min(hi, Math.round(x))); if (x !== v || done) { v = x; show(); set(v, done); } };
+  d.tabIndex = 0; d.setAttribute("role", "slider"); d.setAttribute("aria-label", name); d.setAttribute("aria-valuemin", lo); d.setAttribute("aria-valuemax", hi); d.title = "Glisse vers le haut ou le bas, la molette, ou les flèches. Double clic : comme au départ";
+  d.onpointerdown = (e) => { d.setPointerCapture(e.pointerId); vDrag = true; acc = v; d.focus(); };
+  d.onpointermove = (e) => { if (!vDrag || !d.hasPointerCapture(e.pointerId)) return; acc = Math.max(lo, Math.min(hi, acc - e.movementY * (hi - lo) / 180)); to(acc); };
+  d.onpointerup = d.onpointercancel = () => { if (vDrag) { vDrag = false; to(v, true); } };
+  d.onwheel = (e) => { e.preventDefault(); to(v - Math.sign(e.deltaY) * Math.max(1, (hi - lo) / 50), true); };
+  d.ondblclick = () => to(val, true);
+  d.onkeydown = (e) => { const k = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); to(v + k, true); } };
+  show();
+  return d;
+}
+const vSeg = (name, list, val, fn) => { const s = el("span", "seg"); s.setAttribute("role", "group"); s.setAttribute("aria-label", name); list.forEach((w, i) => { const x = vBtn(w, "", () => fn(i)); x.setAttribute("aria-pressed", i === val); s.append(x); }); return s; };
+function vBlock(L, n, title, sub) { const d = el("div", "blk t"), h = el("h2", "", title); h.append(el("small", "", sub)); if (n) d.append(el("div", "pin", n)); d.append(h); L.append(d); return d; }
+function drawVoix(L) {
+  if (!vLoaded) { L.append(el("div", "empty", "…")); vLoad().then(() => { if (view === "voix") drawList(); }); return; }
+  const k = vBank(), over = k.size > VCAP, same = !!vFm && !!vFm.crc && vFm.crc === k.crc, max = (VCAP - VHEAD) * 2 / VR;
+  const head = L.querySelector(".lhead"), g = el("div", "gauge" + (over ? " over" : ""));
+  g.innerHTML = `<p>${fr1(k.sec)} s sur ${fr1(Math.floor(max * 10) / 10)} s <span>· ${Math.round((k.size - VHEAD) / 1024)} Ko sur ${Math.round(VCAP / 1024)} Ko${over ? " · trop long, raccourcis ou vide une voix" : ""}</span></p><div><i style="width:${Math.min(100, 100 * k.sec / max)}%"></i></div>`;
+  const s = vBtn(vBusy || (same ? "✓ Sur le FM-1" : "▶ Envoyer au FM-1"), same ? "big ghost" : "big", vSend, "Musique arrêtée : le FM-1 ne peut pas écrire sa mémoire en jouant"); s.id = "v-send"; s.disabled = !k.some || over || !!vBusy;
+  head.append(g, s);
+
+  /* 1. the eight places */
+  const B1 = vBlock(L, 1, "Tes 8 emplacements", "un par touche blanche du FM-1"), pads = el("div", "pads"); B1.append(pads);
+  vIdx.forEach((i) => {
+    const v = voice(i), r = v && bake(v), sel = i === vSel, d = el("div", "pad t" + (v ? sel ? " on" : "" : " vide"));
+    d.innerHTML = `<div class="ph"><i>${i + 1}</i><span>${r ? fr1(r.n / VR) + " s" : v ? "fichier perdu" : "vide"}</span></div>`;
+    if (v) {
+      const b = vBtn(v.name, "pn", () => { vSel = i; draw(); }); b.setAttribute("aria-pressed", sel); d.append(b);
+      if (r) d.insertAdjacentHTML("beforeend", `<svg viewBox="0 0 200 34" preserveAspectRatio="none" aria-hidden="true">${vBars(vCols(r.cols, 60), 200, 34, () => (sel ? "#280b0c" : "#be6a58"))}</svg>`);
+      d.onclick = (e) => { if (e.target.tagName !== "BUTTON") { vSel = i; draw(); } };
+    } else {
+      const f = el("label", "pn"), inp = el("input", "sr"); inp.type = "file"; inp.accept = "audio/*"; inp.setAttribute("aria-label", `Un son pour la touche ${i + 1}`); inp.onchange = () => vFile(i, inp.files[0]); f.append("+ Déposer un son", inp); d.append(f);
+      const m = vBtn(vMic && vSel === i ? "■ Arrêter le micro" : "mp3, wav, ou au micro", "pm", () => vMicro(i), "Enregistrer au micro : un clic pour commencer, un autre pour finir"); m.disabled = !!vMic && vSel !== i; d.append(m);
+    }
+    d.ondragover = (e) => { e.preventDefault(); d.classList.add("over"); }; d.ondragleave = () => d.classList.remove("over");
+    d.ondrop = (e) => { e.preventDefault(); d.classList.remove("over"); vFile(i, e.dataTransfer.files[0]); };
+    pads.append(d);
+  });
+  const v = voice(vSel), r = v && bake(v);
+  if (r) { drawVCut(L, v, r); drawVSet(L, v); }
+  else if (v) { const x = vBlock(L, 2, "Découpe", "voix " + (vSel + 1)); x.append(el("p", "nb", "Le fichier de cette voix n'est plus dans ce navigateur."), vRow(vChange(v), vDrop(v))); }
+  drawVSteps(L);
+}
+const vRow = (...x) => { const d = el("div", "row"); d.append(...x); return d; }, vSp = () => el("span", "sp"), vLab = (t) => el("span", "lab", t);
+const vDuo = (name, ...x) => { const d = el("span", "duo"); d.append(vLab(name), vSeg(name, ...x)); return d; };
+function vChange() { const l = el("label", "btn ghost", "Changer le fichier"), f = el("input", "sr"), i = vSel; f.type = "file"; f.accept = "audio/*"; f.onchange = () => vFile(i, f.files[0]); l.append(f); return l; }
+function vDrop(v) { return vBtn("Vider", "ghost", () => { if (!confirm(`Vider la touche ${vSel + 1} (« ${v.name} ») ? Le FM-1 garde la sienne jusqu'au prochain envoi.`)) return; vForget(v); voices()[vSel] = null; save(); draw(); }); }
+function drawVCut(L, v, r) {
+  const B = vBlock(L, 2, "Découpe", "voix " + (vSel + 1) + " · "), src = vSrc.get(v.id), n = src.length, W = 940, min = VR / 20;
+  const nm = el("input"); nm.type = "text"; nm.maxLength = 24; nm.value = v.name; nm.setAttribute("aria-label", "Nom de la voix"); nm.onchange = () => { v.name = nm.value.trim() || "Voix"; save(); draw(); }; B.querySelector("h2 small").append(nm);
+  const box = el("div"), svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), kept = vLab("");
+  svg.setAttribute("class", "big"); svg.setAttribute("viewBox", `0 0 ${W} 150`); box.append(svg); B.append(box);
+  const m = Math.round((v.b - v.a) * 0.25), from = vZoom ? Math.max(0, v.a - m) : 0, to = vZoom ? Math.min(n, v.b + m) : n, X = (i) => (i - from) / (to - from) * W;   /* (the view stays while a handle moves) */
+  const peaks = Array.from({ length: 300 }, (_, c) => { let i = Math.floor(from + c * (to - from) / 300), p = 0; const j = from + (c + 1) * (to - from) / 300; for (; i < j; i++) p = Math.max(p, Math.abs(src[i])); return p / 32768; });
+  const paint = () => {
+    const a = X(v.a), b = X(v.b), h = (id, x, w, t, at) => `<g data-h="${id}" tabindex="0" role="slider" aria-label="${t}" aria-valuenow="${(v[id] / VR).toFixed(2)}" fill="#cec658"><rect x="${x - 10}" width="20" height="150" fill="transparent"/><rect x="${x - 2}" width="4" height="150"/><rect x="${at}" width="${w}" height="24"/><text x="${at + 8}" y="17" fill="#280b0c">${t}</text></g>`;
+    svg.innerHTML = `<rect width="${W}" height="150" fill="#120606"/><rect x="${a}" width="${b - a}" height="150" fill="#3a0f10"/>${vBars(peaks, W, 150, (t) => (t * W >= a && t * W <= b ? "#e2ba6e" : "#562c4a"))}${h("a", a, 66, "DÉBUT", a - 2)}${h("b", b, 42, "FIN", b - 40)}`;
+    kept.textContent = `Gardé : ${fr1((v.b - v.a) / VR)} s · ${Math.round((v.b - v.a) / 2048)} Ko`;
+  };
+  const at = (e) => { const q = svg.getBoundingClientRect(); return Math.round(from + (e.clientX - q.left) / q.width * (to - from)); };
+  const mv = (h, i) => { if (h === "a") v.a = Math.max(0, Math.min(v.b - min, i)); else if (h === "b") v.b = Math.min(n, Math.max(v.a + min, i)); };
+  let grab = null, off = 0;
+  svg.onpointerdown = (e) => {        /* (a handle; else the whole cut: slid, or brought there) */
+    const i = at(e), near = (to - from) / W * 14, h = Math.abs(i - v.a) < near ? "a" : Math.abs(i - v.b) < near ? "b" : e.target.closest("g")?.dataset.h;
+    svg.setPointerCapture(e.pointerId); vDrag = true; grab = h || "ab"; off = h ? i - v[h] : i >= v.a && i <= v.b ? i - v.a : 0; svg.onpointermove(e);
+  };
+  svg.onpointermove = (e) => { if (!grab) return; const i = at(e) - off, l = v.b - v.a; if (grab === "ab") { v.a = Math.max(0, Math.min(n - l, i)); v.b = v.a + l; } else mv(grab, i); paint(); };
+  svg.onpointerup = svg.onpointercancel = () => { if (grab) { grab = null; vDrag = false; save(); drawList(); } };
+  svg.onkeydown = (e) => { const h = e.target.dataset && e.target.dataset.h, d = { ArrowLeft: -160, ArrowRight: 160 }[e.key]; if (h && d) { e.preventDefault(); e.stopPropagation(); mv(h, v[h] + d); save(); drawList(); document.querySelector(`[data-h="${h}"]`)?.focus(); } };
+  paint();
+  const p = vBtn(vPlay ? "■ Arrêter" : "▶ Écouter", "bile", () => vListen(v)); p.id = "v-play";
+  const z = vBtn(vZoom ? "Tout le fichier" : "Zoom", "ghost", () => { vZoom = !vZoom; drawList(); });
+  B.append(vRow(p, vBtn("▶ Avec le son qui joue", "ghost", () => vHit(vSel), "Le FM-1 la joue par-dessus sa musique"), z, vChange(), vDrop(v), vSp(), kept));
+}
+function drawVSet(L, v) {
+  const B = vBlock(L, 3, "Réglages", "de cette voix, tout à la main"), g = el("div", "kns"), i = vSel;
+  const own = (k) => (x, done) => { v[k] = x; if (done) { save(); drawList(); } }, live = (k) => (x, done) => { v.set[k] = x; vLive(i); if (done) save(); };
+  const sq = (hi) => [(x) => Math.round(100 * Math.sqrt(x / hi)), (x) => Math.round(hi * (x / 100) ** 2)], [fi, fo] = sq(500), [di, dq] = sq(3000);
+  g.append(vKnob("HAUTEUR", -12, 12, v.set[0], vSt, live(0)), vKnob("FONDU", 0, 100, fi(v.fade), (x) => vMs(fo(x)), (x, d) => own("fade")(fo(x), d)), vKnob("FILTRE", -50, 50, v.set[1], vFlt, live(1)), vKnob("SATUR.", 0, 100, v.sat, vPc, own("sat")),
+    vKnob("ÉCHO", 0, 100, v.set[2], vPc, live(2)), vKnob("DÉCLIN", 0, 100, di(v.dec), (x) => vMs(dq(x)), (x, d) => own("dec")(dq(x), d)), vKnob("RECUL SON", 0, 100, v.set[4], vPc, live(4)), vKnob("VOLUME", 0, 100, v.set[3], vPc, live(3)));
+  const mode = (m) => { v.set[5] = m; vLive(i); save(); drawList(); }, m = v.set[5];
+  B.append(g, vRow(vDuo("Touche", ["Une fois", "Tant que tenue", "En boucle"], m & 3, (x) => mode(m & 12 | x)), vDuo("Départ", ["Tout de suite", "Au temps", "À la mesure"], m >> 2, (x) => mode(m & 3 | x << 2))));
+  B.append(el("p", "nb", "FONDU, SATUR. et DÉCLIN sont dans la voix elle-même : il faut la renvoyer pour les entendre sur le FM-1. Les autres changent tout de suite, même en jouant."));
+}
+function drawVSteps(L) {
+  const t = vTrack(), live = now && findTrack(now.b), l = vSteps(t), B = vBlock(L, 4, "Pas", "8 mesures de 16 pas, gardées avec le son "), pick = el("select");
+  pick.setAttribute("aria-label", "Le son qui garde ces pas"); pick.innerHTML = `<option value="">${now ? "qui joue" + (live ? " : " + esc(live.name) : "") : "choisi"}</option>` + db.tracks.map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+  pick.value = db.tracks.some((x) => x.id === vTr) ? vTr : ""; pick.onchange = () => { vTr = pick.value; vPos = -1; drawList(); }; B.querySelector("h2 small").append(pick);
+  if (!t) { B.append(el("p", "nb", now ? "Le son qui joue n'est pas dans ta bibliothèque : capture-le d'abord, ou choisis un son ici." : "Choisis le son qui gardera ces voix.")); return; }
+  if (t === live && vFs !== null && proto >= 8 && vFs !== (t.vs || "")) {
+    const w = el("div", "lock t"), n = vFs.length / 12; B.append(w);
+    w.append(vRow(el("b", "", `Le FM-1 joue ce son avec ${n ? `${n} autre${n > 1 ? "s" : ""} pas` : "aucun pas"}.`), vSp(), vBtn("Garder ceux du FM-1", "ghost", () => { t.vs = vFs; save(); drawList(); }), vBtn("Lui envoyer ceux d'ici", "bile", () => vPut(t, l))));
+  }
+  const g = el("div", "grid"), cell = {}, bpm = t.bpm || (now && now.bpm) || 175;
+  l.forEach((e, i) => { const v = voice(e.v), r = v && bake(v), tu = e.k[0] === null ? (v ? v.set[0] : 0) : e.k[0], len = r ? Math.ceil(r.n / VR / 2 ** (tu / 12) / (15 / bpm)) : 1, end = Math.min(128, l[i + 1] ? l[i + 1].p : 128, e.p + len); for (let q = e.p; q < end; q++) cell[q] = { e, go: q === e.p }; });
+  for (let q = 0; q < 128; q++) {
+    if (!(q % 16)) { const b = el("div", "bl", q / 16 + 1); b.dataset.bar = q / 16; g.append(b); }
+    const c = cell[q], b = vBtn(c && c.go ? c.e.v + 1 : "", "st" + (q % 4 ? "" : " q") + (c ? " in" + (c.go ? " go" : "") + (VDARK.includes(c.e.v) ? " dk" : "") : "") + (q === vPos ? " sel" : ""), () => {
+      if (c && c.go) { vPos = q; vSel = c.e.v; return draw(); }
+      if (!voice(vSel)) return say("Choisis d'abord une voix en haut.", 1);
+      if (l.length >= VMAX) return say(`${VMAX} pas par son au plus : enlèves-en un.`, 1);
+      vPos = q; vPut(t, [...l, { p: q, v: vSel, c: 0, k: [null, null, null, null] }]);
+    });
+    if (c) b.style.background = VCOL[c.e.v];
+    b.setAttribute("aria-label", `Mesure ${(q >> 4) + 1}, pas ${q % 16 + 1}${c && c.go ? ", voix " + (c.e.v + 1) : ""}`);
+    g.append(b);
+  }
+  B.append(g);
+  const e = l.find((x) => x.p === vPos), set = () => vPut(t, l);
+  if (e) {
+    const d = el("div", "lock t"), row = vRow(vLab("Seulement sur ce pas"));
+    d.append(vRow(el("b", "", `Mesure ${(e.p >> 4) + 1}, pas ${e.p % 16 + 1} · voix ${e.v + 1}`), vSp(), vDuo("Joue", ["Chaque tour", "1 tour sur 2", "1 sur 4", "1 chance sur 2"], e.c, (x) => { e.c = x; set(); })), row);
+    VLK.forEach(([n, lo, hi, txt], i) => {
+      if (e.k[i] === null) return;
+      const c = el("span", "chip", n + " "), x = el("input"), b = el("b", "", txt(e.k[i])); x.type = "range"; x.min = lo; x.max = hi; x.value = e.k[i]; x.setAttribute("aria-label", n + " sur ce pas");
+      x.oninput = () => { vDrag = true; e.k[i] = +x.value; b.textContent = txt(e.k[i]); }; x.onchange = () => { vDrag = false; e.k[i] = +x.value; set(); };
+      c.append(x, b, vBtn("✕", "cx", () => { e.k[i] = null; set(); }, "Comme la voix")); row.append(c);
+    });
+    if (e.k.includes(null)) { const s = el("select"); s.setAttribute("aria-label", "Ajouter un réglage à ce pas"); s.innerHTML = '<option value="">+ Un réglage</option>' + VLK.map(([n], i) => (e.k[i] === null ? `<option value="${i}">${n}</option>` : "")).join(""); s.onchange = () => { e.k[+s.value] = (voice(e.v) || { set: VDEF }).set[+s.value]; set(); }; row.append(s); }
+    row.append(vSp(), vBtn("Enlever ce pas", "ghost", () => { vPos = -1; vPut(t, l.filter((x) => x !== e)); }));
+    B.append(d);
+  }
+  B.append(el("p", "nb", `Clique une case pour y poser la voix choisie (${voice(vSel) ? vSel + 1 + " · " + voice(vSel).name : "aucune"}). Rien ne se pose tout seul, et le kick n'est jamais coupé.${l.length ? ` ${l.length} pas sur ${VMAX}.` : ""}`));
+  vMark();
+}
+function vMark() { const c = now && now.c, on = c && c.step !== 0xff && c.vbar !== undefined && vTrack() === findTrack(now.b) ? c.vbar : -1; document.querySelectorAll(".bl").forEach((b) => b.classList.toggle("on", +b.dataset.bar === on)); }
+
 /* the settings: a switch, or a few choices, each kept at once */
 const LEVELS = [["0", "Ignorer"], ["1", "Normal"], ["2", "Beaucoup"]];
 const PARAMS = [
@@ -1293,12 +1700,12 @@ async function drawKeys(L) {
     db.tracks.forEach((x) => { const o = document.createElement("option"); o.value = x.id; o.textContent = x.name; s.append(o); });
     s.onchange = async () => { const x = db.tracks.find((y) => y.id === s.value); if (x) { await keep(n, x); draw(); } };
     const row = k.querySelector(".row");
-    if (b && !t) { const x = document.createElement("button"); x.className = "ghost"; x.textContent = "Garder"; x.onclick = async () => { const r = await ask("Garder le son de la touche " + (n + 1), { name: `Touche ${n + 1} — ${info(b).key} ${info(b).groove}`, bpm: 0 }); if (r) { db.tracks.unshift({ id: uid(), ...r, t: hex(b), gen, added: new Date().toISOString() }); save(); draw(); } }; row.append(x); }
+    if (b && !t) { const x = document.createElement("button"); x.className = "ghost"; x.textContent = "Garder"; x.onclick = async () => { const r = await ask("Garder le son de la touche " + (n + 1), { name: `Touche ${n + 1} — ${info(b).key} ${info(b).groove}`, bpm: 0 }); if (!r) return; const q = proto >= 8 ? await vMust(8, [n + 1]) : [0, 0]; db.tracks.unshift({ id: uid(), ...r, t: hex(b), gen, ...(q[1] ? { vs: hex(q.slice(2, 2 + 6 * q[1])) } : {}), added: new Date().toISOString() }); save(); draw(); }; row.append(x); }
     if (b) { const x = document.createElement("button"); x.className = "ghost"; x.textContent = "Vider"; x.onclick = async () => { try { await must(6, [n]); draw(); } catch (e) { say(e.message, 1); } }; row.append(x); }
     g.append(k);
   });
 }
-async function keep(n, t) { try { await must(5, [n, ...unhex(t.t)]); say(`Touche ${n + 1} : ${t.name}`); } catch (e) { say(e.message, 1); } }
+async function keep(n, t) { try { await vHold(t); await must(5, [n, ...unhex(t.t)]); say(`Touche ${n + 1} : ${t.name}`); } catch (e) { say(e.message, 1); } }
 
 function draw() {
   if (view !== src && (view === "all" || view.startsWith("pl:"))) { src = view; picked = 0; suggest(true); }   /* (another tab of sounds: the next one from it) */
@@ -1309,7 +1716,11 @@ function draw() {
 $("export").onclick = async () => {
   const a = document.createElement("a"), previews = {};
   if (on("tawa-exprev")) for (const t of db.tracks) { const p = t.peaks && await idbDo("readonly", (st) => st.get(t.id)).catch(() => null); if (p) previews[t.id] = { type: p.type, b64: await b64Of(p) }; }
-  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "TAWA sets", version: 1, ...db, ...(on("tawa-exprev") ? { previews } : {}) }, null, 1)], { type: "application/json" }));
+  await vLoad();
+  const vo = await Promise.all(voices().map(async (v) => {   /* (each voice with its cut, a second more each side) */
+    const s = v && vSrc.get(v.id); if (!s) return null;
+    const a = Math.max(0, v.a - VR), c = s.slice(a, v.b + VR); return { ...v, a: v.a - a, b: v.b - a, len: c.length, pcm: await b64Of(new Blob([c])) }; }));
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: "TAWA sets", version: 1, ...db, voices: vo, ...(on("tawa-exprev") ? { previews } : {}) }, null, 1)], { type: "application/json" }));
   a.download = "tawa-sets-" + new Date().toISOString().slice(0, 10) + ".json"; a.click();
   localStorage.setItem(EXPORTED, new Date().toISOString()); drawNav();
 };
@@ -1322,7 +1733,17 @@ $("import").onchange = async (e) => {
     let n = 0;
     d.tracks.forEach((t) => { if (typeof t.t === "string" && /^[0-9a-f]{56}$/.test(t.t) && !db.tracks.some((x) => x.id === t.id)) { db.tracks.push({ id: String(t.id), name: String(t.name || "Son"), bpm: +t.bpm || 0, note: String(t.note || ""), tags: tagsOf((t.tags || []).join(",")), color: COL[t.color] ? +t.color : 0, t: t.t, gen: +t.gen || 1, added: t.added,
       ...(Array.isArray(t.peaks) ? { peaks: t.peaks.slice(0, 48).map((v) => int(v, 0, 99, 0)) } : {}),
-      ...(t.kit && /^[0-9a-f]{288}$/.test(t.kit.k) ? { kit: { k: t.kit.k, ...(/^[0-9a-f]{466}$/.test(t.kit.d) ? { d: t.kit.d } : {}) } } : {}), ...(Array.isArray(t.states) ? { states: cleanStates(t.states) } : {}) }); n++; } });
+      ...(t.kit && /^[0-9a-f]{288}$/.test(t.kit.k) ? { kit: { k: t.kit.k, ...(/^[0-9a-f]{466}$/.test(t.kit.d) ? { d: t.kit.d } : {}) } } : {}), ...(Array.isArray(t.states) ? { states: cleanStates(t.states) } : {}), ...(/^([0-9a-f]{12}){1,24}$/.test(t.vs) ? { vs: t.vs } : {}) }); n++; } });
+    await vLoad();
+    for (const i of vIdx) {              /* (its voices in the places empty here) */
+      const v = (d.voices || [])[i];
+      if (!v || voice(i) || typeof v.pcm !== "string") continue;
+      const u = Uint8Array.from(atob(v.pcm), (c) => c.charCodeAt(0)), s = new Int16Array(u.buffer, 0, u.length >> 1);
+      if (s.length < 800) continue;
+      const w = cleanVoice({ ...v, id: uid() }, s.length);
+      await idbDo("readwrite", (st) => st.put(s.buffer, "voice:" + w.id));
+      vSrc.set(w.id, s); while (voices().length < 8) voices().push(null); voices()[i] = w;
+    }
     for (const [id, p] of Object.entries(d.previews || {})) if (db.tracks.some((t) => t.id === id) && p && typeof p.b64 === "string")
       await idbDo("readwrite", (st) => st.put(new Blob([Uint8Array.from(atob(p.b64), (c) => c.charCodeAt(0))], { type: String(p.type || "audio/webm") }), id)).catch(() => {});
     const seen = new Set(db.history.map((h) => h.at + h.id));
