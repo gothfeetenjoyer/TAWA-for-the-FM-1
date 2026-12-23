@@ -233,6 +233,9 @@ static void knob_turn(int k, int32_t d)
     } else if (ui.page == PG_SYN) {      /* TAWA: SYNTH's part, its four */
         syn_turn(k - EN_K1, d);
         return;
+    } else if (ui.page == PG_VO) {       /* TAWA: VOICE's, the chosen voice's four */
+        vo_turn(k - EN_K1, d);
+        return;
     } else {                             /* FX: the focused slot's three settings and its mix */
         fx_knob_turn(ui.fx_focus, k - EN_K1, d);
         return;
@@ -669,7 +672,7 @@ static void enc_one(int k, int32_t d, uint32_t btn)   /* an encoder turned d (in
     if (k == EN_SELECT && HOME_PG(ui.page)) {   /* (the VST, 24 Nov 2026, FLEXOR: "certaines commandes ... montent
                                       * le BPM": its tabs and arrows turn SELECT; HOME's tabs then, never the tempo,
                                       * which has its own control in the VST's header: lb_tempo) */
-        ui.page = ui.page == PG_HOME ? PG_GEN : ui.page == PG_GEN ? PG_SYN : PG_HOME;   /* (TAWA: and SYNTH; TEUF: PERFORM and GENERATOR; SPLIT, CHAOS, the
+        ui.page = home_next(ui.page);   /* (TAWA: and SYNTH; TEUF: PERFORM and GENERATOR; SPLIT, CHAOS, the
                                           * break's, gone) */
         ui.chpg = 0u;
         ui.redraw |= RG_HEAD | RG_FOOT | RG_BLOCKS;
@@ -954,6 +957,7 @@ static void input(void)
                 brk_pad((int)i, 0);
         if (tg.held)
             tf_keys_let_go();            /* (TEUF: no tweak left held) */
+        vo_keys = vo_down = 0u;          /* (TAWA: nor a voice) */
         for (k = 0; k < NE; k++)
             if (plat_enc(k))
                 ui.touched = 1u;
@@ -969,11 +973,23 @@ static void input(void)
             ui.tap_combo = 1u;
     ovl_keys(keys, kdn);                 /* the OVERLAY page's white keys (and the latched ones, any page) */
     for (i = 0; i < 16u; i++) {          /* white keys: slices, or a page's own */
+        if (i < TV_N && vo_keys >> i & 1u) {   /* (TAWA: a voice's key let go, whatever the page now) */
+            if (kup >> WK[i] & 1u) {
+                vo_keys &= (uint8_t)~(1u << i);
+                vo_key(i, 0);
+            }
+            continue;
+        }
         if (kup >> WK[i] & 1u && (tg.held >> i & 1u || ui.page == PG_GEN))
             tf_key(i, 0);                /* (TEUF: a tweak held let go, whatever the page now; GENERATOR's saved
                                           * tracks on the key let go) */
         if (ui.page == PG_OVL)
             continue;
+        if (i < TV_N && kdn >> WK[i] & 1u && (ui.page == PG_VO || (btn >> B_SEL & 1u && vo_has >> i & 1u))) {
+            vo_keys |= (uint8_t)(1u << i);   /* (TAWA: VOICE's keys 1-8, SEL + 1-8 on the other pages: the voices) */
+            vo_key(i, 1);
+            continue;
+        }
         if (drum_hear_key(i)) {          /* LOAF BREAKER: the KICK menu (big or classic, its EQ and FX parts too) and the
                                           * drums' pages (big or classic), stopped: keys 1-5 play the KICK, SNARE, HAT,
                                           * CLAP once each (to hear them); playing, they play slices as ever */
@@ -1391,7 +1407,7 @@ static void input(void)
         ui.home_hold = 0u;
         if (!ui.home_combo && HOME_PG(ui.page)) {
             ui.chpg = 0u;
-            ui.page = ui.page == PG_HOME ? PG_GEN : ui.page == PG_GEN ? PG_SYN : PG_HOME;   /* (TAWA: then SYNTH; TEUF: PERFORM and GENERATOR; the break's SPLIT and
+            ui.page = home_next(ui.page);   /* (TAWA: then SYNTH; TEUF: PERFORM and GENERATOR; the break's SPLIT and
                                           * CHAOS out. 0.9.75:
                                           * CHAOS last; not while the TUTORIAL runs, its steps say PERFORM again) */   /* (0.9.56,
                                           * FLEXOR: two tabs, SETTINGS in SYSTEM; 0.9.71, EXPERT: SPLIT third) */
@@ -1571,6 +1587,8 @@ static void input(void)
                                           * pattern from any page) */
         if (ui.page == PG_SEQ)
             seq_clear(1);
+        else if (ui.page == PG_VO)
+            vo_wipe();                   /* (TAWA: VOICE: the chosen voice's steps) */
     } else if (bdn & 1u << B_REC) {      /* REC: record the keys and MIDI notes into the pattern while playing */
         rec_t = now;                     /* (LOAF BREAKER: on SEQ, at its release: held, it clears the break) */
         rec_wait = ui.page == PG_SEQ;
@@ -1777,7 +1795,7 @@ static void leds(void)
     if (st.playing && plat_ms() - ui.kick_t >= 70u)   /* (LOAF BREAKER TEST: PLAY blinks off on each kick) */
         b |= 1u << B_PLAY;
     static const uint8_t PAGE_BTN[NPAGES] = {B_HOME, B_HOME, B_FX, B_GLO, B_EDIT, B_LFO, B_SEQ, B_EDIT, B_ENV, B_ARP,
-                                             B_EDIT, B_GLO, B_HOME};   /* (TEST: KICK EQ under EDIT; 0.9.56 SETTINGS under GLO) */
+                                             B_EDIT, B_GLO, B_HOME, B_HOME};   /* (TEST: KICK EQ under EDIT; 0.9.56 SETTINGS under GLO) */
     b |= 1u << (IS_KFX() ? B_EDIT : ui.page == PG_GLOBAL &&
                 ui.gpage == GP_FILL ? B_SEQ : PAGE_BTN[ui.page]);   /* (LOAF BREAKER: SOUNDS' BREAK, PATTERN's GROOVE) */
     if (rec_bk() ? (rm_lock ? (plat_ms() / 250u) & 1u : rm_hold) != 0u   /* (0.9.93: REC as SEL: lit held, blinking
@@ -1806,6 +1824,14 @@ static void leds(void)
         for (i = 0; i < 16u; i++)
             if (m >> i & 1u)
                 k |= 1u << WK[i];
+        if (ui.page == PG_VO || (sel && vo_has))   /* (TAWA: the voices: those there mid, the one speaking lit) */
+            for (i = 0; i < TV_N; i++) {
+                k &= ~(1u << WK[i]);
+                if ((tv_playing() & 255u) == i + 1u)
+                    k |= 1u << WK[i];
+                else if (vo_has >> i & 1u)
+                    mk |= 1u << WK[i];
+            }
     }
     for (i = 0; i < 11u; i++) {          /* (LOAF BREAKER: each key lit as its function is on; 0.9.45 an ARP key as its
                                           * own effect; 0.9.49 SEL held or locked: its SEL KEYS function's) */
@@ -1972,6 +1998,8 @@ static void knob_value(int i, char *t)  /* the page's knob i (0..3), as shown un
         tf_value(1, i, t);               /* (TEUF) */
     else if (ui.page == PG_SYN)
         syn_value(i, t);                 /* (TAWA) */
+    else if (ui.page == PG_VO)
+        vo_value(i, t);
     else
         fx_value(ui.fx_focus, i, t);
 }
@@ -2007,7 +2035,7 @@ static int32_t tab_pad(int32_t x, const char *s, int on, int32_t pad, int32_t ga
 static int32_t tab(int32_t x, const char *s, int on) { return tab_pad(x, s, on, 4, 3); }
 /* the pages' buttons as printed, GLOBAL's parts, SEQ's lanes: for the tabs and the header (page_say) */
 static const char *const BTN[NPAGES] = {"HOME", "HOME", "FX", "GLO", "EDIT", "LFO", "SEQ", "EDIT", "ENV", "ARP",
-                                        "EDIT", "GLO", "HOME"};   /* (0.9.56: SETTINGS, SYSTEM's) */
+                                        "EDIT", "GLO", "HOME", "HOME"};   /* (0.9.56: SETTINGS, SYSTEM's) */
 static const char *const GPART[NGPART] = {"MIDI", "PITCH", "SETUP", "SCREEN FX", "SCREEN SET", "RESET",
                                                    "GROOVE", "LIGHTS"};   /* (6: GP_FILL; 7 GP_LIGHTS, 0.9.57) */
 static int32_t tab_glo(int32_t x, uint32_t g, int on)   /* (0.9.57: SYSTEM's seven, narrower so they fit; 0.9.68,
@@ -2018,7 +2046,7 @@ static int32_t tab_glo(int32_t x, uint32_t g, int on)   /* (0.9.57: SYSTEM's sev
 /* LOAF BREAKER (0.201): each button a domain, its name on the screen (the button keeps its print): LIVE (HOME), SOUNDS
  * (EDIT: the kick, the drums, the melody, the break), PATTERN (SEQ), SONG (ENV), MIX (LFO), EFFECTS (FX), SYSTEM (GLO) */
 static const char *const DOM[NPAGES] = {"LIVE", "LIVE", "EFFECTS", "SYSTEM", "SOUNDS", "MIX", "PATTERN", "SOUNDS", "SONG",
-                                        "ARP", "SOUNDS", "SYSTEM", "LIVE"};
+                                        "ARP", "SOUNDS", "SYSTEM", "LIVE", "LIVE"};
 static const char *dom_name(void)
 {
     if (IS_KFX())
@@ -2048,7 +2076,8 @@ static void draw_tabs(void)
         int32_t hp = set.novice ? 4 : 2, hg = set.novice ? 3 : 2;   /* (0.9.95: five tabs in EXPERT, narrower) */
         x = tab_pad(x, "PERFORM", ui.page == PG_HOME, hp, hg);
         x = tab_pad(x, "GENERATOR", ui.page == PG_GEN, hp, hg);   /* (TEUF: no SPLIT, no CHAOS: the break's) */
-        tab_pad(x, ui.page == PG_SYN ? SYN_TAB[ui.stab % 3u] : "SYNTH", ui.page == PG_SYN, hp, hg);   /* (TAWA) */
+        x = tab_pad(x, ui.page == PG_SYN ? SYN_TAB[ui.stab % 3u] : "SYNTH", ui.page == PG_SYN, hp, hg);   /* (TAWA) */
+        tab_pad(x, "VOICE", ui.page == PG_VO, hp, hg);
     }
     else if (ui.page == PG_HSET)         /* (0.9.56: SYSTEM's tabs, SETTINGS lit) */
         for (i = 0; i < NGLO; i++)
@@ -2146,6 +2175,7 @@ static void page_name(char *t)           /* (TAWA: the page and its part, as the
     case PG_HOME: text_cat(t, "PERFORM"); break;
     case PG_GEN: text_cat(t, "GENERATOR"); break;
     case PG_SYN: text_cat(t, "SYNTH "); text_cat(t, SYN_TAB[ui.stab % 3u]); break;
+    case PG_VO: text_cat(t, "VOICE"); break;
     case PG_HSET: text_cat(t, "DISPLAY"); break;
     case PG_KEQ: text_cat(t, ui.keq_part ? "KICK EQ SHAPE" : "KICK EQ BANDS"); break;
     case PG_GLOBAL: text_cat(t, ui.gpage == GP_FILL ? "GROOVE" : GPART[ui.gpage % NGPART]); break;
@@ -2258,6 +2288,10 @@ static float foot_norm(int i)            /* the page's knob i, 0..1, or -1 (no g
         foot_bip = (uint8_t)(ui.stab % 3u < 2u);
         return syn_norm(i);              /* (TAWA) */
     }
+    if (ui.page == PG_VO) {
+        foot_bip = (uint8_t)(i < 2);
+        return vo_norm(i);
+    }
     if (ui.page == PG_OVL && !ui.opage && i == 0)
         return (float)set.ovl_amt[ovl_last & 15u] * 0.01f;
     if (ui.page == PG_MIX && ui.mpage == 1u && i == 0)
@@ -2297,6 +2331,7 @@ static const char *knob_name(int i)
                                               {"LOW", "MID", "HIGH", "MID FREQ"},
                                               {"", "WAVE TYPE", "WAVE ZOOM", ""},   /* (TEUF: VIEW, BREAK TIME gone) */
                                               {"", "", "", ""},   /* (TAWA: SYNTH, its part's: below) */
+                                              {"TUNE", "FILTER", "ECHO", "LEVEL"},   /* (VOICE) */
 };
     static const char *const KN_PITCH[4] = {"PITCH", "GRAIN", "SNAP", "LEVEL"};   /* (SOUNDS' BREAK) */
     static const char *const KN_GROOVE[4][4] = {{"FX", "DRUMS", "DUCKS", "ROLL"}, {"COMP", "RATIO", "DUCK", "MAX OUT"},
@@ -2721,7 +2756,7 @@ void app_frame(void)
         if (!(ui.btn & 1u << B_HOME))
             ui.cdj_skip = 0u;
         ui.blocks = 0u;                  /* (TEUF: the waveform always; HOME held's SLICES, the break's, gone) */
-        ui.cdj = (uint8_t)(home && ui.page != PG_HSET && !ui.blocks);
+        ui.cdj = (uint8_t)(home && ui.page != PG_HSET && ui.page != PG_VO && !ui.blocks);   /* (TAWA: VOICE its own) */
         if (ui.cdj && now - ui.panel_drawn >= 33u) {   /* (about 30 times a second: 0.178-0.253 20, FLEXOR 0.254: 30
                                           * again, smoother) */
             ui.redraw |= RG_BLOCKS;
@@ -2753,7 +2788,7 @@ void app_frame(void)
         ui.last_keys = ui.keys;
         ui.redraw |= RG_BLOCKS;
     }
-    scope_on = (uint8_t)(HOME_PG(ui.page) || ui.page == PG_KICK ||
+    scope_on = (uint8_t)((HOME_PG(ui.page) && ui.page != PG_VO) || ui.page == PG_KICK ||
                          (ed_live_t && plat_ms() - ed_live_t < 1500u));   /* (0.9.43: the editor's LIVE view) */   /* (LOAF BREAKER: the
                                           * scrolling wave's work in the render, only where it shows) */
     if (ui.page == PG_GLOBAL && now - ui.panel_drawn >= (ui.gpage == GP_LIGHTS || !ui.gpage ? 50u : 200u))   /* the GLOBAL page's
@@ -2886,6 +2921,15 @@ void app_frame(void)
         ui.aud_t = 0u;
         ui.redraw |= RG_BLOCKS;
     }
+    if (ui.page == PG_VO) {              /* (TAWA: VOICE: the one speaking, how far) */
+        static uint32_t seen, drawn;
+        uint32_t v = tv_playing() << 8 | vo_rev;
+        if (v != seen && now - drawn >= 50u) {
+            seen = v;
+            drawn = now;
+            ui.redraw |= RG_BLOCKS;
+        }
+    }
     if (kick_hit_n != ui.kick_seen) {    /* (TEST: the kick's flash) */
         ui.kick_seen = kick_hit_n;
         ui.kick_t = now;
@@ -2966,6 +3010,8 @@ void app_frame(void)
             draw_hset();                 /* (LOAF BREAKER, 0.9.2: HOME's SETTINGS) */
         else if (ui.cdj)
             draw_cdj(&st);
+        else if (ui.page == PG_VO)
+            draw_voice();                /* (TAWA) */
         else
             draw_blocks(&st, ui.keys);
     }
@@ -4449,8 +4495,9 @@ int app_expect(const char *what, int *got)
                                     "lglow", "lpulse", "lon", "lstyle", "llitk", "lmidk", "ldimk", "llitb", "lmidb", "ldimb", "keqflat", "dsel", "dbars", "tpage", "kbrk", "kbmode", "kbgain", "reckey", "recfn", "recording", "trkwant", "bstep", "trk", "notesin", "duckwhat", "kswitch", "kickhold", "subfa", "dft", "swon", "strip", "kl_amt", "dbrk", "split", "split_at", "half", "half_ask", "layer", "split_b", "kdec0", "bpitch", "chaos", "cmath", "crolls", "cseed", "rkick", "rsnare", "rhat", "chsw", "ctl", "ctln", "ctllast", "ctllitk", "ctlmidk", "ctlmaster", "pxlow", "pxmid", "pxhigh", "pxmidf", "pxq", "pxlof", "xo", "xsg", "xdrv", "xdec", "phits", "kilwhat", "mo", "morec", "mofn0", "mon0", "blkdraws", "xoff", "hgate", "kvar", "mocur", "mused", "moset", "rain", "rainhop", "pxql", "pxqh", "peqoff", "recmode", "reclock", "recb", "reck1", "bkfn0", "rret", "chpg", "chev", "chtg", "chwh", "chco", "chfl", "chsty", "pslices", "dmute", "bft", "freso", "hopen", "ohd", "ohl", "spk", "spkcut", "parked",
                                     "tf_energy", "tf_acid", "tf_bass", "tf_mut", "tf_root", "tf_style", "tf_flags",
                                     "tf_seed", "tf_auto", "tf_ta", "tf_held", "tf_hat0", "tf_clap1", "tf_kind", "tf_next", "tf_nh", "tf_favs", "tf_smp", "stab", "syn_acut", "syn_bdrv",
-                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style", "gl_on", "scr_on"};   /* (TEUF; TAWA: SYNTH) */
-    int v[299];
+                                    "syn_ldepth", "syn_lrate", "fav0_acut", "pc_on", "pc_left", "barn", "b_style", "gl_on", "scr_on",
+                                    "vo_has", "vo_on", "vo_sel", "vo_n", "vo_pos", "vo_tune"};   /* (TEUF; TAWA: SYNTH, VOICE) */
+    int v[305];
     uint32_t i;
     v[0] = ui.page;
     v[1] = ui.gpage;
@@ -4794,6 +4841,12 @@ int app_expect(const char *what, int *got)
     v[296] = b_style;                    /* (the build's style: the PC's own, DROP's kept) */
     v[297] = tg.gl.on;
     v[298] = scr.on && plat_ms() - scr.t <= SCR_IDLE_MS;   /* (TAWA: the PC's page looking at the screen) */
+    v[299] = vo_has;
+    v[300] = (int)(tv_playing() & 255u);
+    v[301] = vo_sel;
+    v[302] = set2.vs.n;
+    v[303] = vo_pos;
+    v[304] = set2.vo[vo_sel][TV_TUNE];
     v[286] = set2.tf[TS_SMP];                  /* (0.9.96: KDR KSN KHH KCP, a bit a drum: 1 snare, 2 hat, 4 clap) */
     v[161] = set.vinyl & 3u;             /* (0.9.54: VINYL BREAK's THRU, 0 BOTH 1 BREAK 2 KICK) */
     v[140] = kx2_at(set.kslot)->tok;     /* (0.9.45: the kick's TOK level) */

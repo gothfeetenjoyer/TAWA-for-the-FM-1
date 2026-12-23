@@ -389,8 +389,10 @@ static void skin_apply(uint32_t s)
 #undef C_WHITE                           /* (the app's white is the skin's: put back after the UI, app.c's end) */
 #define C_WHITE skin_white
 
-enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_KICK, PG_MIX, PG_SEQ, PG_PERC, PG_TRACK, PG_OVL, PG_KEQ, PG_HSET, PG_SYN, NPAGES };   /* (TEUF: SPLIT, CHAOS gone) */
-#define HOME_PG(p) ((p) == PG_HOME || (p) == PG_GEN || (p) == PG_SYN)   /* (HOME's parts: PERFORM, GENERATOR, SYNTH) */
+enum { PG_HOME, PG_GEN, PG_FX, PG_GLOBAL, PG_KICK, PG_MIX, PG_SEQ, PG_PERC, PG_TRACK, PG_OVL, PG_KEQ, PG_HSET, PG_SYN, PG_VO, NPAGES };   /* (TEUF: SPLIT, CHAOS gone) */
+#define HOME_PG(p) ((p) == PG_HOME || (p) == PG_GEN || (p) == PG_SYN || (p) == PG_VO)   /* (HOME's parts: PERFORM, GENERATOR,
+                                          * SYNTH, VOICE) */
+static uint8_t home_next(uint8_t p) { return p == PG_HOME ? PG_GEN : p == PG_GEN ? PG_SYN : p == PG_SYN ? PG_VO : PG_HOME; }
 /* (LOAF BREAKER, 0.9.2, FLEXOR: PG_HSET, HOME's SETTINGS after PERFORM and GENERATOR) */
                                          /* (LOAF BREAKER: PG_KEQ, HOME's third part, the KICK EQ; PG_TRACK, ENV's
                                           * TRACKS, PLAY, DROP where TAP TEMPO was) */
@@ -550,7 +552,7 @@ static int art_relic(void)               /* (TAWA: each page's relic, behind it)
     switch (ui.page) {
     case PG_HOME: return RL_LIPS;
     case PG_GEN: return RL_BUDDHA;
-    case PG_SYN: return RL_HANDS;
+    case PG_SYN: case PG_VO: return RL_HANDS;
     case PG_TRACK: return RL_OM;
     case PG_KICK: case PG_PERC: case PG_KEQ: return RL_STAR;
     case PG_MIX: return RL_ROSE;

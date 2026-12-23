@@ -14,6 +14,7 @@
 #include "ovl.h"
 #include "perc.h"
 #include "teuf.h"
+#include "voice.h"
 
 #define RATE 22050u
 #define BPM 136.9f
@@ -3562,6 +3563,109 @@ static void test_teuf(void)
     }
 }
 
+/* TAWA: the voices: where one starts, how long at its pitch, let go, round again, a step's own settings, cut by the next,
+ * taken away (the flash about to be written), bounded at every setting's ends */
+static uint32_t tv_run(float *o, uint32_t blocks, uint32_t *first, int held)   /* (samples until silence; its first) */
+{
+    static const float duck[TV_BLOCK];
+    uint32_t b, i, last = 0u;
+    *first = ~0u;
+    for (b = 0; b < blocks; b++) {
+        int on = tv_render(o, duck, TV_BLOCK, 1.0f, held);
+        for (i = 0; on && i < TV_BLOCK; i++) {
+            CHECK(o[i] > -3.0f && o[i] < 3.0f, "voice: %f", (double)o[i]);
+            if (fabsf(o[i]) > 1e-3f) {
+                last = b * TV_BLOCK + i + 1u;
+                if (*first == ~0u)
+                    *first = b * TV_BLOCK + i;
+            }
+        }
+    }
+    return last;
+}
+static void test_voice(void)
+{
+    static int16_t src[8000];            /* a 300 Hz tone, half a second at 16 kHz: 22050 samples at 44.1 kHz */
+    static uint8_t d[4000];
+    static int8_t S[TV_N][TV_SET];
+    static float o[TV_BLOCK], duck[TV_BLOCK];
+    int8_t lk[TV_LOCKS] = {TV_FREE, TV_FREE, TV_FREE, 0};
+    uint32_t i, n, at, v, a, b, c;
+    for (i = 0; i < 8000u; i++)
+        src[i] = (int16_t)(16000.0f * sinf(6.2831853f * 300.0f * (float)i / 16000.0f));
+    enc(src, d, 8000u);
+    for (v = 0; v < TV_N; v++) {
+        S[v][TV_LVL] = 100;
+        S[v][TV_ECHO] = 40;
+        S[v][TV_DIP] = 60;
+    }
+    tv_sets((const int8_t (*)[TV_SET])S);
+    CHECK(!tv_render(o, duck, TV_BLOCK, 1.0f, 0) && tv_dip() == 0.0f, "nothing: silence");
+    tv_start(0u, 0, 1, 0u);
+    CHECK(!tv_render(o, duck, TV_BLOCK, 1.0f, 0), "an empty place: silence");
+    tv_sample(0u, d, 8000u, 16000u);
+    tv_sample(1u, d, 8000u, 16000u);
+    tv_start(0u, 0, 0, 100u);
+    n = tv_run(o, 120u, &at, 0);
+    CHECK(at >= 100u && at < 125u, "starts on its sample: %u", at);
+    CHECK(n > 22050u && n < 22250u, "its length: %u", n);
+    CHECK(tv_playing() == 0u, "over");
+    S[0][TV_TUNE] = 12;
+    tv_start(0u, 0, 0, 0u);
+    n = tv_run(o, 120u, &at, 0);
+    CHECK(n > 10900u && n < 11100u, "an octave up: half as long: %u", n);
+    S[0][TV_TUNE] = 0;
+    S[0][TV_MODE] = TV_GATE;
+    tv_start(0u, 0, 1, 0u);
+    (void)tv_run(o, 10u, &at, 1);
+    CHECK((tv_playing() & 255u) == 1u, "held: it speaks");
+    n = tv_run(o, 10u, &at, 0);
+    CHECK(n > 100u && n < 700u, "let go: gone in 10 ms: %u", n);
+    tv_start(0u, 0, 0, 0u);              /* (a step's: through, whatever the keys do) */
+    n = tv_run(o, 120u, &at, 0);
+    CHECK(n > 22000u, "a step's plays through: %u", n);
+    S[0][TV_MODE] = TV_LOOP;
+    tv_start(0u, 0, 1, 0u);
+    n = tv_run(o, 300u, &at, 1);
+    CHECK(n > 299u * TV_BLOCK && tv_playing(), "held: round again");
+    n = tv_run(o, 120u, &at, 0);
+    CHECK(n && !tv_playing(), "let go: to its end");
+    S[0][TV_MODE] = 0;
+    tv_start(0u, lk, 0, 0u);             /* (a step's own LEVEL: 0) */
+    n = tv_run(o, 20u, &at, 0);
+    CHECK(!n && fabsf(tv_echo() - 0.4f) < 1e-6f, "a step's LEVEL its own, its ECHO the voice's");
+    tv_start(0u, 0, 0, 0u);
+    (void)tv_run(o, 20u, &at, 0);
+    tv_start(1u, 0, 0, 128u);            /* (cut by another: no jump) */
+    tv_render(o, duck, TV_BLOCK, 1.0f, 0);
+    for (i = 120u; i < 140u; i++)
+        CHECK(fabsf(o[i] - o[i - 1u]) < 0.4f, "a jump at the cut: %f", (double)(o[i] - o[i - 1u]));
+    CHECK((tv_playing() & 255u) == 2u, "the other speaks");
+    tv_sample(1u, 0, 0u, 0u);
+    tv_render(o, duck, TV_BLOCK, 1.0f, 0);
+    CHECK(!tv_playing(), "taken away: stopped before its flash is written");
+    for (i = 0; i < TV_BLOCK; i++)
+        duck[i] = 1.0f;
+    tv_start(0u, 0, 0, 0u);
+    for (n = 0; n < 8u; n++)
+        tv_render(o, duck, TV_BLOCK, 1.0f, 0);
+    CHECK(tv_playing() && fabsf(o[200]) < 1e-6f, "under the kick: gone");
+    for (i = 0; i < TV_BLOCK; i++)
+        duck[i] = 0.0f;
+    for (a = 0; a < 5u; a++)             /* every end of TUNE and FILTER, the tape from stopped to twice */
+        for (b = 0; b < 5u; b++)
+            for (c = 0; c < 3u; c++) {
+                S[0][TV_TUNE] = (int8_t)(-12 + 6 * (int)a);
+                S[0][TV_FLT] = (int8_t)(-50 + 25 * (int)b);
+                tv_start(0u, 0, 0, 0u);
+                for (n = 0; n < 40u; n++) {
+                    int on = tv_render(o, duck, TV_BLOCK, (float)c, 0);
+                    for (i = 0; on && i < TV_BLOCK; i++)
+                        CHECK(o[i] > -4.0f && o[i] < 4.0f, "tune %d filter %d tape %u: %f", S[0][TV_TUNE], S[0][TV_FLT], c, (double)o[i]);
+                }
+            }
+}
+
 int main(int argc, char **argv)
 {
     if (argc > 1)
@@ -3569,6 +3673,7 @@ int main(int argc, char **argv)
     test_kick_sample();
     test_kick_var();
     test_teuf();
+    test_voice();
     test_straight();
     test_tempo_accuracy();
     test_free_play();

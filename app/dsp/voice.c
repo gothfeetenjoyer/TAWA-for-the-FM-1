@@ -36,7 +36,7 @@ BRK_COLD void tv_sample(uint32_t v, const uint8_t *adpcm, uint32_t n, uint32_t r
 }
 float tv_flt_hz(int32_t flt)
 {
-    return flt > 0 ? 60.0f * brk_exp2f(0.12f * (float)flt) : 6000.0f * brk_exp2f(0.11f * (float)flt);
+    return flt > 0 ? 62.0f * brk_exp2f(0.12f * (float)flt) : 6000.0f * brk_exp2f(0.11f * (float)flt);
 }
 static float set_of(uint32_t i) { return p_set ? (float)(i < TV_LOCKS && t.lk[i] != TV_FREE ? t.lk[i] : p_set[t.v][i]) : 0.0f; }
 float tv_echo(void) { return t.p ? brk_clampf(set_of(TV_ECHO) * 0.01f, 0.0f, 1.0f) : 0.0f; }
@@ -118,8 +118,11 @@ static void run(float *out, const float *duck, uint32_t n, float speed, int held
 int tv_render(float *out, const float *duck, uint32_t n, float speed, int held)
 {
     uint32_t at = 0u, i;
-    if (t.p && p_p[t.v] != t.p)          /* (taken away: the flash about to be written) */
+    if (t.p && p_p[t.v] != t.p) {        /* (taken away: the flash about to be written) */
         t.p = 0;
+        t.tail += t.last;
+        t.last = 0.0f;
+    }
     if (!t.p && !t.nx && t.tail == 0.0f) {
         p_now = 0u;
         return 0;

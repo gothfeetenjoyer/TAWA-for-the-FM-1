@@ -1005,7 +1005,7 @@ static void tf_poll(void)
 }
 
 /* ------------------------------------------------------------------------------------- the voices --- */
-static uint32_t vo_sel;                  /* (the one K1-K4 set: the last played) */
+static uint8_t vo_sel, vo_keys;          /* (the one K1-K4 set: the last played; the white keys holding one) */
 static void vo_name(uint32_t v, char *t, uint32_t room)   /* (its name, room bytes at most with its 0) */
 {
     const vo_ent_t *e = vo_ent(v);
@@ -1044,6 +1044,43 @@ static void vo_rec(uint32_t v)
     int_text((int32_t)(pos & 15u) + 1, n);
     text_cat(t, n);
     app_say("REC", t);
+}
+static void vo_value(int i, char *t)     /* (the knob's value as the foot shows it) */
+{
+    int32_t v = set2.vo[vo_sel][i & 3];
+    t[0] = 0;
+    if ((i & 3) == TV_FLT) {
+        if (!v)
+            text_cat(t, "OFF");
+        else {
+            text_cat(t, v > 0 ? "HP " : "LP ");
+            v = (int32_t)tv_flt_hz(v);
+            int_text(v < 1000 ? v / 10 * 10 : v / 100 * 100, t + 3);
+        }
+    } else {
+        if (i == TV_TUNE && v > 0)
+            text_cat(t, "+");
+        int_text(v, t + (i == TV_TUNE && v > 0));
+        text_cat(t, i == TV_TUNE ? " ST" : "%");
+    }
+}
+static float vo_norm(int i)
+{
+    float v = (float)set2.vo[vo_sel][i & 3];
+    return i == TV_TUNE ? 0.5f + v * (1.0f / 24.0f) : i == TV_FLT ? 0.5f + v * 0.01f : v * 0.01f;
+}
+static void vo_turn(int i, int32_t d)    /* VOICE's K1-K4: the chosen voice's TUNE, FILTER, ECHO, LEVEL */
+{
+    static const char *const N[4] = {"TUNE", "FILTER", "ECHO", "LEVEL"};
+    int8_t *s = set2.vo[vo_sel];
+    char t[16];
+    s[i & 3] = (int8_t)clamp((int32_t)s[i & 3] + d * (i >= TV_ECHO ? 2 : 1), -100, 100);
+    vo_set_sane(s);
+    vo_value(i, t);
+    app_say(N[i & 3], t);
+    vo_rev++;
+    set_dirty = 1u;
+    foot_dirty = 1u;
 }
 static void vo_wipe(void)                /* (VOICE, SEL + REC: the chosen one's steps gone) */
 {
@@ -1225,6 +1262,65 @@ static uint32_t tf_keys_lit(void)        /* the white keys lit (bit i: key i): t
     if (f & TFF_LOCK)
         m |= 1u << TW_LOCK;
     return m;
+}
+/* HOME › VOICE: the eight (a box: its number, its name, the bars of the eight its steps are in), the chosen one's
+ * waveform, played as far as it is lit */
+static void draw_voice(void)
+{
+    uint32_t i, k, on = tv_playing();
+    const vo_ent_t *e = vo_ent(vo_sel);
+    char t[40], n[8];
+    cv_begin(240, 52, C_BLACK);
+    for (i = 0; i < TV_N; i++) {
+        int32_t x = 3 + 59 * (int32_t)(i & 3u), y = 2 + 25 * (int32_t)(i >> 2);
+        int sel = i == vo_sel;
+        uint16_t ink = sel ? ART_PAL[A_BLOOD1] : C_WHITE;
+        cv_rect(x, y, 57, 23, sel ? C_HI : C_BLOCK);
+        cv_frame(x, y, 57, 23, (on & 255u) == i + 1u ? C_WHITE : sel ? C_HI : C_LINE);
+        n[0] = (char)('1' + i);
+        n[1] = 0;
+        cv_text(x + 3, y, &FONT_XS, n, sel ? ink : C_HI);
+        vo_name(i, t, 25u);
+        for (k = 0; t[k]; k++)
+            ;
+        while (k && text_w(&FONT_T, t) > 52) {   /* (as many of its name's words as fit, or of its letters) */
+            uint32_t j = k - 1u;
+            while (j && t[j] != ' ')
+                j--;
+            t[k = j ? j : k - 1u] = 0;
+        }
+        cv_text(x + 3, y + 11, &FONT_T, t[0] ? t : "-", t[0] ? ink : C_GRAY);
+        for (k = 0; k < set2.vs.n && k < VO_STEPS; k++)
+            if ((set2.vs.s[k].vc & 7u) == i)
+                cv_rect(x + 21 + 4 * (set2.vs.s[k].pos >> 4), y + 4, 3, 4, sel ? ink : C_HI);
+    }
+    cv_blit(0, 88u);
+    cv_begin(240, 52, C_BLACK);
+    if (!e) {
+        cv_text(4, 1, &FONT_T, vo_has ? "NO VOICE ON THIS KEY" : "NO VOICE YET", C_HI);
+        cv_text(4, 18, &FONT_T, "TAWA SETS ON THE COMPUTER, PAGE VOIX", C_GRAY);
+        cv_blit(0, 140u);
+        return;
+    }
+    n[0] = (char)('1' + vo_sel);
+    n[1] = 0;
+    t[0] = 0;
+    text_cat(t, n);
+    text_cat(t, " ");
+    vo_name(vo_sel, t + 2, 25u);
+    cv_text(4, 1, &FONT_T, t, C_HI);
+    t[0] = 0;
+    tenths_text(e->len / (e->rate / 10u), t);
+    text_cat(t, " S");
+    cv_text(237 - text_w(&FONT_T, t), 1, &FONT_T, t, C_WHITE);
+    k = (on & 255u) == vo_sel + 1u ? (on >> 8) * VO_COLS / 255u : 0u;
+    for (i = 0; i < VO_COLS; i++) {
+        int32_t h = e->pk[i / 2u] >> 4u * (i & 1u) & 15u;
+        cv_rect(4 + (int32_t)i, 33 - h, 1, 1 + 2 * h, i < k ? C_HI : C_AMB);
+    }
+    if (k)
+        cv_rect(4 + (int32_t)k, 15, 1, 36, C_WHITE);
+    cv_blit(0, 140u);
 }
 
 /* ------------------------------------------------------------------------------------------- the knobs --- */
