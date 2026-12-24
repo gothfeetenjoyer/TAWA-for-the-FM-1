@@ -9,7 +9,7 @@ joues : quatre potards, seize touches, et des gestes à tenir.
 | | |
 | --- | --- |
 | **1** Écran | en haut la page et le BPM, puis ce qui joue, et en bas le nom des quatre potards |
-| **2** KNOB1 à KNOB4 | les potards **K1 à K4** : ils règlent ce que l'écran écrit au-dessus d'eux |
+| **2** KNOB1 à KNOB4 | les potards **K1 à K4** : ils règlent, dans l'ordre, les quatre noms écrits en bas de l'écran |
 | **3** Boutons | les pages (HOME, EDIT, SEQ...), **PLAY**, **REC**, **SAVE**, et **SEL**, à tenir avec un autre |
 | **4** SELECT, PRESETS, ALGORITHM | sur HOME : le tempo, le pattern, le groove. Ailleurs : les onglets, les presets, les parties d'une page |
 | **5** MASTER | le volume général |
