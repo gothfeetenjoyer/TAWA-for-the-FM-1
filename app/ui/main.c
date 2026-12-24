@@ -958,7 +958,7 @@ static void input(void)
                 brk_pad((int)i, 0);
         if (tg.held)
             tf_keys_let_go();            /* (TEUF: no tweak left held) */
-        vo_keys = vo_down = 0u;          /* (TAWA: nor a voice) */
+        vo_keys = vo_down = vo_roll = 0u;   /* (TAWA: nor a voice) */
         for (k = 0; k < NE; k++)
             if (plat_enc(k))
                 ui.touched = 1u;
@@ -1092,6 +1092,18 @@ static void input(void)
     for (i = 0; i < BRK_NPADS; i++) {    /* black keys: the pads, held; the last one pressed has the screen (LOAF
                                           * BREAKER: on the keys the layout gives them, app.c bk_fn) */
         if (i <= PAD_ROLL32) {           /* LOAF BREAKER: the rolls, through their THRU (the break, the kick, both) */
+            if ((kdn & PAD_BIT(i)) && ui.page == PG_VO && vo_has >> vo_sel & 1u) {   /* (TAWA: VOICE's: its chosen voice
+                                          * again and again, app.c vo_repeat; the kick, the knobs left as they are) */
+                vo_rv = vo_sel;
+                vo_roll = (uint8_t)(i + 1u);
+                app_say("REPEAT", BRK_ROLL_DIV_NAME[set.pads.roll_div[i] % BRK_ROLL_DIVS]);
+                foot_dirty = 1u;
+                continue;
+            }
+            if (vo_roll == i + 1u && !(keys & PAD_BIT(i))) {
+                vo_roll = 0u;
+                foot_dirty = 1u;
+            }
             if ((kdn & PAD_BIT(i))) {
                 roll_key(i, 1, 0);       /* (0.9.56, FLEXOR: SEL + a roll with nothing assigned: the roll as without SEL;
                                           * the kick alone with SEL until 0.9.55) */

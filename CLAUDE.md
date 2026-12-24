@@ -76,7 +76,8 @@ below.
   `kick_pre_go` sets them neutral when one is picked.
 - **VOICES** (`app/dsp/voice.c`, HOME's fourth page `PG_VO`, `set2.vo` / `vs` / `svs`): eight samples of the player's in
   flash (`VO_AT` 0x97000, `VO_CAP` 116 KB, IMA ADPCM 16 kHz, one CRC over the bank: `vo_scan`), one voice at a time, placed
-  by hand only (the user's rule: nothing automatic; never a kick cut). Keys 1-8 on VOICE, SEL + 1-8 elsewhere; steps
+  by hand only (the user's rule: nothing automatic; never a kick cut). Keys 1-8 on VOICE, SEL + 1-8 elsewhere; R8 R16 R32 held on
+  VOICE: the chosen one again at the pad's RATE (`vo_repeat`; not recorded as steps; elsewhere the rolls as ever); steps
   `vo_seq_t` (24, over 8 bars, each its condition and four locks) kept with the track. Mixed over the whole mix right
   before the final limiter, clipped in the room the mix leaves (before that it pushed the kick down 2.4 to 5 dB); no voice:
   bit for bit the sound without them. Cost (callgrind, no voice 100): 104 to 110, 114 with DUB held. SysEx zone 1

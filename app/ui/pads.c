@@ -994,7 +994,7 @@ static int mo_off(void);               /* (0.9.86: track.c, the MOT key) */
 static int bkf_lit(uint32_t f, const brk_status_t *st)
 {
     if (f < BRK_NPADS)
-        return (int)((st->pads >> f) & 1u) || roll_lit(f);
+        return (int)((st->pads >> f) & 1u) || roll_lit(f) || vo_roll == f + 1u;
     if (f == BKF_ARP)
         return ovl_pad_on();
     if (f == BKF_KIL)

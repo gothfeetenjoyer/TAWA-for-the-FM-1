@@ -86,6 +86,7 @@ voix part quand tu la joues ou quand tu as posé un pas.
 | K2 FILTER | au milieu rien ; à gauche passe-bas, à droite passe-haut |
 | K3 ECHO | combien part dans l'écho |
 | K4 LEVEL | son volume |
+| R8, R16, R32 (touches noires 1 à 3) | tenues : la voix choisie repart de son début, en rythme, encore et encore ; relâchées, elle finit sa phrase |
 | REC allumé | jouer une touche écrit un pas à cet endroit (8 mesures de 16 pas, 24 pas au plus) |
 | SEL + REC | efface les pas de la voix choisie |
 

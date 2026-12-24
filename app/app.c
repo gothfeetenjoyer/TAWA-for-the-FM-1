@@ -2458,10 +2458,43 @@ static void vo_scan(void)
 }
 /* the render, each block: the voice a key asked for from its start (now, a beat, a bar line), else the step's on this
  * one of the eight bars, which count from PLAY, a drop or the track's coming in */
-static void vo_steps(const brk_status_t *st, const uint16_t *off, const uint8_t *idx, uint32_t n)
+static const float ROLL16[BRK_ROLL_DIVS] = {4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 4.0f / 3.0f, 2.0f / 3.0f, 1.0f / 3.0f, 6.0f,
+                                            3.0f, 1.5f};   /* (a roll pad's RATE in 16ths: brk.c's ROLL_STEPS) */
+/* VOICE's R8 R16 R32 held: voice vo_rv from its start again at the pad's RATE, in time (in from the next 8th for 1/8, 16th
+ * for the shorter ones, beat for the others), its steps quiet; let go, the last one goes on to its end */
+static volatile uint8_t vo_roll, vo_rv;  /* (the pad + 1, 0 none) */
+static uint32_t vo_repeat(const brk_status_t *st, const uint16_t *off, const uint8_t *idx, uint32_t n, uint32_t m)
+{
+    static int32_t next = -1;            /* (samples from this block's start; -1: its first step not come yet) */
+    static uint8_t seen;
+    uint32_t r = vo_roll, g, i;
+    float d;
+    if (r != seen || !st->playing) {
+        seen = (uint8_t)r;
+        next = -1;
+    }
+    if (!r || !st->playing)
+        return 0u;
+    if (vo_ask) {                        /* (another's key meanwhile: that one) */
+        vo_rv = (uint8_t)(vo_ask - 1u);
+        vo_ask = 0u;
+    }
+    d = ROLL16[set.pads.roll_div[(r - 1u) % 3u] % BRK_ROLL_DIVS];
+    g = d == 2.0f ? 2u : d == 1.0f || d == 0.5f || d == 0.25f ? 1u : 4u;
+    for (i = 0; i < n && next < 0; i++)
+        if (!((idx[i] & 15u) % g))
+            next = (int32_t)off[i];
+    if (next < 0)
+        return 1u;
+    for (; next < (int32_t)m; next += (int32_t)(d * (float)BRK_SR * 15.0f / brk_get_tempo()))
+        tv_start(vo_rv, 0, 0, (uint32_t)next);
+    next -= (int32_t)m;
+    return 1u;
+}
+static void vo_steps(const brk_status_t *st, const uint16_t *off, const uint8_t *idx, uint32_t n, uint32_t m)
 {
     static uint32_t bar, dice = 0x5EEDu;
-    uint32_t i, k, ask = vo_ask;
+    uint32_t i, k, rep = vo_repeat(st, off, idx, n, m), ask = vo_ask;
     if (ask) {
         uint32_t w = st->playing ? (uint32_t)set2.vo[(ask - 1u) % TV_N][TV_MODE] >> 2 & 3u : TV_NOW;
         for (i = 0; w != TV_NOW && i < n && idx[i] & (w == TV_BEAT ? 3u : 15u); i++)
@@ -2481,7 +2514,7 @@ static void vo_steps(const brk_status_t *st, const uint16_t *off, const uint8_t 
         vo_pos = (uint8_t)(pos = (bar & 7u) << 4 | s);
         for (k = 0; k < set2.vs.n && k < VO_STEPS; k++) {
             const vo_step_t *e = &set2.vs.s[k];
-            if (e->pos != pos || ask || vo_skip == pos + 1u)
+            if (e->pos != pos || ask || rep || vo_skip == pos + 1u)
                 continue;
             c = e->vc >> 3 & 3u;
             if (c == 3u ? brk_rand(&dice) & 1u : !(bar >> 3 & ((1u << c) - 1u)))
@@ -2988,7 +3021,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             uint16_t toff[8];
             uint8_t tidx[8];
             uint32_t tne = brk_step_events(toff, tidx, 8u);
-            vo_steps(&st, toff, tidx, tne);   /* (TAWA: the voices, before a STUTTER moves the steps) */
+            vo_steps(&st, toff, tidx, tne, m);   /* (TAWA: the voices, before a STUTTER moves the steps) */
             if (b_on && b_style == DS_STUTTER && build_len)
                 for (i = 0; i < tne; i++)
                     if (!b_rew || tidx[i] & 15u)
@@ -3310,9 +3343,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             if (kil_d)
                 np = 0u;                 /* (0.9.85: KIL's MUTES DRUMS or ALL: the snare, the hat, the clap too) */
             if (krp && st.playing) {     /* the KICK ROLL's hits in this block, at its pad's rate */
-                static const float RS[BRK_ROLL_DIVS] = {4.0f, 2.0f, 1.0f, 0.5f, 0.25f, 4.0f / 3.0f, 2.0f / 3.0f,
-                                                        1.0f / 3.0f, 6.0f, 3.0f, 1.5f};   /* (16ths: brk.c's ROLL_STEPS) */
-                int32_t per = (int32_t)((krp >= 4u ? 4.0f / 3.0f : RS[set.pads.roll_div[(krp - 1u) % 3u] % BRK_ROLL_DIVS]) *
+                int32_t per = (int32_t)((krp >= 4u ? 4.0f / 3.0f : ROLL16[set.pads.roll_div[(krp - 1u) % 3u] % BRK_ROLL_DIVS]) *
                                         (float)BRK_SR * 15.0f / brk_get_tempo());   /* (0.9.55: TRI, 1/8T) */
                 nk = 0u;                 /* (the roll, alone, in order) */
                 while (kr_next >= 0 && kr_next < (int32_t)m && nk < 8u && per > 0) {

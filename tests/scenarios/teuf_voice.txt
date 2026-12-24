@@ -189,6 +189,17 @@ release SEL
 wait 60
 expect vo_sel 0
 expect vo_n 1
+# (R16 held: the chosen one again and again, where once is under a second; let go, it ends)
+wait 700
+expect vo_on 0
+key b1 down
+wait 1500
+expect vo_on 1
+wait 210
+expect vo_on 1
+key b1 up
+wait 1100
+expect vo_on 0
 tapkey w2
 wait 60
 expect vo_sel 2
@@ -201,6 +212,13 @@ tapkey w3
 wait 700
 release SEL
 expect vo_sel 3
+# (R16 on another page: the roll as ever, no voice)
+wait 1500
+expect vo_on 0
+key b1 down
+wait 400
+expect vo_on 0
+key b1 up
 tap PLAY
 wait 3000
 tap SAVE
