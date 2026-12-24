@@ -1,0 +1,152 @@
+<!doctype html><meta charset="utf-8">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<!-- TAWA: the manual's drawings (docs/img/manuel/*.png), one <figure> each: node tools/manuel/dessins.js. The FM-1 is
+     fm1-base's own drawing (base/web/fm1panel.js), the screens the simulator's (docs/img/manuel/ecran-*.png) -->
+<style>
+@font-face { font-family: Wet; src: url(../fonts/RubikWetPaint-Regular.ttf); }
+:root { --bile: #cec658; --pus: #e2ba6e; --flesh: #c9764f; --bone: #e8d8ba; --bruise: #a0587c; --blood: #702030; }
+* { box-sizing: border-box; margin: 0; }
+body { background: #120606; width: 1100px; color: var(--bone); font: 600 28px/1.35 Inter, system-ui, sans-serif; }
+figure { position: relative; width: 1100px; padding: 34px 36px 36px; background: #280b0c; overflow: hidden; }
+h1 { font: 400 50px/1.05 Wet; color: var(--bile); margin-bottom: 22px; }
+svg { display: block; width: 100%; }
+.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 30px; }
+.ec b { display: block; font-size: 30px; color: var(--pus); margin-bottom: 8px; } .ec b i { font-style: normal; color: var(--bone); font-weight: 600; font-size: 25px; }
+.ec img { display: block; width: 100%; image-rendering: pixelated; border: 4px solid #120606; }
+.tri { grid-template-columns: 1fr 1fr 1fr; } .tri .ec b { font-size: 26px; } .tri .ec b i { display: block; font-size: 22px; }
+.lane { display: grid; grid-template-columns: 250px 1fr; align-items: center; margin-top: 10px; }
+.lane > span { font-size: 25px; line-height: 1.15; padding-right: 14px; } .lane > span em { font-style: normal; color: var(--pus); }
+.tr { position: relative; height: 58px; background: #120606; }
+.tr.haut { height: 150px; }
+.sg { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: 800;
+      white-space: nowrap; background: var(--blood); color: var(--bone); border-right: 3px solid #280b0c; }
+.sg.bile { background: var(--bile); color: #120606; } .sg.pus { background: var(--pus); color: #120606; } .sg.flesh { background: var(--flesh); color: #120606; }
+.sg.bone { background: var(--bone); color: #120606; } .sg.bruise { background: var(--bruise); color: #fff; } .sg.vide { background: none; color: #be6a58; border: 0; }
+.un { position: absolute; top: -6px; bottom: -10px; width: 5px; margin-left: -4px; background: #fff; z-index: 2; }
+.note { margin-top: 20px; font-size: 27px; } .note b { color: var(--bile); }
+.bx { fill: #702030; stroke: #a0587c; stroke-width: 2; } text { font-family: Inter, system-ui, sans-serif; font-weight: 700; }
+.num circle { fill: var(--bile); stroke: #120606; stroke-width: 4; } .num text { font-size: 28px; font-weight: 800; fill: #120606; text-anchor: middle; }
+</style>
+<body><svg width="0" height="0" style="position:absolute"><defs><marker id="fl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e2ba6e"/></marker></defs></svg>
+<script type="module">
+import { fm1Panel, PANEL_WHITE_K as WK, PANEL_BLACK_K as BK } from "../../base/web/fm1panel.js";
+const NS = "http://www.w3.org/2000/svg", C = { bile: "#cec658", pus: "#e2ba6e", flesh: "#c9764f", bone: "#e8d8ba", bruise: "#a0587c" };
+const fig = (id, h) => { const f = document.createElement("figure"); f.id = id; f.innerHTML = h ? `<h1>${h}</h1>` : ""; document.body.append(f); return f; };
+const add = (f, h) => { f.insertAdjacentHTML("beforeend", h); return f.lastElementChild; };
+function panel(f, vb) {
+  const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", vb); f.append(s);
+  return Object.assign(fm1Panel(s), { s });
+}
+const face = (P, k, c) => { P.keys[k].g.querySelector(".keyface").style.fill = c; };
+/* a key's word, upright on it */
+function mot(P, k, t, c = "#120606", size = 17) {
+  const r = P.keys[k].g.querySelector(".keyface"), x = +r.getAttribute("x") + r.getAttribute("width") / 2, y = +r.getAttribute("y"), h = +r.getAttribute("height");
+  const e = P.text(P.s, 0, 0, t, size, c, 800); e.setAttribute("transform", `translate(${x + size * .35} ${y + h / 2}) rotate(-90)`); e.setAttribute("letter-spacing", 0); e.style.fontFamily = "Inter, sans-serif";
+}
+const BLANC = ["NEW TRACK", "NEW ACID", "NEW BASS", "NEW DRUMS", "ACID", "BASS", "HATS", "CLAP", "ACID +12", "SQUELCH", "SLIDE", "FILL", "KICK VAR", "LOCK", "BREAKDOWN", "DROP"];
+const NOIR = ["R8", "R16", "R32", "DUB", "ARP", "TRI", "X4", "X2", "ARP", "FLT", "KIL"];
+/* the keybed alone, some keys lit: {"b0": colour, "w14": ...} */
+function clavier(f, on) {
+  const P = panel(f, "30 334 940 282");
+  WK.forEach((k, i) => { face(P, k, on["w" + i] || "#5a2b2b"); if (on["w" + i]) { const r = P.keys[k].g.querySelector(".keyface"); P.text(P.s, +r.getAttribute("x") + 22, 585, i + 1, 24, "#120606", 800); } });
+  BK.forEach((k, i) => { face(P, k, on["b" + i] || "#3a1518"); if (on["b" + i]) mot(P, k, NOIR[i], "#120606", 24); });
+  return P;
+}
+const num = (P, x, y, n) => { const g = P.el("g", { class: "num" }, P.s); P.el("circle", { cx: x, cy: y, r: 21 }, g); const t = P.el("text", { x, y: y + 10 }, g); t.textContent = n; };
+/* lanes over N bars: [name, [from, to, text, colour]...]; `un` the bar where all comes back */
+function voies(f, N, un, L) {
+  for (const [n, ...S] of L) {
+    const l = add(f, `<div class="lane"><span>${n}</span><div class="tr"></div></div>`), t = l.lastElementChild;
+    for (const [a, b, x, c = ""] of S)
+      t.insertAdjacentHTML("beforeend", `<div class="sg ${c}" style="left:${a / N * 100}%;width:${(b - a) / N * 100}%">${x}</div>`);
+    if (un !== null) t.insertAdjacentHTML("beforeend", `<div class="un" style="left:${un / N * 100}%"></div>`);
+  }
+}
+const mesures = (a, n, un) => ["mesure", ...Array.from({ length: n }, (_, i) => [i, i + 1, a + i, a + i === un ? "bone" : "vide"])];
+
+/* 1. the front panel */
+{
+  const f = fig("facade"), P = panel(f, "0 0 1000 640");
+  const im = P.el("image", { x: 308, y: 52, width: 220, height: 220, href: "../../docs/img/manuel/ecran-home.png" }, P.s); im.style.imageRendering = "pixelated";
+  WK.forEach((k, i) => face(P, k, C.bone)); BK.forEach((k) => face(P, k, C.bruise));
+  num(P, 298, 34, 1); num(P, 560, 100, 2); num(P, 976, 158, 3); num(P, 160, 128, 4); num(P, 50, 78, 5); num(P, 40, 380, 6); num(P, 40, 500, 7);
+}
+/* 2. the keys, in two halves */
+{
+  const f = fig("touches", "Les touches, pages PERFORM et SYNTH");
+  const col = (i) => i < 4 ? C.pus : i < 8 ? C.flesh : i === 15 || i === 14 ? C.bile : i === 13 ? C.flesh : C.bone;
+  for (const d of [0, 1]) {
+    const P = panel(f, d ? "470 334 500 282" : "30 334 500 282"); if (d) P.s.style.marginTop = "22px";
+    WK.forEach((k, i) => { if (i >> 3 !== d) return P.keys[k].g.remove(); face(P, k, col(i)); mot(P, k, `${i + 1} ${BLANC[i]}`, "#120606", i === 14 ? 16 : 18); });
+    BK.forEach((k, i) => { if (i > 5 !== !!d) return P.keys[k].g.remove(); face(P, k, C.bruise); mot(P, k, NOIR[i], "#fff", 24); });
+  }
+  add(f, `<p class="note"><span style="color:${C.pus}">■</span> un appui, ça arrive à la mesure suivante &nbsp; <span style="color:${C.flesh}">■</span> allumé ou éteint<br><span style="color:${C.bone}">■</span> agit surtout tenue &nbsp; <span style="color:${C.bile}">■</span> les deux grands gestes &nbsp; <span style="color:#c98bab">■</span> effets, tenus</p>`);
+}
+/* 3. HOME's pages, the other buttons' */
+const ec = (g, n, t, s = "") => add(g, `<div class="ec"><b>${t} <i>${s}</i></b><img src="../../docs/img/manuel/ecran-${n}.png"></div>`);
+{
+  const g = add(fig("pages", "HOME : quatre pages, un bouton"), `<div class="duo"></div>`);
+  ec(g, "home", "1 PERFORM", "jouer"); ec(g, "gen", "2 GENERATOR", "composer"); ec(g, "syn", "3 SYNTH", "sculpter"); ec(g, "vo", "4 VOICE", "parler");
+  const h = add(fig("menus", "Les autres boutons"), `<div class="duo tri"></div>`);
+  ec(h, "edit", "EDIT", "le son du kick et de la batterie"); ec(h, "seq", "SEQ", "les pas de la batterie"); ec(h, "env", "ENV", "SONG : drops et morceaux");
+  ec(h, "lfo", "LFO", "MIX : les volumes"); ec(h, "fx", "FX", "quatre effets à la suite"); ec(h, "arp", "ARP", "seize effets sur tout");
+}
+/* 4. where the sound comes from */
+{
+  const f = fig("son", "D'où vient le son"), P = panel(f, "0 0 1028 560"); P.s.innerHTML = "";
+  const box = (x, y, w, t, u, c) => { P.el("rect", { x, y, width: w, height: 84, class: "bx", style: c ? `fill:${c}` : "" }, P.s);
+    const k = c ? "#120606" : C.bone; P.el("text", { x: x + w / 2, y: y + (u ? 38 : 52), "text-anchor": "middle", "font-size": 28, fill: k }, P.s).textContent = t;
+    if (u) P.el("text", { x: x + w / 2, y: y + 67, "text-anchor": "middle", "font-size": 21, fill: k }, P.s).textContent = u; };
+  const fl = (d) => P.el("path", { d, fill: "none", stroke: C.pus, "stroke-width": 4, "marker-end": "url(#fl)" }, P.s);
+  box(0, 168, 190, "GRAINE", "un numéro", C.pus);
+  box(262, 4, 220, "BASSE", "K2 GENERATOR"); box(262, 114, 220, "ACID", "K2 PERFORM"); box(262, 224, 220, "BATTERIE", "hats, clap, snare"); box(262, 334, 220, "KICK", "EDIT", C.bone); box(262, 454, 220, "VOIX", "page VOICE", C.flesh);
+  box(560, 58, 190, "FILTER", "K3 PERFORM"); box(560, 224, 190, "DRUM FLT", "K4 PERFORM"); box(836, 168, 190, "FX + MIX", "FX, LFO"); box(836, 334, 190, "SORTIE", "MASTER", C.bile);
+  for (const y of [46, 156, 266]) fl(`M190 210 C230 210 220 ${y} 258 ${y}`);
+  fl("M482 46 C525 46 515 92 556 92"); fl("M482 156 C525 156 515 110 556 110"); fl("M482 266 L556 266"); fl("M750 100 C800 100 790 196 832 196"); fl("M750 266 C800 266 790 222 832 222");
+  fl("M482 376 L760 376 C815 376 790 236 832 236"); fl("M931 252 L931 330"); fl("M482 496 L760 496 C815 496 790 376 832 376");
+  add(f, `<p class="note">À chaque coup, le kick fait reculer la basse et l'acid (réglage DUCK). La voix arrive tout à la fin, par-dessus tout, et ne coupe jamais le kick.</p>`);
+}
+/* 5. the drops */
+{
+  const f = fig("drops", "DROP, touche 16 : trois façons");
+  const T = (t) => add(f, `<p class="note"><b>${t}</b></p>`);
+  T("Un appui"); voies(f, 5, 3, [["", [0, 1.25, ""], [1.25, 3, "montée", "bile"], [3, 5, "drop", "bone"]], ["touche 16", [1.1, 1.3, "", "pus"]]]);
+  T("Tenue : la montée dure tant que tu tiens"); voies(f, 5, 4, [["", [0, .25, ""], [.25, 4, "montée", "bile"], [4, 5, "drop", "bone"]], ["touche 16", [.1, 3.6, "tenue", "pus"]]]);
+  T("Un deuxième appui pendant la montée"); voies(f, 5, 2, [["", [0, .25, ""], [.25, 2, "montée", "bile"], [2, 5, "drop", "bone"]], ["touche 16", [.1, .3, "", "pus"], [1.4, 1.6, "", "pus"]]]);
+}
+/* the techniques */
+{
+  const f = fig("t-compter");
+  for (let r = 0; r < 4; r++) voies(f, 8, null, [[["phrase 1", "phrase 2", "phrase 3", "phrase 4"][r], ...Array.from({ length: 8 }, (_, i) => [i, i + 1, r * 8 + i + 1, i === 0 ? "bone" : i === 6 ? "pus" : i === 7 ? "bile" : ""])]]);
+  add(f, `<p class="note"><span style="color:${C.bone}">■</span> mesures 1, 9, 17, 25 : quelque chose de nouveau arrive<br><span style="color:${C.pus}">■</span> mesures 7, 15, 23, 31 : appuie sur DROP, il tombe pile sur le 1 d'après<br><span style="color:${C.bile}">■</span> mesures 8, 16, 24, 32 : le geste (BREAKDOWN, FILL, voix)</p>`);
+}
+{
+  const f = fig("t-remettre"); clavier(f, { w4: C.flesh, w6: C.flesh, w7: C.flesh, w15: C.bile });
+  voies(f, 33, 32, [["mesure", [0, 8, "1", "vide"], [8, 16, "9", "vide"], [16, 24, "17", "vide"], [24, 32, "25", "vide"]], ["kick + basse", [0, 32, ""], [32, 33, "", "bone"]], ["<em>7</em> HATS", [8, 32, "rallumé", "flesh"], [32, 33, "", "bone"]], ["<em>8</em> CLAP", [16, 32, "rallumé", "flesh"], [32, 33, "", "bone"]], ["<em>5</em> ACID", [24, 32, "rallumé", "flesh"], [32, 33, "", "bone"]], ["<em>16</em> DROP", [30, 31, "", "bile"]]]);
+}
+{
+  const f = fig("t-montee");
+  clavier(f, { w15: C.bile }); voies(f, 9, 8, [mesures(1, 9, 9)]);
+  const cb = (n, d, a, b) => { const l = add(f, `<div class="lane"><span>${n}</span><div class="tr haut"><svg viewBox="0 0 900 100" preserveAspectRatio="none" style="position:absolute;inset:0;height:100%"><path d="${d}" fill="none" stroke="${C.pus}" stroke-width="8" vector-effect="non-scaling-stroke"/></svg><div class="un" style="left:${800 / 9}%"></div></div></div>`).lastElementChild;
+    l.insertAdjacentHTML("beforeend", `<div class="sg vide" style="left:16px;${n.includes("K1") ? "top:auto;bottom:8px" : "left:110px;top:8px;bottom:auto"}">${a}</div><div class="sg vide" style="right:13%;top:auto;bottom:${n.includes("K1") ? 64 : 8}px">${b}</div>`); };
+  cb("<em>K1</em> ENERGY", "M0 70 L800 12 L900 12", "50 %", "100 %"); cb("<em>K3</em> FILTER", "M0 50 L60 88 L780 50 L900 50", "à gauche : étouffé", "milieu : tout s'ouvre");
+  voies(f, 9, 8, [["<em>16</em> DROP", [6.2, 6.5, "", "bile"], [6.5, 8, "montée", "bile"], [8, 9, "drop", "bone"]]]);
+}
+{
+  const f = fig("t-fausse-fin"); clavier(f, { w1: C.pus, w14: C.bile });
+  voies(f, 10, 8, [mesures(1, 10, 9), ["kick + basse", [0, 6, ""], [8, 10, "", "bone"]], ["acid + hats", [0, 8, "l'acid d'avant"], [8, 10, "nouveau", "pus"]], ["<em>15</em> BREAKDOWN", [6, 7.9, "tenue", "bile"]], ["<em>2</em> NEW ACID", [7.2, 7.5, "", "pus"]]]);
+}
+{
+  const f = fig("t-echo"); clavier(f, { b3: C.bruise, w0: C.pus, w1: C.pus, w2: C.pus, w3: C.pus, w4: C.pus, w5: C.pus, w6: C.pus, w7: C.pus, w8: C.pus, w9: C.pus, w10: C.pus, w11: C.pus, w12: C.pus, w13: C.pus, w14: C.pus });
+  voies(f, 10, 8, [mesures(1, 10, 9), ["son qui joue", [0, 8, "ton son"], [8, 10, "le suivant", "bone"]], ["<em>DUB</em>", [6, 8.6, "tenue", "bruise"], [8.6, 10, "s'éteint", "vide"]], ["<em>1 à 15</em> sur GENERATOR", [7.2, 7.5, "", "pus"]]]);
+}
+{
+  const f = fig("t-acid"); clavier(f, { w8: C.pus, w9: C.bile, w10: C.flesh });
+  voies(f, 8, null, [mesures(1, 8), ["acid", [0, 8, "le riff continue"]], ["<em>10</em> SQUELCH", [3, 4, "tenue", "bile"]], ["<em>9</em> ACID +12", [7, 7.5, "", "pus"]], ["<em>11</em> SLIDE", [7.5, 8, "", "flesh"]]]);
+}
+{
+  const f = fig("t-voix"); clavier(f, { b0: C.bile, b1: C.bile, b2: C.bile, w1: C.flesh, w14: C.bone });
+  voies(f, 8, 4, [["voix", [0, 4, "At- At- At- AtAtAtAt"], [4, 8, "Attention, ça va taper", "flesh"]], ["<em>R8 R16 R32</em>", [0, 2, "R8", "bile"], [2, 3, "R16", "bile"], [3, 4, "R32", "bile"]], ["<em>15</em> BREAKDOWN", [0, 3.9, "tenue", "bone"]], ["kick", [4, 5, "1"], [5, 6, "2"], [6, 7, "3"], [7, 8, "4"]]]);
+}
+document.fonts.ready.then(() => Promise.all([...document.images].map((i) => i.decode()))).then(() => { document.body.dataset.ok = 1; });
+</script>

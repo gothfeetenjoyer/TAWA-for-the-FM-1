@@ -60,6 +60,9 @@ DECAY, DRIVE; **MOD** an LFO on the clock (RATE 1/16 to 32 bars, DEPTH, DEST aci
 cutoff, SHAPE sine, triangle, saws, square, random). They sit over the macros, the middle changes nothing. NEW TRACK
 draws them with the rest; NEW ACID and NEW BASS keep the sound; a kept track and SAVE keep them.
 
+**VOICE** (HOME's fourth page): eight voices of your own over the music, cut and sent from the TAWA sets page (14.6 s in
+all): keys 1-8 play them, R8 R16 R32 held repeat the last one in time, REC writes them on steps kept with the track.
+
 **Your sets on a computer.** The **TAWA sets** page (`app/site/sets.html`, on the site as `sets.html`; Chrome or Edge,
 the FM-1 on USB) keeps the sounds you capture, named, with their BPM, in playlists, and sends them to the FM-1 at the
 next bar line or on a DROP (its name shown on HOME), or onto GENERATOR's keys. A sound is 28 bytes: the same seed

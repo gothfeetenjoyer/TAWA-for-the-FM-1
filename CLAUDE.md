@@ -148,7 +148,9 @@ out. What makes 2.0 work is the kit's **direct path**:
   the front page and ALL NIGHTER's installer (`allnighter/site/theme.css` and `theme.html`, which
   `tools/make_installer.py` puts into fm1-base's installer page, its pictures inside as data: URLs). TAWA's installer is
   in its own look (`app/site/theme.css`, `theme.html`, `tawa_splash.png`, `tawa_bark.png`: the art script writes the
-  pictures); its manual is `MANUAL.md` (French). The photos for the web: `allnighter/site/nuit1..4.png` (the art script
+  pictures); its manual is `MANUAL.md` (French). Its drawings `docs/img/manuel/*.png`
+  are made by `node tools/manuel/dessins.js` from `tools/manuel/dessins.html` (fm1-base's panel, the simulator's screens
+  `ecran-*.png`). The photos for the web: `allnighter/site/nuit1..4.png` (the art script
   writes them).
 
 ## Checks before anything ships
