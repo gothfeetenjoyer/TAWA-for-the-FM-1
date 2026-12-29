@@ -78,7 +78,7 @@ Candy from the lost and found (Massette pointerolle, CC BY-NC 4.0 a strudel.cc t
 WAITING FOR YOU(Candy from the lost and found): its saw bass in octaves on C Bb F Eb, its pushed kick with the clap, its screaming acid. NEW BASS, ACID
 or DRUMS swap that part for a generated one; deleted, it doesn't come back.
 
-**Sampled kicks and basses.** The kicks, in KICK's PRESET (and SEL + PRESETS on HOME): HARDTEK, TEKNO A, KICKBASS
+**Sampled kicks, and other oscillators.** The kicks, in KICK's PRESET (and SEL + PRESETS on HOME): HARDTEK, TEKNO A, KICKBASS
 D#, BOUNCE F# (the kicks with a key follow the track's), then the synth's 909 and 909 DRIVE. ALGORITHM on GENERATOR
 the bass's sound, SYNTH, REESE (two saws beating), FM BASS; SEL + ALGORITHM on HOME, the acid's: 303, RAVE FOLD, FM LEAD, SUPERSAW. Drum PRESETS added: TEK RIM, TRIBE TOM, TEK SMACK, WAREHOUSE, TEK CLAP, RAVE CLAP, FREE CLAP, TEK HAT, TRIBE SHAKER. A saved track keeps its kick and bass. EDIT on a sampled kick: DRIVE (a soft clip), DISTO (a hard one), TAIL (its length,
 all of it from the knob's middle up), P DROP (its pitch, an octave either way); picked, they start neutral.
