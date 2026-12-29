@@ -15,7 +15,7 @@ below.
   `brk_silent(1)` so its voices never run (`brk_render` still counts the steps, the bars, the MIDI clock, the pads'
   timing). No bank (`app/bank_data.h` must not exist: `build.sh` refuses it), no player's breaks (`n_user` 0).
 - **The sound of the break's channel is TEUF's**: `tf_render` (`app/dsp/teuf.c`) adds the rolling bass and the 303 acid
-  into `mono` right after `brk_render` in `app_render`. So the MIXER's BREAK fader, KILL BREAK, DUCK (the pump under the
+  into `mono` right after `brk_render` in `app_render`. So the MIXER's SYNTH fader, KILL SYNTH, DUCK (the pump under the
   kick, `set.duck` 55 by default), HOME's FILTER (the break's DJ filter), the FILTER and DUB pads and the FX chain all
   act on the bass and the acid.
 - **The generator** (`app/dsp/teuf.c`, platform-free, tested in `tests/engine`): `tf_gen_bass` (archetypes against
@@ -83,12 +83,13 @@ below.
   bit for bit the sound without them. Cost (callgrind, no voice 100): 104 to 110, 114 with DUB held. SysEx zone 1
   (`voice_sysex`: the bank refused while playing), level 8; the page bakes the voices (`bake`, `vSend`, view `voix`).
   Tests `test_voice` (engine), `tests/scenarios/teuf_voice.txt`, `tests/site/voix.test.js` (the fake FM-1: `fake.js`).
-  WIPE MEMORY erases them.
+  WIPE MEMORY erases them. The bank's last 8 KB (0xB2000 on) are also where LILY keeps its settings: a bank that full
+  and a LILY save spoil each other (seen in the code, not fixed).
 - **Gone** (LOAF BREAKER's, the break's): HOME's SPLIT and CHAOS (SELECT: PERFORM, GENERATOR), HOME held's SLICES view
   (the waveform always), SEL + EDIT's BREAK page (KICK, DRUMS), GLO SETTINGS' VIEW and BREAK TIME, SONG's breaks
   (TRACKS' K4, DROP SYNTH), GROOVE's BREAK ROWS, ARP's HOME K4 tab, the TUTORIAL and the
   first question, the DEMO; their code too (SPLIT, CHAOS, the TUTORIAL: 4 Dec), the BREAK part's few branches left. The break's channel, which carries TEUF's synths, is named SYNTH.
-- **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `teuf*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
+- **Identity**: `FM-1_8292` (fm1.toml `id_prefix`), files `tawa*`. `SET_MAGIC` "TEF1": a LOAF BREAKER save's settings
   are not read (its other objects are). A new FM-1: BEGINNER, no question, no TUTORIAL (`set.tut` 0xFE), KICK 2 (909
   DRIVE, `tf_kick_start`), 175 BPM.
 - **The look, "La chair qui danse"** (dried blood bordeaux, textured, no black and white, no skins):
@@ -157,7 +158,7 @@ out. What makes 2.0 work is the kit's **direct path**:
 
 - `./build.sh test`: the engine (TEUF's tests first: bounds, no NaN at the extremes, the bar-line swap, the silent
   break's steps).
-- `./build.sh --host`, then `sh tests/scenarios.sh`: TEUF's scenarios (`teuf`, `teuf_beginner`) and the inherited ones
+- `./build.sh --host`, then `sh tests/scenarios.sh`: TEUF's scenarios (`teuf*`) and the inherited ones
   that still hold must pass; those in `tests/scenarios/LOAF_ONLY` may fail their checks, none may crash.
 - The same under AddressSanitizer and UBSan (CI: `CC` a wrapper adding `-fsanitize=address,undefined`), and a soak:
   `python3 tools/soak.py --minutes 20 --seed 7`.
@@ -168,7 +169,7 @@ out. What makes 2.0 work is the kit's **direct path**:
 ## Layout
 
 `app/app.c` is the core (settings, patterns, MIDI, the render); it ends by including `app/ui/*.c` in order (common,
-fx, pads, keys, bta, global, ovl, seq, kick, perc, mixer, track, teuf, tutor, screen, cdj, main): one unity build, so
+fx, pads, keys, global, ovl, seq, kick, perc, mixer, track, teuf, screen, cdj, main): one unity build, so
 a page file sees what the files before it define. `app/dsp/*.c` are separate `o2` units (brk, brk_fx, kick, perc, ovl,
 teuf ...).
 
